@@ -13,8 +13,9 @@ aux icônes Tela-circle (teintées avec la couleur primary) et au terminal Ptyxi
 Le script remplace les fichiers installés par des liens symboliques vers ce dépôt : il suffit de modifier
 le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
 
-Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, les extensions User Themes et
-Dash to Dock, `git` (install.sh télécharge Tela-circle, figé sur une version relue).
+Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, l'extension User Themes, `git`
+(install.sh télécharge Tela-circle, figé sur une version relue). Pas de Dash to Dock : Material Panel
+fournit son propre dock, et les deux se marcheraient dessus.
 
 ## Contenu
 
@@ -25,8 +26,8 @@ Dash to Dock, `git` (install.sh télécharge Tela-circle, figé sur une version 
 | `lib/post.py` | idem | Accent GNOME, icônes Tela-circle teintées (`Material-You-Tela-<hex>`), palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
-| `tools/` | — | Aperçu hors écran du thème GTK4 (galerie de widgets). |
-| `extension/material-panel@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif. |
+| `tools/` | — | Aperçus hors écran : thème GTK4 (galerie de widgets), shell et dock. |
+| `extension/material-panel@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif, ajoute le dock. |
 
 Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
@@ -53,6 +54,29 @@ material-you-gnome              # puis appliquer pour de vrai
 ```
 
 Les applis déjà ouvertes gardent l'ancien style jusqu'à leur redémarrage.
+
+## Dock
+
+Material Panel ajoute un dock façon étagère ChromeOS, mais flottant (`dock.js`) : lanceur en anneau à
+gauche (ouvre et ferme la grille d'applis), favoris puis applis ouvertes au centre, trait sous les applis
+ouvertes (plus long, en primary, pour l'appli active). Il réserve sa place : les fenêtres maximisées
+s'arrêtent au-dessus, et il se cache en plein écran. Le dash de la vue d'ensemble est masqué.
+
+- Survol d'une icône : aperçus des fenêtres de l'espace de travail actif (clic pour y aller, croix pour
+  fermer), ou le nom de l'appli si elle n'en a pas.
+- Clic : lance l'appli, ou passe à sa fenêtre ; sur l'appli au premier plan, réduit sa fenêtre (ou passe
+  à la suivante s'il y en a plusieurs). Ctrl+clic ou clic du milieu : nouvelle fenêtre.
+- Clic droit : menu de l'appli (épingler/retirer des favoris, fenêtres, actions).
+
+Aperçu sans toucher au bureau (GNOME Shell sans écran, D-Bus et réglages à part ; l'extension
+`tools/test-shell@local` ouvre deux applis, survole une icône avec un pointeur virtuel et clique le lanceur) :
+
+```sh
+tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,nom,grille}.png
+```
+
+GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de
+`extension/`, il faut se déconnecter puis se reconnecter.
 
 ## Modifier le CSS du shell
 

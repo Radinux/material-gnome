@@ -2,8 +2,11 @@
 // 1. Ajoute « material-attached » à la barre du haut quand une fenêtre de l'espace actif
 //    est maximisée ou en plein écran sur l'écran principal (le thème colle alors la barre au bord).
 // 2. Ajoute « material-active » au point de l'espace de travail actif (le thème le colore en primary).
+// 3. Dock flottant façon étagère ChromeOS, avec aperçus des fenêtres au survol (dock.js).
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {MaterialDock} from './dock.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
@@ -54,6 +57,8 @@ export default class MaterialPanelExtension extends Extension {
             for (const dot of this._indicators.get_children())
                 this._watchDot(dot);
         }
+
+        this._dock = new MaterialDock();
     }
 
     _watch(win) {
@@ -122,6 +127,8 @@ export default class MaterialPanelExtension extends Extension {
     }
 
     disable() {
+        this._dock?.destroy();
+        this._dock = null;
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._signals = [];

@@ -266,52 +266,136 @@ EXTRA = """
   spacing: 4px;
 }
 
-/* ===== Dock Material You (Dash to Dock sans son thème intégré) ===== */
-/* Fond : surface_container, coins concentriques avec les icônes (18 + 10 de padding) */
-#dashtodockContainer #dash .dash-background {
-  background-color: @SC@;
-  border-radius: 28px;
-  padding: 10px;
+/* ===== Dock Material You (extension Material Panel) : étagère ChromeOS flottante ===== */
+/* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut */
+#materialDock {
+  padding: 6px 8px 8px 8px;
 }
-/* Icônes : pilule arrondie, calque d'état au survol */
-#dashtodockContainer #dash .dash-item-container .overview-tile .overview-icon,
-#dashtodockContainer #dash .dash-item-container .show-apps .overview-icon {
-  border-radius: 18px;
+.material-dock {
+  height: 56px;
+  padding: 0 8px;
+  background-color: @SC@;
+  background-gradient-direction: vertical;
+  background-gradient-start: @SC@;
+  background-gradient-end: @SC@;
+  border-radius: 999px;
+}
+.material-dock-apps {
+  spacing: 4px;
+}
+/* Lanceur : anneau dans un bouton rond, rempli quand la grille d'applis est ouverte */
+.material-dock-launcher {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  transition-duration: 150ms;
+}
+.material-dock-launcher:hover, .material-dock-launcher:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-dock-launcher:active {
+  background-color: st-transparentize(@OS@, 0.88);
+}
+.material-dock-launcher:checked {
+  background-color: @SEC@;
+}
+.material-dock-launcher-ring {
+  width: 14px;
+  height: 14px;
+  border: 2px solid @OS@;
+  border-radius: 999px;
+}
+.material-dock-launcher:checked .material-dock-launcher-ring {
+  border-color: @OSEC@;
+}
+/* Icônes d'applis : rondes, calques d'état M3 */
+.material-dock .material-dock-icon {
+  padding: 4px;
+  margin: 0;
+  border-radius: 999px;
   background-color: transparent;
   transition-duration: 150ms;
 }
-#dashtodockContainer #dash .dash-item-container .overview-tile:hover .overview-icon,
-#dashtodockContainer #dash .dash-item-container .show-apps:hover .overview-icon {
+.material-dock .material-dock-icon:hover {
   background-color: st-transparentize(@OS@, 0.92);
 }
-#dashtodockContainer #dash .dash-item-container .overview-tile:active .overview-icon {
+.material-dock .material-dock-icon:active,
+.material-dock .material-dock-icon:highlighted {
   background-color: st-transparentize(@OS@, 0.88);
 }
-/* Appli au premier plan : indicateur actif secondary_container (comme la barre de navigation M3) */
-#dashtodockContainer #dash .dash-item-container .overview-tile.focused .overview-icon {
-  background-color: @SEC@;
+.material-dock .material-dock-icon:focus {
+  box-shadow: inset 0 0 0 2px @P@ !important;
+  background-color: transparent;
 }
-#dashtodockContainer #dash .dash-item-container .overview-tile.focused:hover .overview-icon {
-  background-color: st-mix(@SEC@, @OSEC@, 92%);
+.material-dock .material-dock-icon .overview-icon {
+  padding: 0;
+  background-color: transparent;
 }
-/* Indicateur d'appli ouverte : petit point, qui s'allonge en pilule primary pour l'appli active */
-#dashtodockContainer #dash .app-grid-running-dot {
-  background-color: @OSV@;
-  width: 6px;
-  height: 4px;
+/* Appli ouverte : petit trait sous l'icône, plus long et en primary pour l'appli active */
+.material-dock .material-dock-icon .app-grid-running-dot {
+  width: 8px;
+  height: 3px;
   border-radius: 2px;
+  background-color: @OSV@;
+  offset-y: 4px;
   transition-duration: 200ms;
 }
-#dashtodockContainer #dash .overview-tile.focused .app-grid-running-dot {
-  background-color: @P@;
+.material-dock .material-dock-icon.focused .app-grid-running-dot {
   width: 16px;
+  background-color: @P@;
 }
-/* Séparateur */
-#dashtodockContainer #dash .dash-separator {
-  background-color: @OV@;
+/* Aperçus des fenêtres au survol */
+.material-dock-preview {
+  background-color: @SCHG@;
+  border-radius: 20px;
+  padding: 6px;
+  spacing: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.material-dock-preview-item {
+  border-radius: 14px;
+  padding: 4px 8px 8px 8px;
+  color: @OS@;
+  transition-duration: 150ms;
+}
+.material-dock-preview-item:hover, .material-dock-preview-item:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-dock-preview-item:active {
+  background-color: st-transparentize(@OS@, 0.88);
+}
+.material-dock-preview-header {
+  spacing: 4px;
+  padding-bottom: 6px;
+}
+.material-dock-preview-title {
+  font-size: 0.9em;
+  font-weight: 500;
+}
+.material-dock-preview-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: @OSV@;
+}
+.material-dock-preview-close StIcon {
+  icon-size: 14px;
+}
+.material-dock-preview-close:hover {
+  background-color: st-transparentize(@OS@, 0.88);
+  color: @OS@;
+}
+/* Appli sans fenêtre : juste son nom, en info-bulle */
+.material-dock-preview.material-dock-preview-name-only {
+  background-color: @SCH@;
+  border-radius: 10px;
+  padding: 6px 12px;
+}
+.material-dock-preview-name {
+  color: @OS@;
 }
 /* Info-bulle du nom de l'appli : tooltip M3 */
-#dashtodockContainer .dash-label, .dash-label {
+.dash-label {
   background-color: @SCH@;
   color: @OS@;
   border-radius: 10px;
@@ -320,7 +404,7 @@ EXTRA = """
   box-shadow: none;
 }
 """
-ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
+ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
          "PC": "primary_container", "OPC": "on_primary_container",
          "SEC": "secondary_container", "OSEC": "on_secondary_container"}
 for key, role in ROLES.items():

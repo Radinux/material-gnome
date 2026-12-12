@@ -1,0 +1,94 @@
+// Utilisé seulement par tools/apercu-shell.sh, dans un GNOME Shell sans écran et isolé :
+// ouvre deux applis, puis capture l'écran entier, puis les aperçus de fenêtres du dock.
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+const OUT = GLib.getenv('APERCU_SHELL_OUT');
+const APPS = (GLib.getenv('APERCU_SHELL_APPS') ?? '').split(' ').filter(Boolean);
+const wait = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => r() ?? GLib.SOURCE_REMOVE));
+
+async function shoot(name) {
+    const stream = Gio.File.new_for_path(`${OUT}/${name}.png`).replace(null, false, Gio.FileCreateFlags.NONE, null);
+    await new Shell.Screenshot().screenshot(false, stream);
+    stream.close(null);
+}
+
+async function run() {
+    try {
+        // Pointeur virtuel. Le mouvement absolu se perd sans écran, et les grands sauts hors de
+        // l'écran sont ignorés : on se déplace en relatif depuis la position actuelle.
+        const seat = global.stage.context.get_backend().get_default_seat();
+        const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const move = (x, y) => {
+            const [px, py] = global.get_pointer();
+            pointer.notify_relative_motion(GLib.get_monotonic_time(), x - px, y - py);
+        };
+        // Le pointeur démarre en 0,0, sur le coin actif qui ouvre la vue d'ensemble
+        await wait(1000);
+        move(800, 500);
+        await wait(1000);
+        Main.overview.hide();
+        await wait(1000);
+        for (const id of APPS)
+            Shell.AppSystem.get_default().lookup_app(id)?.activate();
+        await wait(5000);
+        await shoot('bureau');
+        const dock = Main.extensionManager.lookup('material-panel@radinux.local')?.stateObj?._dock;
+        const icon = dock?.icons().find(i => i.app.get_id() === APPS[0]);
+        if (icon) {
+            const [ix, iy] = icon.get_transformed_position();
+            const [iw, ih] = icon.get_transformed_size();
+            move(ix + iw / 2, iy + ih / 2);
+            await wait(800);
+            await shoot('apercus');
+            const box = dock.previews.actor;
+            const [, by] = box.get_transformed_position();
+            const opened = box.visible;
+            move(ix + iw / 2, by + 30);
+            await wait(600);
+            const stillOpen = box.visible;
+            move(100, 400);
+            await wait(600);
+            GLib.file_set_contents(`${OUT}/survol.txt`,
+                `bulle ouverte au survol de l'icône : ${opened}\n` +
+                `bulle encore ouverte en passant dessus : ${stillOpen}\n` +
+                `bulle fermée après avoir quitté : ${!box.visible}\n`);
+            dock.previews.close();
+        }
+        const noWin = dock?.icons().find(i => i.app.state === Shell.AppState.STOPPED);
+        if (noWin) {
+            dock.previews._open(noWin);
+            await wait(800);
+            await shoot('nom');
+            dock.previews.close();
+        }
+        if (dock) {
+            dock._launcher.emit('clicked', 1);
+            await wait(1500);
+            await shoot('grille');
+            const apps = Main.overview.visible && Main.overview.dash.showAppsButton.checked;
+            dock._launcher.emit('clicked', 1);
+            await wait(1500);
+            GLib.file_set_contents(`${OUT}/lanceur.txt`,
+                `grille ouverte par le lanceur : ${apps}\nrefermée au 2e clic : ${!Main.overview.visible}\n`);
+        }
+    } catch (e) {
+        console.error(`[test-shell] ${e}\n${e.stack}`);
+    }
+    GLib.file_set_contents(`${OUT}/fini`, 'ok');
+}
+
+export default class TestShell extends Extension {
+    enable() {
+        if (Main.layoutManager._startingUp)
+            Main.layoutManager.connect('startup-complete', () => run());
+        else
+            run();
+    }
+
+    disable() {}
+}

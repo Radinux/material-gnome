@@ -1,7 +1,7 @@
 {
   "uuid": "material-panel@radinux.local",
   "name": "Material Panel",
-  "description": "Colle la barre du haut flottante au bord de l'écran quand une fenêtre est maximisée (thème Material You).",
+  "description": "Colle la barre du haut flottante au bord de l'écran quand une fenêtre est maximisée (thème Material You), et ajoute un dock flottant façon ChromeOS avec aperçus des fenêtres.",
   "shell-version": ["51"],
   "version": 1
 }

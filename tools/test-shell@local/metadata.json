@@ -1,0 +1,7 @@
+{
+  "uuid": "test-shell@local",
+  "name": "Test Shell (aperçu hors écran)",
+  "description": "Uniquement pour tools/apercu-shell.sh : ouvre deux applis, capture la barre et le dock, puis les aperçus.",
+  "shell-version": ["51"],
+  "version": 1
+}
