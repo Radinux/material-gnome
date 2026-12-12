@@ -679,6 +679,53 @@ EXTRA = """
 .material-dock-preview-name {
   color: @OS@;
 }
+/* ===== Fenêtres de dialogue et autres surfaces sous Blur my Shell =====
+   Sans ces règles, son voile sombre (rgba(30,30,33,0.5)) reste derrière, y compris en style clair :
+   texte foncé sur fond foncé (fin de session, mot de passe…). Teinte surface_container_high translucide. */
+.modal-dialog, .run-dialog, .clipboard-dialog { color: @OS@; }
+.bms-popup-surface-dark .modal-dialog,
+.bms-popup-surface-light .modal-dialog,
+.bms-popup-surface-transparent .modal-dialog,
+.bms-popup-background-dark .modal-dialog,
+.bms-popup-background-light .modal-dialog,
+.bms-popup-surface-dark .run-dialog,
+.bms-popup-surface-light .run-dialog,
+.bms-popup-surface-transparent .run-dialog,
+.bms-popup-background-dark .run-dialog,
+.bms-popup-background-light .run-dialog,
+.bms-popup-surface-dark .clipboard-dialog,
+.bms-popup-surface-light .clipboard-dialog,
+.bms-popup-surface-transparent .clipboard-dialog,
+.bms-popup-background-dark .clipboard-dialog,
+.bms-popup-background-light .clipboard-dialog {
+  background-color: st-transparentize(@SCHG@, 0.2) !important;
+  border: 1px solid st-transparentize(@OS@, 0.92);
+  color: @OS@;
+}
+.bms-popup-surface-dark .switcher-list,
+.bms-popup-surface-light .switcher-list,
+.bms-popup-surface-transparent .switcher-list,
+.bms-popup-background-dark .switcher-list,
+.bms-popup-background-light .switcher-list,
+.bms-popup-surface-dark .resize-popup,
+.bms-popup-surface-light .resize-popup,
+.bms-popup-surface-transparent .resize-popup,
+.bms-popup-background-dark .resize-popup,
+.bms-popup-background-light .resize-popup,
+.bms-popup-surface-dark .candidate-popup-content,
+.bms-popup-surface-light .candidate-popup-content,
+.bms-popup-surface-transparent .candidate-popup-content,
+.bms-popup-background-dark .candidate-popup-content,
+.bms-popup-background-light .candidate-popup-content,
+.bms-popup-surface-dark .screenshot-ui-panel,
+.bms-popup-surface-light .screenshot-ui-panel,
+.bms-popup-surface-transparent .screenshot-ui-panel,
+.bms-popup-background-dark .screenshot-ui-panel,
+.bms-popup-background-light .screenshot-ui-panel {
+  background-color: st-transparentize(@SCHG@, 0.25) !important;
+  color: @OS@;
+}
+
 /* ===== Alt+Tab Material You (extension) : grandes miniatures ===== */
 /* Rayon et marge viennent des réglages de l'extension (style en ligne) */
 .material-switcher.switcher-list {

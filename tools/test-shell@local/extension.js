@@ -7,6 +7,7 @@ import Meta from 'gi://Meta';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const OUT = GLib.getenv('APERCU_SHELL_OUT');
@@ -109,6 +110,17 @@ async function testSettings(ext, move) {
         lines.push(`menu des réglages rapides ouvert : ${qs.menu.isOpen}`);
         if (bms.length)
             lines.push(`Blur my Shell sur le menu : ${bms.join(' ')}`);
+        // Sous-menu ouvert : voile clair en style clair (GNOME assombrit, gris sale sur fond clair)
+        if (qs.menu._dimEffect) {
+            const light = St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK;
+            qs.menu._setDimmed(true);
+            await wait(400);
+            const b = qs.menu._dimEffect.brightness.red;
+            await shoot('reglages-rapides-voile');
+            qs.menu._setDimmed(false);
+            await wait(400);
+            lines.push(`réglages rapides, sous-menu ouvert : luminosité ${b} en style ${light ? 'clair' : 'sombre'} : ${light ? b > 127 : b < 127}`);
+        }
         if (rect)
             win.move_frame(true, rect.x, rect.y);
         qs.menu.close();
@@ -145,6 +157,28 @@ async function testSettings(ext, move) {
             lines.push(`menu de l'horloge sur le flou : rgba(${c.red},${c.green},${c.blue},${c.alpha}) ${light ? 'clair' : 'sombre'} : ${c.alpha > 100 && c.alpha < 255 && (light ? lum > 180 : lum < 80) && !(c.red === 30 && c.green === 30 && c.blue === 33)}`);
         }
         lines.push(`menu de l'horloge ouvert : ${dm.menu.isOpen}`);
+        // Fenêtre de dialogue : notre surface, lisible (pas le voile sombre de Blur my Shell en clair)
+        {
+            const dmWasOpen = dm.menu.isOpen;
+            dm.menu.close();
+            await wait(400);
+            const dialog = new ModalDialog.ModalDialog();
+            dialog.contentLayout.add_child(new St.Label({text: 'Fermer la session de test', style_class: 'headline'}));
+            dialog.addButton({label: 'Annuler', action: () => dialog.close(), key: Clutter.KEY_Escape});
+            dialog.open();
+            await wait(800);
+            const box = dialog.dialogLayout._dialog ?? dialog.dialogLayout;
+            const c = box.get_theme_node().get_background_color();
+            const t = box.get_theme_node().get_foreground_color();
+            await shoot('dialogue');
+            dialog.close();
+            await wait(500);
+            const lum = x => (x.red + x.green + x.blue) / 3;
+            lines.push(`fenêtre de dialogue : fond rgba(${c.red},${c.green},${c.blue},${c.alpha}), texte contrasté : ${Math.abs(lum(c) - lum(t)) > 100 && !(c.red === 30 && c.green === 30 && c.blue === 33)}`);
+            if (dmWasOpen)
+                dm.menu.open();
+            await wait(300);
+        }
         dm.menu.close();
         await wait(500);
         // Menu contextuel d'une appli du dock

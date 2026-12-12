@@ -400,14 +400,14 @@ scale > trough > slider {
 scale.horizontal > trough > slider,
 scale.horizontal.fine-tune > trough > slider {
   min-width: 4px;
-  min-height: 44px;
-  margin: -14px 0;
+  min-height: 36px;
+  margin: -10px 0;
 }
 scale.vertical > trough > slider,
 scale.vertical.fine-tune > trough > slider {
-  min-width: 44px;
+  min-width: 36px;
   min-height: 4px;
-  margin: 0 -14px;
+  margin: 0 -10px;
 }
 scale:active > trough > slider {
   background-color: var(--md-primary);

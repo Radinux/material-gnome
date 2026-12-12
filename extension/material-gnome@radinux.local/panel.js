@@ -1,11 +1,33 @@
 // Barre du haut Material You (le style des îlots est dans le thème du shell) :
 // - « material-attached » sur la barre quand une fenêtre de l'espace actif est maximisée ou en
 //   plein écran sur l'écran principal (réglage panel-attach-maximized) : le thème la colle au bord ;
-// - « material-active » sur le point de l'espace de travail actif : le thème le colore en primary.
+// - « material-active » sur le point de l'espace de travail actif : le thème le colore en primary ;
+// - réglages rapides : quand un sous-menu s'ouvre, GNOME assombrit le reste (-40 %) ; en style clair
+//   ça donne un gris sale, on l'éclaircit plutôt (voile clair, comme un scrim M3 sur fond clair).
+import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import St from 'gi://St';
+
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
+const DIM_DARK = -0.4;  // valeur de GNOME
+const DIM_LIGHT = 0.35; // éclaircissement en style clair
+
+// _setDimmed de GNOME (quickSettings.js), avec un sens qui dépend du style
+function setDimmed(dim) {
+    const light = St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK;
+    const val = Math.round(127 * (1 + (dim ? 1 : 0) * (light ? DIM_LIGHT : DIM_DARK)));
+    const color = new Cogl.Color({red: val, green: val, blue: val, alpha: 255});
+    this._boxPointer.ease_property('@effects.dim.brightness', color, {
+        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        duration: BoxPointer.POPUP_ANIMATION_TIME,
+        onStopped: () => (this._dimEffect.enabled = dim),
+    });
+    this._dimEffect.enabled = true;
+}
 
 function isMaximized(win) {
     if (typeof win.is_maximized === 'function')
@@ -46,6 +68,13 @@ export class MaterialPanel {
         for (const actor of global.get_window_actors())
             this._watch(actor.meta_window);
         this._update();
+
+        // Réglages rapides : voile clair au lieu de gris en style clair
+        this._qsMenu = Main.panel.statusArea.quickSettings?.menu;
+        if (this._qsMenu?._dimEffect && typeof this._qsMenu._setDimmed === 'function')
+            this._qsMenu._setDimmed = setDimmed;
+        else
+            this._qsMenu = null;
 
         // Point d'espace de travail actif
         this._indicators = findWorkspaceIndicators(Main.panel.statusArea.activities);
@@ -133,6 +162,9 @@ export class MaterialPanel {
             this._unwatchDot(dot);
         }
         this._indicators = null;
+        if (this._qsMenu)
+            delete this._qsMenu._setDimmed; // retour à celui de GNOME (prototype)
+        this._qsMenu = null;
         Main.panel?.remove_style_class_name(ATTACHED);
     }
 }
