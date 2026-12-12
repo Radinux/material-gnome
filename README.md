@@ -13,7 +13,7 @@ aux icônes Tela-circle (teintées avec la couleur primary) et au terminal Ptyxi
 Le script remplace les fichiers installés par des liens symboliques vers ce dépôt : il suffit de modifier
 le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
 
-Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, l'extension User Themes, `git`
+Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, `git`
 (install.sh télécharge Tela-circle, figé sur une version relue). Pas de Dash to Dock : Material GNOME
 fournit son propre dock, et les deux se marcheraient dessus.
 
@@ -92,6 +92,12 @@ le cache). Super+S fait revenir le dock caché. Tout revient à sa place quand l
 La pastille suit la taille du dock (hauteur d'une case d'icône, icônes et texte à l'échelle).
 
 Apparence réglable : taille des icônes, marge autour de chaque icône, marge intérieure du dock, rayon des coins (60 = pilule).
+
+## Thème du shell
+
+Chargé par l'extension Material GNOME elle-même (plus par User Themes) : désactiver l'extension remet le
+thème par défaut de GNOME, la réactiver remet Material You. Le CSS généré par matugen est relu dès qu'il
+change. Écran verrouillé, le thème reste (GNOME y désactive les extensions).
 
 ## Réglages rapides, calendrier, notifications, menus et OSD
 

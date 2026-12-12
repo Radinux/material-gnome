@@ -19,12 +19,9 @@ ln -s "$HOME/.local/share/icons" "$tmp/data/icons"
 ln -s "$HOME/.local/share/applications" "$tmp/data/applications"
 cat > "$tmp/config/glib-2.0/settings/keyfile" <<KEYS
 [org/gnome/shell]
-enabled-extensions=['user-theme@gnome-shell-extensions.gcampax.github.com', 'material-gnome@radinux.local', 'test-shell@local']
+enabled-extensions=['material-gnome@radinux.local', 'test-shell@local']
 favorite-apps=$(gsettings get org.gnome.shell favorite-apps)
 welcome-dialog-last-shown-version='999'
-
-[org/gnome/shell/extensions/user-theme]
-name='$(gsettings get org.gnome.shell.extensions.user-theme name | tr -d "'")'
 
 [org/gnome/desktop/interface]
 icon-theme=$(gsettings get org.gnome.desktop.interface icon-theme)

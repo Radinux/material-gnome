@@ -1,5 +1,7 @@
-// Material GNOME (extension) — compagnon du thème Material You. Trois parties indépendantes,
-// chacune dans son module et sa page de réglages :
+// Material GNOME (extension) — compagnon du thème Material You.
+// - theme.js    : thème du shell Material You, chargé tant que l'extension est active (désactivée,
+//                 le thème par défaut de GNOME revient) ;
+// puis trois parties indépendantes, chacune avec sa page de réglages :
 // - panel.js    : barre du haut (barre collée quand une fenêtre est maximisée, point de l'espace actif) ;
 // - dock.js     : dock flottant façon étagère ChromeOS (aperçus, glisser-déposer, réglages rapides) ;
 // - switcher.js : Alt+Tab à grandes miniatures des fenêtres.
@@ -8,10 +10,12 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {MaterialDock} from './dock.js';
 import {MaterialPanel} from './panel.js';
 import {MaterialSwitcher} from './switcher.js';
+import {MaterialTheme} from './theme.js';
 
 export default class MaterialGnomeExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
+        this._theme = new MaterialTheme();
         this._panel = new MaterialPanel(this._settings);
         this._dock = null;
         this._settings.connectObject('changed::dock-enabled', () => this._syncDock(), this);
@@ -38,6 +42,8 @@ export default class MaterialGnomeExtension extends Extension {
         this._dock = null;
         this._panel?.destroy();
         this._panel = null;
+        this._theme?.destroy();
+        this._theme = null;
         this._settings = null;
     }
 }

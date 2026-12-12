@@ -70,10 +70,12 @@ apply() {
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
     fi
 
-    # Shell : User Themes relit le CSS quand le nom change
-    dconf write /org/gnome/shell/extensions/user-theme/name "''"
-    sleep 0.3
-    dconf write /org/gnome/shell/extensions/user-theme/name "'Material-You'"
+    # Shell : l'extension Material GNOME charge le thème elle-même et relit le CSS quand il change
+    # (désactivée, le thème par défaut de GNOME revient). User Themes ne doit plus le choisir, sinon il
+    # le remettrait à l'ouverture de session même extension désactivée.
+    if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
+        dconf write /org/gnome/shell/extensions/user-theme/name "''"
+    fi
     echo "Material You ($mode, accent $accent, icônes ${icons:-inchangées}) appliqué depuis $(basename "$path")"
 }
 

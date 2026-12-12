@@ -61,7 +61,10 @@ fi
 echo "  ok      Tela-circle $(git -C "$TELA_DIR" rev-parse --short HEAD)"
 
 # Réglages dont le thème a besoin (anciennes valeurs dans docs/settings-backup.txt)
-gnome-extensions enable user-theme@gnome-shell-extensions.gcampax.github.com 2>/dev/null || true
+# Thème du shell : chargé par l'extension Material GNOME (plus par User Themes)
+if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
+    dconf write /org/gnome/shell/extensions/user-theme/name "''"
+fi
 glib-compile-schemas "$REPO/extension/$EXT_UUID/schemas"
 gnome-extensions enable "$EXT_UUID" 2>/dev/null || true
 

@@ -146,7 +146,8 @@ async function testSettings(ext, move) {
         await shoot('menu');
         const menuBox = appIcon._menu?.box;
         const mc = menuBox?.get_theme_node().get_background_color();
-        lines.push(`menu contextuel ouvert, fond translucide teinté : ${Boolean(appIcon._menu?.isOpen) && mc?.alpha < 255}`);
+        const blurred = Main.extensionManager.lookup('blur-my-shell@aunetx')?.state === 1;
+        lines.push(`menu contextuel ouvert, fond ${blurred ? 'translucide (Blur my Shell)' : 'opaque'} : ${Boolean(appIcon._menu?.isOpen) && (blurred ? mc?.alpha < 255 : mc?.alpha === 255)}`);
         appIcon._menu?.close();
         await wait(500);
         // OSD du volume, puis sélecteur d'espaces de travail
@@ -373,6 +374,25 @@ async function testSettings(ext, move) {
         key(Clutter.KEY_Alt_L, false);
         await wait(600);
         settings.set_boolean('alttab-enabled', true);
+    }
+    // Thème du shell lié à l'extension (sans User Themes dans ce shell de test)
+    {
+        const St = (await import('gi://St')).default;
+        const sheet = () => St.ThemeContext.get_for_stage(global.stage).get_theme()?.application_stylesheet?.get_path() ?? null;
+        const material = p => Boolean(p?.endsWith('/Material-You/gnome-shell/gnome-shell.css'));
+        lines.push(`thème Material You chargé par l'extension : ${material(sheet())}`);
+        Main.setThemeStylesheet(null);
+        Main.loadTheme();
+        await wait(1000);
+        lines.push(`thème du shell rechargé par autre chose : Material You remis : ${material(sheet())}`);
+        const uuid = 'material-gnome@radinux.local';
+        Main.extensionManager.disableExtension(uuid);
+        await wait(1000);
+        lines.push(`extension désactivée : thème par défaut de GNOME (${sheet()}) : ${sheet() === null}`);
+        await shoot('theme-defaut');
+        Main.extensionManager.enableExtension(uuid);
+        await wait(1500);
+        lines.push(`extension réactivée : Material You revenu : ${material(sheet())}`);
     }
     GLib.file_set_contents(`${OUT}/reglages.txt`, lines.join('\n') + '\n');
 
