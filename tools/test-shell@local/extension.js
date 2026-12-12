@@ -100,6 +100,33 @@ async function testSettings(ext, move) {
     await wait(1500);
     lines.push(`retour au bureau : dock visible : ${dock.actor.visible}`);
 
+    // Barre du haut (panel.js) : collée au bord quand une fenêtre est maximisée
+    {
+        const w = global.display.focus_window;
+        setMaximized(w, true);
+        await wait(1000);
+        const attached = Main.panel.has_style_class_name('material-attached');
+        settings.set_boolean('panel-attach-maximized', false);
+        await wait(300);
+        const off = !Main.panel.has_style_class_name('material-attached');
+        settings.reset('panel-attach-maximized');
+        setMaximized(w, false);
+        await wait(1000);
+        lines.push(`barre du haut : collée avec une fenêtre maximisée : ${attached}, réglage coupé : décollée : ${off}, fenêtre restaurée : décollée : ${!Main.panel.has_style_class_name('material-attached')}`);
+    }
+
+    // Marge des icônes du dock
+    {
+        const icon = dock.icons()[0];
+        const w6 = Math.round(icon.width);
+        settings.set_int('dock-icon-padding', 2);
+        await wait(600);
+        const w2 = Math.round(icon.width);
+        settings.reset('dock-icon-padding');
+        await wait(600);
+        lines.push(`marge des icônes 6 → 2 : case ${w6} → ${w2} px : ${w6 === 60 && w2 === 52}`);
+    }
+
     move(800, 300);
     settings.set_string('dock-autohide', 'intellihide');
     await wait(800);

@@ -20,7 +20,6 @@ const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
 const LEAVE_DELAY = 250;   // ms de grâce pour passer de l'icône aux aperçus
 const PREVIEW_GAP = 8;     // px entre le dock et les aperçus
-const TILE_PADDING = 6;    // px autour de chaque icône (padding de .material-dock-icon)
 const HIDE_DELAY = 400;    // ms avant de cacher le dock (masquage automatique)
 const SLIDE_TIME = 200;    // ms de l'animation d'apparition et de disparition
 
@@ -43,12 +42,20 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         this.add_style_class_name('material-dock-icon');
         this._dock = dock;
         this.icon.setIconSize(dock.iconSize);
+        this.syncPadding();
         this.connect('notify::hover', () => dock.previews.sync());
         this.connect('menu-state-changed', (_icon, open) => {
             if (open)
                 dock.previews.close();
             dock.updateVisibility();
         });
+    }
+
+    // Marge autour de l'icône (réglage) ; le trait des applis ouvertes reste dans cette marge
+    syncPadding() {
+        const padding = this._dock.iconPadding;
+        this.set_style(`padding: ${padding}px;`);
+        this._dot.set_style(`offset-y: ${Math.max(padding - 1, 0)}px;`);
     }
 
     // Glisser-déposer : l'icône garde sa taille (pas l'effet de la grille d'applis) et laisse
@@ -408,6 +415,11 @@ export class MaterialDock {
             'changed::dock-show-running', () => this._redisplay(),
             'changed::dock-quick-settings', () => this._syncQuickSettings(),
             'changed::dock-radius', () => this._syncShape(),
+            'changed::dock-icon-padding', () => {
+                for (const icon of this._icons.values())
+                    icon.syncPadding();
+                this._sizeQuickSettings();
+            },
             'changed::dock-padding', () => this._syncShape(),
             'changed::dock-autohide', () => this._applyAutohide(),
             'changed::dock-show-in-overview', () => {
@@ -511,7 +523,7 @@ export class MaterialDock {
         const qs = Main.panel.statusArea.quickSettings;
         if (!this._qsMoved || !qs)
             return;
-        const tile = this.iconSize + 2 * TILE_PADDING;
+        const tile = this.iconSize + 2 * this.iconPadding;
         const font = Math.round(14.5 * tile / 60 * 10) / 10;
         qs.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.25)}px;`);
         qs.get_first_child()?.set_style(`height: ${tile}px;`);
@@ -580,6 +592,10 @@ export class MaterialDock {
 
     get iconSize() {
         return this.settings.get_int('dock-icon-size');
+    }
+
+    get iconPadding() {
+        return this.settings.get_int('dock-icon-padding');
     }
 
     icons() {
@@ -820,7 +836,7 @@ export class MaterialDock {
             this._dropPos = pos;
             const animate = !this._placeholder;
             if (!this._placeholder) {
-                const size = this.iconSize + 2 * TILE_PADDING;
+                const size = this.iconSize + 2 * this.iconPadding;
                 this._placeholder = new St.Widget({
                     style_class: 'material-dock-placeholder',
                     width: size,

@@ -27,7 +27,7 @@ fournit son propre dock, et les deux se marcheraient dessus.
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
 | `tools/` | — | Aperçus hors écran : thème GTK4 (galerie de widgets), shell et dock. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif, ajoute le dock. |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Trois modules indépendants : `panel.js` (barre du haut), `dock.js` (dock), `switcher.js` (Alt+Tab) ; réglages en trois onglets (`prefs.js`). |
 
 Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
@@ -90,7 +90,7 @@ s'ouvre au-dessus ; l'indicateur des bureaux prend sa place dans l'îlot droit (
 le cache). Super+S fait revenir le dock caché. Tout revient à sa place quand le mode ou le dock est coupé.
 La pastille suit la taille du dock (hauteur d'une case d'icône, icônes et texte à l'échelle).
 
-Rayon des coins et marge intérieure du dock sont aussi réglables (60 = pilule).
+Apparence réglable : taille des icônes, marge autour de chaque icône, marge intérieure du dock, rayon des coins (60 = pilule).
 
 ## Alt+Tab
 

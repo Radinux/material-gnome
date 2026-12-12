@@ -46,6 +46,11 @@
       <default>true</default>
       <summary>Réduire l'appli active au clic</summary>
     </key>
+    <key name="dock-icon-padding" type="i">
+      <range min="0" max="16"/>
+      <default>6</default>
+      <summary>Marge autour de chaque icône du dock (px)</summary>
+    </key>
     <key name="dock-radius" type="i">
       <range min="0" max="60"/>
       <default>60</default>
