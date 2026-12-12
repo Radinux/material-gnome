@@ -112,6 +112,33 @@ async function testSettings(ext, move) {
             win.move_frame(true, rect.x, rect.y);
         qs.menu.close();
         await wait(500);
+        // Notification : bannière, puis dans la liste du menu de l'horloge
+        Main.notify('Material GNOME', 'Notification de test : bannière et liste du calendrier');
+        await wait(1200);
+        await shoot('notification');
+        await wait(6000);
+        const dm = Main.panel.statusArea.dateMenu;
+        dm.menu.open();
+        await wait(1500);
+        await shoot('calendrier');
+        const find = (actor, cls) => {
+            if (actor.has_style_class_name?.(cls))
+                return actor;
+            for (const child of actor.get_children()) {
+                const found = find(child, cls);
+                if (found)
+                    return found;
+            }
+            return null;
+        };
+        const heading = find(dm.menu.box, 'calendar-day-heading');
+        if (heading) {
+            const c = heading.get_theme_node().get_background_color();
+            lines.push(`jours de la semaine sans case (GNOME les marque « ${heading.get_style_pseudo_class()} ») : ${c.alpha === 0}`);
+        }
+        lines.push(`menu de l'horloge ouvert : ${dm.menu.isOpen}`);
+        dm.menu.close();
+        await wait(500);
     }
     Main.overview.show();
     await wait(1500);

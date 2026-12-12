@@ -217,8 +217,8 @@ EXTRA = """
   font-weight: 800;
   font-size: 1.6em;
 }
-/* Jours de la semaine : simple texte, sans cases */
-.calendar .calendar-day-heading {
+/* Jours de la semaine : simple texte, sans cases (GNOME les marque insensibles, d'où :insensitive) */
+.calendar .calendar-day-heading, .calendar .calendar-day-heading:insensitive {
   background-color: transparent;
   color: @OSV@;
   font-weight: normal;
@@ -260,11 +260,127 @@ EXTRA = """
 .events-button, .world-clocks-button, .weather-button {
   padding: 0.6em 0.75em;
   margin: 2px 4px;
-  border-radius: 16px;
 }
 .datemenu-calendar-column {
   spacing: 4px;
 }
+
+/* ===== Menu de l'horloge et notifications Material You (même famille que les réglages rapides) =====
+   Surface surface_container (teinte translucide sur le flou de Blur my Shell), cartes et
+   notifications en surface_container_highest arrondies, bouton Effacer tonal, bannières assorties.
+   Coins du menu à 20 px : rayon des menus dans Blur my Shell, pour que flou et fond coïncident. */
+.datemenu-popover {
+  border-radius: 20px;
+  background-color: @SC@;
+}
+.bms-popup-surface-dark .popup-menu-content.datemenu-popover,
+.bms-popup-surface-light .popup-menu-content.datemenu-popover,
+.bms-popup-surface-transparent .popup-menu-content.datemenu-popover,
+.bms-popup-background-dark .popup-menu-content.datemenu-popover,
+.bms-popup-background-light .popup-menu-content.datemenu-popover {
+  background: st-transparentize(@SC@, 0.4) !important;
+  border-color: st-transparentize(@OS@, 0.94);
+}
+.message-list {
+  border-color: st-transparentize(@OS@, 0.9);
+}
+
+/* Cartes Aujourd'hui / Horloges / Météo */
+.events-button, .world-clocks-button, .weather-button {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  color: @OS@ !important;
+  border-radius: 20px;
+}
+.events-button:hover, .world-clocks-button:hover, .weather-button:hover {
+  background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important;
+}
+.events-button:active, .world-clocks-button:active, .weather-button:active {
+  background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important;
+}
+.events-button .events-box .events-title, .world-clocks-button .world-clocks-header,
+.weather-button .weather-box .weather-header-box .weather-header {
+  color: @P@;
+  font-weight: 600;
+}
+.datemenu-today-button:hover { background-color: st-transparentize(@OS@, 0.92); }
+
+/* Notifications de la liste : cartes empilées, la pile en dessous un ton plus bas */
+.datemenu-popover .message, .bms-popup-surface-dark .datemenu-popover .message-list .message, .bms-popup-surface-light .datemenu-popover .message-list .message, .bms-popup-surface-transparent .datemenu-popover .message-list .message, .bms-popup-background-dark .datemenu-popover .message-list .message, .bms-popup-background-light .datemenu-popover .message-list .message {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  color: @OS@ !important;
+  border-radius: 20px;
+}
+.datemenu-popover .message:hover, .bms-popup-surface-dark .datemenu-popover .message-list .message:hover, .bms-popup-surface-light .datemenu-popover .message-list .message:hover, .bms-popup-surface-transparent .datemenu-popover .message-list .message:hover, .bms-popup-background-dark .datemenu-popover .message-list .message:hover, .bms-popup-background-light .datemenu-popover .message-list .message:hover {
+  background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important;
+}
+.datemenu-popover .message:active, .bms-popup-surface-dark .datemenu-popover .message-list .message:active, .bms-popup-surface-light .datemenu-popover .message-list .message:active, .bms-popup-surface-transparent .datemenu-popover .message-list .message:active, .bms-popup-background-dark .datemenu-popover .message-list .message:active, .bms-popup-background-light .datemenu-popover .message-list .message:active {
+  background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important;
+}
+.datemenu-popover .message:second-in-stack, .datemenu-popover .message:lower-in-stack {
+  background-color: st-transparentize(@SCHG@, 0.1) !important;
+}
+.message-view .message {
+  border-radius: 20px;
+}
+
+/* Contenu des notifications (liste et bannières) */
+.message .message-header { color: @OSV@; }
+.message .message-header .message-header-content .message-source-title { color: @OS@; font-weight: 600; }
+.message .message-box .message-content .message-title { color: @OS@; font-weight: 600; }
+.message .message-box .message-content .message-body { color: @OSV@; }
+.message .message-box .message-icon.message-themed-icon {
+  background-color: @SEC@;
+  color: @OSEC@;
+}
+.message .message-header .message-expand-button,
+.message .message-header .message-close-button,
+.message-notification-group .message-collapse-button {
+  background-color: st-transparentize(@OS@, 0.9) !important;
+  color: @OS@ !important;
+}
+.message .message-header .message-expand-button:hover,
+.message .message-header .message-close-button:hover,
+.message-notification-group .message-collapse-button:hover {
+  background-color: st-transparentize(@OS@, 0.82) !important;
+}
+
+/* Bouton Effacer : bouton tonal M3 */
+.message-list-controls .message-list-clear-button {
+  background-color: @SEC@ !important;
+  color: @OSEC@ !important;
+  font-weight: 600;
+  padding: 6px 16px;
+}
+.message-list-controls .message-list-clear-button:hover {
+  background-color: st-mix(@OSEC@, @SEC@, 8%) !important;
+}
+.message-list-controls .message-list-clear-button:active {
+  background-color: st-mix(@OSEC@, @SEC@, 12%) !important;
+}
+.message-list-controls .message-list-clear-button:insensitive {
+  background-color: st-transparentize(@OS@, 0.9) !important;
+  color: st-transparentize(@OS@, 0.62) !important;
+}
+
+/* Bannières de notification (en haut de l'écran) */
+.notification-banner, .bms-popup-surface-dark .message.notification-banner, .bms-popup-surface-light .message.notification-banner, .bms-popup-surface-transparent .message.notification-banner, .bms-popup-background-dark .message.notification-banner, .bms-popup-background-light .message.notification-banner {
+  background-color: st-transparentize(@SCHG@, 0.05) !important;
+  color: @OS@ !important;
+  border-radius: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.bms-popup-blurred .message.notification-banner, .bms-popup-blurred.message.notification-banner {
+  background-color: st-transparentize(@SCHG@, 0.4) !important;
+}
+.notification-banner:hover { background-color: st-mix(@OS@, st-transparentize(@SCHG@, 0.05), 8%) !important; }
+.notification-button {
+  background-color: @SEC@ !important;
+  color: @OSEC@ !important;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.notification-button:hover { background-color: st-mix(@OSEC@, @SEC@, 8%) !important; }
+.notification-button:active { background-color: st-mix(@OSEC@, @SEC@, 12%) !important; }
 
 /* ===== Dock Material You (extension Material GNOME) : étagère ChromeOS flottante ===== */
 /* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut.
