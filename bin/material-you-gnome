@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Material You dynamique pour GNOME, depuis le fond d'écran :
-# shell, apps GTK4/GTK3, accent GNOME (Flatpak), icônes Reversal, palette Ptyxis.
+# shell, apps GTK4/GTK3, accent GNOME (Flatpak), icônes Tela-circle teintées, palette Ptyxis.
 # Sans argument : applique une fois. Avec --watch : réapplique quand le fond ou le style sombre change.
 set -u
 
@@ -53,6 +53,13 @@ apply() {
     if [[ -n "$icons" && "$(gsettings get org.gnome.desktop.interface icon-theme)" != "'$icons'" ]]; then
         gsettings set org.gnome.desktop.interface icon-theme "$icons"
         sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/" "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
+        # Status Tray ne cherche ses icônes qu'au démarrage : sans relance, il garde des chemins
+        # vers l'ancien thème (supprimé au passage suivant) et ses icônes deviennent invisibles
+        if gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then
+            gnome-extensions disable status-tray@keithvassallo.com
+            sleep 0.5
+            gnome-extensions enable status-tray@keithvassallo.com
+        fi
     fi
 
     # Ptyxis : palette Material You sur le profil par défaut (re-sélection pour la recharger)
