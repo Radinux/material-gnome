@@ -1,77 +1,685 @@
-/* Material You pour libadwaita — généré par matugen depuis le fond d'écran */
+/* Material You pour libadwaita — généré par matugen depuis le fond d'écran.
+ *
+ * Ce fichier est chargé par GTK4 avec la priorité « utilisateur », qui passe AVANT libadwaita
+ * quelle que soit la spécificité des sélecteurs : une règle large (par ex. « button ») écrase
+ * aussi tous les cas particuliers d'Adwaita (boutons liés, boutons des champs numériques…).
+ * Ces cas sont donc redonnés explicitement plus bas. Aperçu sans toucher au bureau :
+ * tools/apercu-gtk4.sh
+ */
+
+/* ===== Rôles de couleur Material 3 ===== */
 :root {
-  --accent-bg-color: {{colors.primary.light.hex}};
-  --accent-fg-color: {{colors.on_primary.light.hex}};
-  --accent-color: {{colors.primary.light.hex}};
-  --destructive-bg-color: {{colors.error.light.hex}};
-  --destructive-fg-color: {{colors.on_error.light.hex}};
-  --destructive-color: {{colors.error.light.hex}};
-  --error-bg-color: {{colors.error.light.hex}};
-  --error-fg-color: {{colors.on_error.light.hex}};
-  --error-color: {{colors.error.light.hex}};
-  --window-bg-color: {{colors.surface.light.hex}};
-  --window-fg-color: {{colors.on_surface.light.hex}};
-  --view-bg-color: {{colors.surface_container_low.light.hex}};
-  --view-fg-color: {{colors.on_surface.light.hex}};
-  --headerbar-bg-color: {{colors.surface_container.light.hex}};
-  --headerbar-fg-color: {{colors.on_surface.light.hex}};
-  --headerbar-backdrop-color: {{colors.surface.light.hex}};
-  --sidebar-bg-color: {{colors.surface_container.light.hex}};
-  --sidebar-fg-color: {{colors.on_surface.light.hex}};
-  --sidebar-backdrop-color: {{colors.surface_container_low.light.hex}};
-  --secondary-sidebar-bg-color: {{colors.surface_container_low.light.hex}};
-  --secondary-sidebar-fg-color: {{colors.on_surface.light.hex}};
-  --secondary-sidebar-backdrop-color: {{colors.surface.light.hex}};
-  --card-bg-color: {{colors.surface_container_high.light.hex}};
-  --card-fg-color: {{colors.on_surface.light.hex}};
-  --dialog-bg-color: {{colors.surface_container_high.light.hex}};
-  --dialog-fg-color: {{colors.on_surface.light.hex}};
-  --popover-bg-color: {{colors.surface_container_high.light.hex}};
-  --popover-fg-color: {{colors.on_surface.light.hex}};
-  --thumbnail-bg-color: {{colors.surface_container_high.light.hex}};
-  --thumbnail-fg-color: {{colors.on_surface.light.hex}};
-  --overview-bg-color: {{colors.surface_container_lowest.light.hex}};
-  --overview-fg-color: {{colors.on_surface.light.hex}};
+  --md-primary: {{colors.primary.light.hex}};
+  --md-on-primary: {{colors.on_primary.light.hex}};
+  --md-primary-container: {{colors.primary_container.light.hex}};
+  --md-on-primary-container: {{colors.on_primary_container.light.hex}};
+  --md-secondary: {{colors.secondary.light.hex}};
+  --md-on-secondary: {{colors.on_secondary.light.hex}};
+  --md-secondary-container: {{colors.secondary_container.light.hex}};
+  --md-on-secondary-container: {{colors.on_secondary_container.light.hex}};
+  --md-tertiary: {{colors.tertiary.light.hex}};
+  --md-on-tertiary: {{colors.on_tertiary.light.hex}};
+  --md-tertiary-container: {{colors.tertiary_container.light.hex}};
+  --md-on-tertiary-container: {{colors.on_tertiary_container.light.hex}};
+  --md-error: {{colors.error.light.hex}};
+  --md-on-error: {{colors.on_error.light.hex}};
+  --md-error-container: {{colors.error_container.light.hex}};
+  --md-on-error-container: {{colors.on_error_container.light.hex}};
+  --md-surface: {{colors.surface.light.hex}};
+  --md-surface-container-lowest: {{colors.surface_container_lowest.light.hex}};
+  --md-surface-container-low: {{colors.surface_container_low.light.hex}};
+  --md-surface-container: {{colors.surface_container.light.hex}};
+  --md-surface-container-high: {{colors.surface_container_high.light.hex}};
+  --md-surface-container-highest: {{colors.surface_container_highest.light.hex}};
+  --md-on-surface: {{colors.on_surface.light.hex}};
+  --md-on-surface-variant: {{colors.on_surface_variant.light.hex}};
+  --md-outline: {{colors.outline.light.hex}};
+  --md-outline-variant: {{colors.outline_variant.light.hex}};
+  --md-inverse-surface: {{colors.inverse_surface.light.hex}};
+  --md-inverse-on-surface: {{colors.inverse_on_surface.light.hex}};
+  --md-inverse-primary: {{colors.inverse_primary.light.hex}};
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent-bg-color: {{colors.primary.dark.hex}};
-    --accent-fg-color: {{colors.on_primary.dark.hex}};
-    --accent-color: {{colors.primary.dark.hex}};
-    --destructive-bg-color: {{colors.error.dark.hex}};
-    --destructive-fg-color: {{colors.on_error.dark.hex}};
-    --destructive-color: {{colors.error.dark.hex}};
-    --error-bg-color: {{colors.error.dark.hex}};
-    --error-fg-color: {{colors.on_error.dark.hex}};
-    --error-color: {{colors.error.dark.hex}};
-    --window-bg-color: {{colors.surface.dark.hex}};
-    --window-fg-color: {{colors.on_surface.dark.hex}};
-    --view-bg-color: {{colors.surface_container_low.dark.hex}};
-    --view-fg-color: {{colors.on_surface.dark.hex}};
-    --headerbar-bg-color: {{colors.surface_container.dark.hex}};
-    --headerbar-fg-color: {{colors.on_surface.dark.hex}};
-    --headerbar-backdrop-color: {{colors.surface.dark.hex}};
-    --sidebar-bg-color: {{colors.surface_container.dark.hex}};
-    --sidebar-fg-color: {{colors.on_surface.dark.hex}};
-    --sidebar-backdrop-color: {{colors.surface_container_low.dark.hex}};
-    --secondary-sidebar-bg-color: {{colors.surface_container_low.dark.hex}};
-    --secondary-sidebar-fg-color: {{colors.on_surface.dark.hex}};
-    --secondary-sidebar-backdrop-color: {{colors.surface.dark.hex}};
-    --card-bg-color: {{colors.surface_container_high.dark.hex}};
-    --card-fg-color: {{colors.on_surface.dark.hex}};
-    --dialog-bg-color: {{colors.surface_container_high.dark.hex}};
-    --dialog-fg-color: {{colors.on_surface.dark.hex}};
-    --popover-bg-color: {{colors.surface_container_high.dark.hex}};
-    --popover-fg-color: {{colors.on_surface.dark.hex}};
-    --thumbnail-bg-color: {{colors.surface_container_high.dark.hex}};
-    --thumbnail-fg-color: {{colors.on_surface.dark.hex}};
-    --overview-bg-color: {{colors.surface_container_lowest.dark.hex}};
-    --overview-fg-color: {{colors.on_surface.dark.hex}};
+    --md-primary: {{colors.primary.dark.hex}};
+    --md-on-primary: {{colors.on_primary.dark.hex}};
+    --md-primary-container: {{colors.primary_container.dark.hex}};
+    --md-on-primary-container: {{colors.on_primary_container.dark.hex}};
+    --md-secondary: {{colors.secondary.dark.hex}};
+    --md-on-secondary: {{colors.on_secondary.dark.hex}};
+    --md-secondary-container: {{colors.secondary_container.dark.hex}};
+    --md-on-secondary-container: {{colors.on_secondary_container.dark.hex}};
+    --md-tertiary: {{colors.tertiary.dark.hex}};
+    --md-on-tertiary: {{colors.on_tertiary.dark.hex}};
+    --md-tertiary-container: {{colors.tertiary_container.dark.hex}};
+    --md-on-tertiary-container: {{colors.on_tertiary_container.dark.hex}};
+    --md-error: {{colors.error.dark.hex}};
+    --md-on-error: {{colors.on_error.dark.hex}};
+    --md-error-container: {{colors.error_container.dark.hex}};
+    --md-on-error-container: {{colors.on_error_container.dark.hex}};
+    --md-surface: {{colors.surface.dark.hex}};
+    --md-surface-container-lowest: {{colors.surface_container_lowest.dark.hex}};
+    --md-surface-container-low: {{colors.surface_container_low.dark.hex}};
+    --md-surface-container: {{colors.surface_container.dark.hex}};
+    --md-surface-container-high: {{colors.surface_container_high.dark.hex}};
+    --md-surface-container-highest: {{colors.surface_container_highest.dark.hex}};
+    --md-on-surface: {{colors.on_surface.dark.hex}};
+    --md-on-surface-variant: {{colors.on_surface_variant.dark.hex}};
+    --md-outline: {{colors.outline.dark.hex}};
+    --md-outline-variant: {{colors.outline_variant.dark.hex}};
+    --md-inverse-surface: {{colors.inverse_surface.dark.hex}};
+    --md-inverse-on-surface: {{colors.inverse_on_surface.dark.hex}};
+    --md-inverse-primary: {{colors.inverse_primary.dark.hex}};
   }
 }
 
-/* Formes Material 3 */
-.card, list.boxed-list, .boxed-list { border-radius: 16px; }
-button.pill, button.suggested-action, button.destructive-action { border-radius: 9999px; }
-popover > contents { border-radius: 16px; }
+/* ===== Couleurs libadwaita branchées sur les rôles ===== */
+:root {
+  --accent-bg-color: var(--md-primary);
+  --accent-fg-color: var(--md-on-primary);
+  --accent-color: var(--md-primary);
+  --destructive-bg-color: var(--md-error);
+  --destructive-fg-color: var(--md-on-error);
+  --destructive-color: var(--md-error);
+  --error-bg-color: var(--md-error);
+  --error-fg-color: var(--md-on-error);
+  --error-color: var(--md-error);
+  --window-bg-color: var(--md-surface);
+  --window-fg-color: var(--md-on-surface);
+  --view-bg-color: var(--md-surface-container-low);
+  --view-fg-color: var(--md-on-surface);
+  --headerbar-bg-color: var(--md-surface-container);
+  --headerbar-fg-color: var(--md-on-surface);
+  --headerbar-backdrop-color: var(--md-surface);
+  --sidebar-bg-color: var(--md-surface-container);
+  --sidebar-fg-color: var(--md-on-surface);
+  --sidebar-backdrop-color: var(--md-surface-container-low);
+  --secondary-sidebar-bg-color: var(--md-surface-container-low);
+  --secondary-sidebar-fg-color: var(--md-on-surface);
+  --secondary-sidebar-backdrop-color: var(--md-surface);
+  --card-bg-color: var(--md-surface-container-high);
+  --card-fg-color: var(--md-on-surface);
+  --dialog-bg-color: var(--md-surface-container-high);
+  --dialog-fg-color: var(--md-on-surface);
+  --popover-bg-color: var(--md-surface-container-high);
+  --popover-fg-color: var(--md-on-surface);
+  --thumbnail-bg-color: var(--md-surface-container-high);
+  --thumbnail-fg-color: var(--md-on-surface);
+  --overview-bg-color: var(--md-surface-container-lowest);
+  --overview-fg-color: var(--md-on-surface);
+  /* AdwToggleGroup : segment actif */
+  --active-toggle-bg-color: var(--md-secondary-container);
+  --active-toggle-fg-color: var(--md-on-secondary-container);
+  /* Couleur du fond derrière les curseurs (voir « Curseurs ») */
+  --md-gap-color: var(--window-bg-color);
+}
+
+
+/* ===================================================================
+   Boutons
+   =================================================================== */
+
+/* Pilules, libellés en graisse moyenne (label-large M3) */
+button,
+splitbutton,
+menubutton.suggested-action, menubutton.destructive-action, menubutton.opaque {
+  border-radius: 9999px;
+}
+button {
+  font-weight: 500;
+}
+
+/* Bascule active : secondary_container, comme l'indicateur de navigation M3 */
+button:checked:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+button:checked:hover:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+  background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 8%, transparent));
+}
+button:checked:active:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+  background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 12%, transparent));
+}
+
+/* Cartes cliquables : même rayon que les cartes */
+button.card, menubutton.card > button {
+  border-radius: 16px;
+}
+
+/* Bouton partagé (AdwSplitButton) : les deux moitiés se touchent */
+splitbutton > button:dir(ltr), splitbutton > menubutton > button:dir(rtl) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+splitbutton > button:dir(rtl), splitbutton > menubutton > button:dir(ltr) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Boutons liés (.linked) : bouton segmenté M3, pilule aux deux bouts seulement */
+.linked:not(.vertical) > button:dir(ltr):not(:first-child),
+.linked:not(.vertical) > button:dir(rtl):not(:last-child),
+.linked:not(.vertical) > menubutton:dir(ltr):not(:first-child) > button,
+.linked:not(.vertical) > menubutton:dir(rtl):not(:last-child) > button,
+.linked:not(.vertical) > dropdown:dir(ltr):not(:first-child) > button,
+.linked:not(.vertical) > dropdown:dir(rtl):not(:last-child) > button,
+.linked:not(.vertical) > combobox:dir(ltr):not(:first-child) > box > button.combo,
+.linked:not(.vertical) > combobox:dir(rtl):not(:last-child) > box > button.combo,
+.linked:not(.vertical) > colorbutton:dir(ltr):not(:first-child) > button,
+.linked:not(.vertical) > colorbutton:dir(rtl):not(:last-child) > button,
+.linked:not(.vertical) > fontbutton:dir(ltr):not(:first-child) > button,
+.linked:not(.vertical) > fontbutton:dir(rtl):not(:last-child) > button,
+.linked:not(.vertical) > tabbutton:dir(ltr):not(:first-child) > button,
+.linked:not(.vertical) > tabbutton:dir(rtl):not(:last-child) > button,
+.linked:not(.vertical) > spinbutton:dir(ltr):not(:first-child),
+.linked:not(.vertical) > spinbutton:dir(rtl):not(:last-child),
+.linked:not(.vertical) > entry:dir(ltr):not(:first-child),
+.linked:not(.vertical) > entry:dir(rtl):not(:last-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.linked:not(.vertical) > button:dir(ltr):not(:last-child),
+.linked:not(.vertical) > button:dir(rtl):not(:first-child),
+.linked:not(.vertical) > menubutton:dir(ltr):not(:last-child) > button,
+.linked:not(.vertical) > menubutton:dir(rtl):not(:first-child) > button,
+.linked:not(.vertical) > dropdown:dir(ltr):not(:last-child) > button,
+.linked:not(.vertical) > dropdown:dir(rtl):not(:first-child) > button,
+.linked:not(.vertical) > combobox:dir(ltr):not(:last-child) > box > button.combo,
+.linked:not(.vertical) > combobox:dir(rtl):not(:first-child) > box > button.combo,
+.linked:not(.vertical) > colorbutton:dir(ltr):not(:last-child) > button,
+.linked:not(.vertical) > colorbutton:dir(rtl):not(:first-child) > button,
+.linked:not(.vertical) > fontbutton:dir(ltr):not(:last-child) > button,
+.linked:not(.vertical) > fontbutton:dir(rtl):not(:first-child) > button,
+.linked:not(.vertical) > tabbutton:dir(ltr):not(:last-child) > button,
+.linked:not(.vertical) > tabbutton:dir(rtl):not(:first-child) > button,
+.linked:not(.vertical) > spinbutton:dir(ltr):not(:last-child),
+.linked:not(.vertical) > spinbutton:dir(rtl):not(:first-child),
+.linked:not(.vertical) > entry:dir(ltr):not(:last-child),
+.linked:not(.vertical) > entry:dir(rtl):not(:first-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.linked.vertical > button:not(:first-child),
+.linked.vertical > menubutton:not(:first-child) > button,
+.linked.vertical > dropdown:not(:first-child) > button,
+.linked.vertical > colorbutton:not(:first-child) > button,
+.linked.vertical > fontbutton:not(:first-child) > button,
+.linked.vertical > tabbutton:not(:first-child) > button,
+.linked.vertical > spinbutton:not(:first-child),
+.linked.vertical > entry:not(:first-child) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.linked.vertical > button:not(:last-child),
+.linked.vertical > menubutton:not(:last-child) > button,
+.linked.vertical > dropdown:not(:last-child) > button,
+.linked.vertical > colorbutton:not(:last-child) > button,
+.linked.vertical > fontbutton:not(:last-child) > button,
+.linked.vertical > tabbutton:not(:last-child) > button,
+.linked.vertical > spinbutton:not(:last-child),
+.linked.vertical > entry:not(:last-child) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Boutons qu'Adwaita veut carrés : en-têtes de colonnes, calendrier, barre de feuille */
+columnview > header > button,
+treeview.view > header > button,
+calendar > header > button {
+  border-radius: 0;
+}
+bottom-sheet > sheet > stack > button {
+  border-radius: 15px 15px 0 0;
+}
+bottom-sheet > sheet.bottom-bar.flush-left > stack > button {
+  border-top-left-radius: 0;
+}
+bottom-sheet > sheet.bottom-bar.flush-right > stack > button {
+  border-top-right-radius: 0;
+}
+
+
+/* ===================================================================
+   Groupes de bascules (AdwToggleGroup) : bouton segmenté M3
+   =================================================================== */
+toggle-group {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--md-outline);
+  border-radius: 9999px;
+}
+toggle-group > toggle {
+  border-radius: 9999px;
+  font-weight: 500;
+}
+toggle-group > toggle:checked {
+  box-shadow: none;
+}
+
+
+/* ===================================================================
+   Interrupteurs M3 : piste 52×32 contournée, pouce de 16 px qui passe
+   à 24 px une fois activé et à 28 px pendant l'appui.
+   GtkSwitch donne au pouce la moitié de la piste (24×28 ici) : les marges,
+   parfois négatives, placent le pouce exactement comme sur Android.
+   =================================================================== */
+switch {
+  padding: 0;
+  border: 2px solid var(--md-outline);
+  border-radius: 9999px;
+  background-color: var(--md-surface-container-highest);
+  background-image: none;
+}
+switch:checked {
+  border-color: var(--md-primary);
+  background-color: var(--md-primary);
+}
+switch > slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: 6px 2px 6px 6px;
+  border-radius: 9999px;
+  background-color: var(--md-outline);
+  box-shadow: none;
+  transition: margin 200ms cubic-bezier(0.2, 0, 0, 1), min-width 200ms cubic-bezier(0.2, 0, 0, 1),
+              min-height 200ms cubic-bezier(0.2, 0, 0, 1), background-color 200ms, box-shadow 200ms;
+}
+switch:checked > slider {
+  min-width: 24px;
+  min-height: 24px;
+  margin: 2px 2px 2px -2px;
+  background-color: var(--md-on-primary);
+}
+switch:active > slider {
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0 -4px 0 0;
+}
+switch:checked:active > slider {
+  margin: 0 0 0 -4px;
+}
+/* Survol : pouce plus contrasté (le halo M3 n'est pas possible, GtkSwitch rogne son pouce) */
+switch:hover > slider {
+  background-color: var(--md-on-surface-variant);
+}
+switch:checked:hover > slider {
+  background-color: var(--md-primary-container);
+}
+
+
+/* ===================================================================
+   Cases à cocher et boutons radio M3 : 18 px, contour de 2 px
+   =================================================================== */
+check, radio {
+  min-width: 14px;
+  min-height: 14px;
+  padding: 2px;
+  -gtk-icon-size: 14px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: inset 0 0 0 2px var(--md-on-surface-variant);
+}
+check {
+  border-radius: 2px;
+}
+check:checked, check:indeterminate {
+  background-color: var(--md-primary);
+  color: var(--md-on-primary);
+  box-shadow: none;
+}
+radio:checked, radio:indeterminate {
+  color: var(--md-primary);
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+/* Calque d'état de 40 px autour de la case au survol et à l'appui */
+check:hover, radio:hover {
+  box-shadow: inset 0 0 0 2px var(--md-on-surface), 0 0 0 11px color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+check:checked:hover, check:indeterminate:hover {
+  box-shadow: 0 0 0 11px color-mix(in srgb, var(--md-primary) 8%, transparent);
+}
+radio:checked:hover, radio:indeterminate:hover {
+  box-shadow: inset 0 0 0 2px var(--md-primary), 0 0 0 11px color-mix(in srgb, var(--md-primary) 8%, transparent);
+}
+check:active, radio:active {
+  box-shadow: inset 0 0 0 2px var(--md-on-surface), 0 0 0 11px color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+}
+check:checked:active, check:indeterminate:active {
+  box-shadow: 0 0 0 11px color-mix(in srgb, var(--md-primary) 10%, transparent);
+}
+
+
+/* ===================================================================
+   Curseurs M3 (2024) : piste épaisse de 16 px, poignée en barre 4×44,
+   séparée de la piste par un espace. L'espace est peint avec la couleur
+   du fond (--md-gap-color), redéfinie dans les cartes et les menus.
+   =================================================================== */
+scale.horizontal {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+scale.vertical {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+scale > trough {
+  background-color: var(--md-secondary-container);
+  background-image: none;
+}
+scale.horizontal > trough {
+  min-height: 16px;
+}
+scale.vertical > trough {
+  min-width: 16px;
+}
+scale > trough > highlight {
+  background-color: var(--md-primary);
+  background-image: none;
+}
+scale.horizontal > trough > highlight:dir(ltr) {
+  border-radius: 9999px 2px 2px 9999px;
+}
+scale.horizontal > trough > highlight:dir(rtl) {
+  border-radius: 2px 9999px 9999px 2px;
+}
+scale.vertical > trough > highlight {
+  border-radius: 9999px 9999px 2px 2px;
+}
+scale > trough > slider {
+  border-radius: 2px;
+  background-color: var(--md-primary);
+  box-shadow: 0 0 0 6px var(--md-gap-color);
+  transform: none;
+}
+scale.horizontal > trough > slider,
+scale.horizontal.fine-tune > trough > slider {
+  min-width: 4px;
+  min-height: 44px;
+  margin: -14px 0;
+}
+scale.vertical > trough > slider,
+scale.vertical.fine-tune > trough > slider {
+  min-width: 44px;
+  min-height: 4px;
+  margin: 0 -14px;
+}
+scale:active > trough > slider {
+  background-color: var(--md-primary);
+}
+/* Curseurs de couleur (sélecteur de couleur) : on garde ceux d'Adwaita */
+scale.color > trough {
+  background-color: transparent;
+}
+scale.color > trough > slider {
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  border-radius: 100%;
+  background-color: rgb(255 255 255 / 80%);
+  box-shadow: 0 0 0 1px rgb(0 0 6 / 10%), 0 2px 4px rgb(0 0 6 / 20%);
+}
+
+/* Fond derrière les curseurs selon le conteneur */
+list.boxed-list > row, list.content > row, list.boxed-list-separate > row, .card {
+  --md-gap-color: var(--card-bg-color);
+}
+popover > contents {
+  --md-gap-color: var(--popover-bg-color);
+}
+floating-sheet > sheet, dialog-host > dialog sheet {
+  --md-gap-color: var(--dialog-bg-color);
+}
+.sidebar-pane, .navigation-sidebar {
+  --md-gap-color: var(--sidebar-bg-color);
+}
+
+
+/* ===================================================================
+   Barres de progression M3 : 4 px, piste secondary_container
+   =================================================================== */
+progressbar.horizontal > trough, progressbar.horizontal > trough > progress {
+  min-height: 4px;
+}
+progressbar.vertical > trough, progressbar.vertical > trough > progress {
+  min-width: 4px;
+}
+progressbar > trough {
+  background-color: var(--md-secondary-container);
+}
+progressbar > trough > progress {
+  background-color: var(--md-primary);
+}
+progressbar.osd > trough {
+  background-color: transparent;
+}
+progressbar.osd.horizontal > trough, progressbar.osd.horizontal > trough > progress {
+  min-height: 2px;
+}
+
+
+/* ===================================================================
+   Champs de saisie M3 « remplis » : fond surface_container_highest,
+   coins du haut arrondis, trait indicateur en bas (2 px primary au focus)
+   =================================================================== */
+entry:not(.flat), spinbutton:not(.flat) {
+  border-radius: 4px 4px 0 0;
+  background-color: var(--md-surface-container-highest);
+  box-shadow: inset 0 -1px var(--md-on-surface-variant);
+}
+entry:not(.flat):hover, spinbutton:not(.flat):hover {
+  background-image: image(color-mix(in srgb, var(--md-on-surface) 8%, transparent));
+  box-shadow: inset 0 -1px var(--md-on-surface);
+}
+entry:not(.flat):focus-within, spinbutton:not(.flat):focus-within {
+  outline-color: transparent;
+  box-shadow: inset 0 -2px var(--md-primary);
+}
+entry.error:not(.flat), spinbutton.error:not(.flat) {
+  box-shadow: inset 0 -2px var(--md-error);
+}
+
+/* Boutons +/− des champs numériques : ronds et transparents, dans le champ */
+spinbutton:not(.flat) > button {
+  margin: 3px 1px;
+  border: none;
+  border-radius: 9999px;
+  background-color: transparent;
+  box-shadow: none;
+}
+spinbutton:not(.flat) > button:hover {
+  background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+spinbutton:not(.flat) > button:active {
+  background-color: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
+}
+
+/* AdwSpinRow : le champ reste invisible dans la rangée, boutons ronds d'Adwaita */
+row.spin spinbutton, row.spin spinbutton:hover, row.spin spinbutton:focus-within {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+row.spin spinbutton > button {
+  margin: 10px 2px;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+row.spin spinbutton > button:hover {
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+}
+row.spin spinbutton > button:active {
+  background-color: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+/* Recherche : barre de recherche M3 en pilule */
+entry.search:not(.flat) {
+  border-radius: 9999px;
+  background-color: var(--md-surface-container-high);
+  box-shadow: none;
+}
+entry.search:not(.flat):focus-within {
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+
+
+/* ===================================================================
+   Listes de préférences : segments séparés, comme les réglages
+   Android (M3 Expressive). Coins de 16 px aux extrémités, 4 px entre.
+   =================================================================== */
+list.boxed-list, list.content {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 16px;
+}
+list.boxed-list > row, list.content > row {
+  margin-bottom: 2px;
+  border-bottom: none;
+  border-radius: 4px;
+  background-color: var(--card-bg-color);
+}
+list.boxed-list > row:first-child, list.content > row:first-child {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+list.boxed-list > row:last-child, list.content > row:last-child {
+  margin-bottom: 0;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+/* Le fond des segments est fixé : survol, appui et sélection passent par une image */
+list.boxed-list > row.activatable:hover:not(:selected), list.content > row.activatable:hover:not(:selected) {
+  background-image: image(color-mix(in srgb, var(--md-on-surface) 8%, transparent));
+}
+list.boxed-list > row.activatable:active:not(:selected), list.content > row.activatable:active:not(:selected) {
+  background-image: image(color-mix(in srgb, var(--md-on-surface) 12%, transparent));
+}
+list.boxed-list > row:selected, list.content > row:selected {
+  background-image: image(color-mix(in srgb, var(--accent-bg-color) 25%, transparent));
+}
+list.boxed-list > row.button.suggested-action, list.content > row.button.suggested-action {
+  background-color: var(--accent-bg-color);
+}
+/* Rangées dépliables : l'en-tête et la sous-liste suivent les coins du segment */
+list.boxed-list > row.expander row.header, list.content > row.expander row.header {
+  border-radius: 4px;
+}
+list.boxed-list > row.expander:first-child row.header, list.content > row.expander:first-child row.header {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+list.boxed-list > row.expander:last-child:not(:checked) row.header,
+list.content > row.expander:last-child:not(:checked) row.header {
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+list.boxed-list > row.expander:checked row.header, list.content > row.expander:checked row.header {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+list.boxed-list > row.expander list.nested, list.content > row.expander list.nested,
+list.boxed-list > row.expander list.nested > row:last-child, list.content > row.expander list.nested > row:last-child {
+  border-radius: 0 0 4px 4px;
+}
+list.boxed-list > row.expander:last-child list.nested, list.content > row.expander:last-child list.nested,
+list.boxed-list > row.expander:last-child list.nested > row:last-child,
+list.content > row.expander:last-child list.nested > row:last-child {
+  border-radius: 0 0 16px 16px;
+}
+
+/* Cartes et listes à rangées séparées : surfaces pleines M3, sans ombre */
+.card, list.boxed-list-separate > row {
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+
+/* ===================================================================
+   Barres latérales : indicateur actif en pilule secondary_container
+   (tiroir de navigation M3)
+   =================================================================== */
+.navigation-sidebar > row {
+  border-radius: 9999px;
+}
+.navigation-sidebar > row:selected {
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.navigation-sidebar > row:selected:hover {
+  background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 8%, transparent));
+}
+.navigation-sidebar > row:selected:active {
+  background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 12%, transparent));
+}
+
+
+/* ===================================================================
+   Onglets (AdwTabBar) : pilules, onglet actif en secondary_container
+   =================================================================== */
+tabbar tab, tabbar tabbox > tabboxchild {
+  border-radius: 9999px;
+}
+tabbar tab:selected {
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  box-shadow: none;
+}
+tabbar tab:selected:hover {
+  background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 8%, transparent));
+}
+
+
+/* ===================================================================
+   Menus, dialogues, info-bulles, toasts
+   =================================================================== */
+popover > contents {
+  border-radius: 16px;
+}
+popover.menu modelbutton, popover.menu list > row, popover.menu listview > row {
+  border-radius: 12px;
+}
+
+/* Dialogues : coins extra-larges M3 (28 px) */
+floating-sheet > sheet,
+dialog-host > dialog.alert sheet,
+window.messagedialog.csd:not(.solid-csd),
+window.dialog-window.alert.csd:not(.solid-csd),
+window.dialog.message.csd:not(.solid-csd) {
+  border-radius: 28px;
+}
+dialog-host > dialog.alert sheet .body-scrolled-window > viewport,
+window.dialog-window.alert .body-scrolled-window > viewport {
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+}
+
+/* Info-bulles M3 simples */
+tooltip {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+tooltip.background {
+  border: none;
+  background-color: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+}
+
+/* Toasts : snackbar M3, action en inverse_primary */
+toast {
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+}
+toast button.text-button {
+  background-color: transparent;
+  color: var(--md-inverse-primary);
+}
+toast button.text-button:hover {
+  background-color: color-mix(in srgb, var(--md-inverse-primary) 8%, transparent);
+}
+toast button.text-button:active {
+  background-color: color-mix(in srgb, var(--md-inverse-primary) 12%, transparent);
+}
+
+/* Calendrier : jour sélectionné en pastille ronde */
+calendar > grid > label.day-number:selected,
+calendar > grid > label.day-number:checked {
+  border-radius: 9999px;
+}

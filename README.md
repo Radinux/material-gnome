@@ -25,10 +25,32 @@ Dash to Dock, et les icônes Reversal (facultatives).
 | `lib/post.py` | idem | Accent GNOME, variante d'icônes, palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
+| `tools/` | — | Aperçu hors écran du thème GTK4 (galerie de widgets). |
 | `extension/material-panel@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif. |
 
 Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
+
+## Applis GTK4 / libadwaita
+
+`matugen/templates/gtk.css` définit les rôles de couleur M3 (`--md-primary`, `--md-secondary-container`…)
+pour le clair et le sombre, les branche sur les variables de libadwaita, puis redessine les composants :
+boutons en pilule, bascules en secondary_container, interrupteurs M3, cases 18 px, curseurs à poignée en
+barre, champs remplis, listes de préférences en segments séparés, barre latérale et onglets à indicateur
+pilule, dialogues à coins de 28 px, info-bulles et toasts sur inverse_surface.
+
+Attention : GTK charge ce fichier avec la priorité « utilisateur », qui passe avant libadwaita quelle que
+soit la spécificité. Une règle large écrase aussi les cas particuliers d'Adwaita, qu'il faut redonner
+(voir les boutons liés et les champs numériques dans le modèle).
+
+Aperçu sans toucher au bureau (mutter sans écran, dans une session D-Bus à part) :
+
+```sh
+tools/apercu-gtk4.sh            # → $XDG_RUNTIME_DIR/apercu-gtk4/{widgets,dialogue}-{light,dark}.png
+material-you-gnome              # puis appliquer pour de vrai
+```
+
+Les applis déjà ouvertes gardent l'ancien style jusqu'à leur redémarrage.
 
 ## Modifier le CSS du shell
 
