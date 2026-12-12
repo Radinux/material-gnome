@@ -62,6 +62,12 @@ EXTRA = """
   -natural-hpadding: 8px;
   -minimum-hpadding: 4px;
 }
+/* Status Tray (icônes épinglées) : garder ses 2 px, sinon la règle au-dessus, plus spécifique
+   que sa feuille de style, élargit ses boutons et ses icônes disparaissent */
+#panel .panel-button.status-tray-button {
+  -natural-hpadding: 2px;
+  -minimum-hpadding: 2px;
+}
 
 /* Calques d'état M3 : survol 8 %, appui 12 %, menu ouvert en secondary_container */
 #panel .panel-button:hover, #panel .panel-button:focus {
