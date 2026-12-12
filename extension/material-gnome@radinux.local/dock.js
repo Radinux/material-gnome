@@ -196,7 +196,8 @@ class Previews {
         const item = new St.Button({style_class: 'material-dock-preview-item', can_focus: true});
         const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL});
 
-        const header = new St.BoxLayout({style_class: 'material-dock-preview-header'});
+        // Largeur de la miniature : un titre long est coupé (…) au lieu d'élargir la bulle
+        const header = new St.BoxLayout({style_class: 'material-dock-preview-header', width: PREVIEW_WIDTH});
         const title = new St.Label({
             text: win.get_title() ?? '',
             style_class: 'material-dock-preview-title',

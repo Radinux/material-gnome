@@ -327,6 +327,19 @@ async function run() {
                 `bulle fermée après avoir quitté : ${!box.visible}\n`);
             dock.previews.close();
         }
+        // Titre long (Éditeur de texte) : la bulle garde la largeur de la miniature
+        const editor = dock?.icons().find(i => i.app.get_id() === APPS[1]);
+        if (editor) {
+            dock.previews._open(editor);
+            await wait(800);
+            await shoot('apercu-titre-long');
+            const item = dock.previews.actor.get_first_child();
+            const thumb = item.get_child().get_last_child();
+            const title = item.get_child().get_first_child().get_first_child();
+            GLib.file_set_contents(`${OUT}/survol.txt`, GLib.file_get_contents(`${OUT}/survol.txt`)[1].toString() +
+                `titre long « ${title.text} » : aperçu ${Math.round(item.width)} px pour une miniature de ${Math.round(thumb.width)} px : ${item.width <= thumb.width + 40}\n`);
+            dock.previews.close();
+        }
         const noWin = dock?.icons().find(i => i.app.state === Shell.AppState.STOPPED);
         if (noWin) {
             dock.previews._open(noWin);
