@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 DATA="$HOME/.local/share/material-you-gnome"
-EXT_UUID="material-panel@radinux.local"
+EXT_UUID="material-gnome@radinux.local"
 
 # source dans le dépôt -> emplacement installé
 LINKS=(

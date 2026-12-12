@@ -91,7 +91,7 @@ async function run() {
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
         await shoot('bureau');
-        const dock = Main.extensionManager.lookup('material-panel@radinux.local')?.stateObj?._dock;
+        const dock = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj?._dock;
         const icon = dock?.icons().find(i => i.app.get_id() === APPS[0]);
         if (icon) {
             const [ix, iy] = icon.get_transformed_position();

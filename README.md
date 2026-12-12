@@ -27,7 +27,7 @@ fournit son propre dock, et les deux se marcheraient dessus.
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
 | `tools/` | — | Aperçus hors écran : thème GTK4 (galerie de widgets), shell et dock. |
-| `extension/material-panel@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif, ajoute le dock. |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif, ajoute le dock. |
 
 Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
