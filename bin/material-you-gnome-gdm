@@ -6,6 +6,9 @@
 set -u
 dir=${MATERIAL_GNOME_GDM_DIR:-/usr/local/share/material-gnome/gdm}
 [[ -d "$dir" && -w "$dir" ]] || exit 0
+# One run at a time (the service and install.sh --gdm can start one together)
+exec 9>"$dir/.lock"
+flock 9
 
 mode=${1:-} path=${2:-} cursor=${3:-}
 if [[ -z "$mode" ]]; then
@@ -25,7 +28,7 @@ css="$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css"
 
 # Wallpaper: blurred and slightly darkened, like GNOME's unlock screen, so the login dialog stays readable
 magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 25% -quality 88 "$dir/background.tmp.jpg" &&
-    mv -f "$dir/background.tmp.jpg" "$dir/background.jpg" || exit 1
+    mv -f "$dir/background.tmp.jpg" "$dir/background.jpg" || { rm -f "$dir/background.tmp.jpg"; exit 1; }
 
 {
     cat "$css"
