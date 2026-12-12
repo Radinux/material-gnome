@@ -2,7 +2,7 @@
 # Aperçu du thème GNOME Shell et de Material GNOME (barre, dock, aperçus de fenêtres) sans
 # toucher à la session : GNOME Shell sans écran, bus D-Bus privé, réglages dans un fichier
 # temporaire (GSETTINGS_BACKEND=keyfile). Captures dans le dossier donné ou
-# $XDG_RUNTIME_DIR/apercu-shell (APERCU_SHELL_BLUR=1 : avec Blur my Shell) : bureau.png, apercus.png, nom.png, grille.png, glisser.png,
+# $XDG_RUNTIME_DIR/apercu-shell (APERCU_SHELL_BLUR=1 : avec Blur my Shell, APERCU_SHELL_LAMP=1 : avec magic lamp) : bureau.png, apercus.png, nom.png, grille.png, glisser.png,
 # apres-glisser.png, et les résultats des tests de survol, du lanceur et du glisser-déposer (*.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -42,6 +42,12 @@ if [[ ${APERCU_SHELL_BLUR:-} == 1 && -d $bms ]]; then
   dconf dump /org/gnome/shell/extensions/blur-my-shell/ |
     sed -E 's|^\[/\]$|[org/gnome/shell/extensions/blur-my-shell]|; s|^\[([^/].*)\]$|[org/gnome/shell/extensions/blur-my-shell/\1]|' \
     >> "$tmp/config/glib-2.0/settings/keyfile"
+fi
+# APERCU_SHELL_LAMP=1 : Compiz alike magic lamp aussi (arrivée de la réduction dans l'icône du dock)
+lamp="$HOME/.local/share/gnome-shell/extensions/compiz-alike-magic-lamp-effect@hermes83.github.com"
+if [[ ${APERCU_SHELL_LAMP:-} == 1 && -d $lamp ]]; then
+  ln -s "$lamp" "$tmp/data/gnome-shell/extensions/"
+  sed -i "s/'test-shell@local'\]/'test-shell@local', 'compiz-alike-magic-lamp-effect@hermes83.github.com']/" "$tmp/config/glib-2.0/settings/keyfile"
 fi
 
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" \

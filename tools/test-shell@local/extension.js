@@ -223,6 +223,31 @@ async function testSettings(ext, move) {
         lines.push(`réduction vers l'icône du dock (${ok ? `${r.x},${r.y} ${r.width}×${r.height}` : 'aucune'}) : ${ok && geometryMatches()}`);
     }
 
+    // Compiz alike magic lamp : la réduction arrive au milieu de l'icône du dock, pas au bord de l'écran
+    if (Main.extensionManager.lookup('compiz-alike-magic-lamp-effect@hermes83.github.com')?.state === 1) {
+        const w = global.display.focus_window;
+        const actor = w.get_compositor_private();
+        const [, r] = w.get_icon_geometry();
+        const arrival = name => {
+            const e = actor.get_effect(name);
+            return e ? Math.round(e.iconMonitor.y + e.iconMonitor.height - e.icon.height) : null;
+        };
+        const center = Math.round(r.y + r.height / 2);
+        w.minimize();
+        await wait(60);
+        const down = arrival('minimize-magic-lamp-effect');
+        await wait(2000);
+        const minimized = w.minimized;
+        w.unminimize();
+        await wait(60);
+        const up = arrival('unminimize-magic-lamp-effect');
+        await wait(2000);
+        w.activate(global.get_current_time());
+        await wait(500);
+        lines.push(`magic lamp : réduction vers ${down} (milieu de l'icône ${center}, bord de l'écran ${global.stage.height}) : ${down === center && minimized}`);
+        lines.push(`magic lamp : retour depuis ${up}, fenêtre revenue : ${up === center && !w.minimized}`);
+    }
+
     move(800, 300);
     settings.set_string('dock-autohide', 'intellihide');
     await wait(800);

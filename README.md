@@ -124,7 +124,9 @@ surface_container_high, jauge épaisse primary ; le dock les remonte au-dessus d
 ne pas écraser le rayon que Blur my Shell écrit dans leur style).
 
 Le dock donne à chaque fenêtre la position de son icône (icon geometry de Mutter, comme Dash to Dock) :
-la réduction de GNOME et Compiz alike magic lamp plongent dans la bonne icône, même dock masqué.
+la réduction de GNOME et Compiz alike magic lamp plongent dans la bonne icône, même dock masqué. Compiz alike magic
+lamp visant le bord bas de l'écran (prévu pour un dock collé au bord), le dock remonte l'arrivée de son
+effet au milieu de l'icône : la fenêtre disparaît dans l'icône au lieu de filer derrière le dock flottant.
 
 ## Alt+Tab
 

@@ -21,6 +21,9 @@ const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
 const LEAVE_DELAY = 250;   // ms de grâce pour passer de l'icône aux aperçus
 const PREVIEW_GAP = 8;     // px entre le dock et les aperçus
+// Noms des effets de Compiz alike magic lamp (voir _setLampTarget)
+const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
+const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
 const HIDE_DELAY = 400;    // ms avant de cacher le dock (masquage automatique)
 const SLIDE_TIME = 200;    // ms de l'animation d'apparition et de disparition
 
@@ -444,6 +447,10 @@ export class MaterialDock {
             this._syncOverviewSpace();
             this._liftPopups();
         });
+        // Compiz alike magic lamp : la fenêtre doit finir dans l'icône, pas au bord de l'écran
+        global.window_manager.connectObject(
+            'minimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_MINIMIZE),
+            'unminimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_UNMINIMIZE), this);
         // OSD et sélecteur d'espaces de travail : créés à la demande dans uiGroup
         Main.uiGroup.connectObject('child-added', (_group, actor) => {
             global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
@@ -983,6 +990,31 @@ export class MaterialDock {
             this._launcher.remove_style_pseudo_class('checked');
     }
 
+    // Compiz alike magic lamp vise le bord bas de l'écran (prévu pour un dock collé au bord) : avec
+    // notre dock flottant, la fenêtre continuait derrière lui jusqu'au bord. Son effet vient d'être
+    // ajouté à la fenêtre (son gestionnaire passe après le nôtre) : on remonte sa ligne d'arrivée au
+    // milieu de l'icône (dans l'effet, l'arrivée est à « hauteur de l'écran − icon.height »).
+    _queueLampTarget(actor, effectName) {
+        global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._setLampTarget(actor, effectName);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _setLampTarget(actor, effectName) {
+        const effect = actor?.get_effect?.(effectName);
+        const win = actor?.meta_window;
+        if (!effect?.initialized || effect.iconPosition !== St.Side.BOTTOM || !effect.icon || !effect.iconMonitor || !win)
+            return;
+        const [ok, rect] = win.get_icon_geometry();
+        if (!ok)
+            return;
+        const monitor = effect.iconMonitor;
+        const target = rect.y + rect.height / 2 - monitor.y;
+        if (target > 0 && target < monitor.height)
+            effect.icon.height = Math.round(monitor.height - target);
+    }
+
     // GNOME place l'OSD (volume, luminosité…) et le sélecteur d'espaces de travail à 4em du bas de
     // l'écran, sans compter le dock : on les remonte au-dessus de lui. Par translation, pas par le
     // style : Blur my Shell écrit son rayon dans le style en ligne de ces fenêtres.
@@ -1043,6 +1075,7 @@ export class MaterialDock {
         Main.overview.disconnectObject(this);
         Main.overview.dash.showAppsButton.disconnectObject(this);
         Main.uiGroup.disconnectObject(this);
+        global.window_manager.disconnectObject(this);
         this._liftPopups(true);
 
         this.previews.destroy();
