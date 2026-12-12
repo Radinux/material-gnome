@@ -275,9 +275,22 @@ async function testSettings(ext, move) {
             return e ? Math.round(e.iconMonitor.y + e.iconMonitor.height - e.icon.height) : null;
         };
         const center = Math.round(r.y + r.height / 2);
+        // Previews open during the animation: the thumbnail must not show the deformation
+        const lampIcon = dock.icons().find(i => i.app.get_windows().includes(w));
+        if (lampIcon)
+            dock.previews._open(lampIcon);
         w.minimize();
         await wait(60);
         const down = arrival('minimize-magic-lamp-effect');
+        const clones = [];
+        const findClones = a => a.get_children().forEach(c => c instanceof Clutter.Clone ? clones.push(c) : findClones(c));
+        if (dock.previews.actor)
+            findClones(dock.previews.actor);
+        const deformed = clones.some(c => c.source?.get_effects().some(e => e instanceof Clutter.DeformEffect));
+        await wait(300);
+        await shoot('lamp-previews');
+        dock.previews.close();
+        lines.push(`magic lamp: previews during the animation without the deformation (${clones.length} thumbnails): ${clones.length > 0 && !deformed}`);
         await wait(2000);
         const minimized = w.minimized;
         w.unminimize();

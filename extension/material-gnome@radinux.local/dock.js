@@ -253,8 +253,11 @@ class Previews {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        // Clone of the window's surfaces rather than of the window actor: a clone also paints the
+        // effects of its source, and Compiz alike magic lamp deforms the window actor while it
+        // minimizes or comes back (the thumbnail showed the animation)
         holder.add_child(new Clutter.Clone({
-            source: actor,
+            source: actor.get_first_child() ?? actor,
             x: Math.round((buffer.x - frame.x) * scale),
             y: Math.round((buffer.y - frame.y) * scale),
             width: Math.round(buffer.width * scale),
