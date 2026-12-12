@@ -7,11 +7,20 @@ aux icônes Tela-circle (teintées avec la couleur primary) et au terminal Ptyxi
 ## Installation
 
 ```sh
-./install.sh
+./install.sh                  # installe ou met à jour (relançable)
+./install.sh --desinstaller   # désinstalle (-y : sans confirmation)
 ```
 
 Le script remplace les fichiers installés par des liens symboliques vers ce dépôt : il suffit de modifier
-le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
+le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran). Il vérifie les
+dépendances, et note avant la première installation les réglages que le thème change (thème GTK3,
+icônes, accent, palette Ptyxis, `gtk-4.0/gtk.css`, `gtk-3.0/settings.ini`) dans
+`~/.local/state/material-you-gnome/`.
+
+La désinstallation arrête le service, désactive et retire l'extension, remet ces réglages tels qu'ils
+étaient (ou ceux par défaut de GNOME pour une installation faite avant ce relevé), remet les fichiers
+gardés en `.bak-<date>`, et retire thèmes, icônes teintées, palette et cache générés. Le dépôt n'est pas
+touché.
 
 Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, `git`
 (install.sh télécharge Tela-circle, figé sur une version relue). Pas de Dash to Dock : Material GNOME
