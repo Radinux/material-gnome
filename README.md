@@ -82,8 +82,12 @@ tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,aper
 Réglages (appli Extensions → Material GNOME, ou `gnome-extensions prefs material-gnome@radinux.local`),
 appliqués tout de suite : afficher le dock, taille des icônes, masquage automatique (jamais, quand une
 fenêtre le chevauche, toujours ; la bande du bas de l'écran le fait revenir), visible dans la vue
-d'ensemble, applis ouvertes non épinglées, aperçus et leur délai, réduire l'appli active au clic, barre
+d'ensemble, réglages rapides dans le dock, applis ouvertes non épinglées, aperçus et leur délai, réduire l'appli active au clic, barre
 du haut collée quand une fenêtre est maximisée. Schéma : `schemas/` (compilé par install.sh).
+Mode « réglages rapides dans le dock » (idée et méthode reprises de Dash to Panel) : le bouton des
+réglages rapides passe à droite du dock, en pastille tonale comme la zone d'état de ChromeOS, et son menu
+s'ouvre au-dessus ; l'indicateur des bureaux prend sa place dans l'îlot droit (affiché même si ArcMenu
+le cache). Super+S fait revenir le dock caché. Tout revient à sa place quand le mode ou le dock est coupé.
 Le style (couleurs, arrondis, marges) reste dans le CSS du shell (`lib/build-shell-template.py`).
 
 GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de

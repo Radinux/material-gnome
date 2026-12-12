@@ -147,12 +147,53 @@ async function testSettings(ext, move) {
     await wait(800);
     lines.push(`taille 48 : dock ${dock.actor.height} px`);
 
+    // Réglages rapides dans le dock, indicateur des bureaux à leur place
+    const qs = Main.panel.statusArea.quickSettings;
+    const act = Main.panel.statusArea.activities;
+    settings.set_boolean('dock-quick-settings', true);
+    await wait(800);
+    lines.push(`réglages rapides dans le dock : ${dock.bar.contains(qs.container)}`);
+    lines.push(`indicateur des bureaux dans l'îlot droit, visible : ${act.container.get_parent() === Main.panel._rightBox && act.visible}`);
+    qs.menu.open();
+    await wait(800);
+    {
+        const [, menuY] = qs.menu.box.get_transformed_position();
+        const [, menuH] = qs.menu.box.get_transformed_size();
+        const [, barY] = dock.bar.get_transformed_position();
+        const bottom = menuY + menuH;
+        lines.push(`menu ouvert au-dessus du dock (bas ${Math.round(bottom)} ≤ ${Math.round(barY)}) : ${qs.menu.isOpen && menuH > 0 && bottom <= barY}`);
+    }
+    await shoot('reglages-rapides');
+    qs.menu.close();
+    await wait(600);
+    settings.set_string('dock-autohide', 'always');
+    move(800, 300);
+    await wait(1500);
+    const wasHidden = !dock.actor.visible;
+    Main.panel.toggleQuickSettings();
+    await wait(800);
+    lines.push(`Super+S, dock caché avant (${wasHidden}) : dock revenu et menu ouvert : ${dock.actor.visible && qs.menu.isOpen}`);
+    qs.menu.close();
+    await wait(1500);
+    lines.push(`menu fermé : dock recaché : ${!dock.actor.visible}`);
+    settings.set_string('dock-autohide', 'never');
+    await wait(800);
+    settings.set_boolean('dock-quick-settings', false);
+    await wait(800);
+    lines.push(`mode retiré : réglages rapides dans l'îlot droit : ${qs.container.get_parent() === Main.panel._rightBox}, bureaux à gauche : ${act.container.get_parent() === Main.panel._leftBox}`);
+    settings.set_boolean('dock-quick-settings', true);
+    await wait(800);
+
     settings.set_boolean('dock-enabled', false);
     await wait(600);
     lines.push(`dock désactivé : retiré : ${ext._dock === null}`);
+    lines.push(`dock désactivé en mode réglages rapides : bouton rendu à la barre : ${qs.container.get_parent() === Main.panel._rightBox}`);
     settings.set_boolean('dock-enabled', true);
     await wait(1000);
     lines.push(`dock réactivé : ${ext._dock !== null && ext._dock.actor.visible}`);
+    lines.push(`dock réactivé : réglages rapides de nouveau dans le dock : ${ext._dock?.bar.contains(qs.container)}`);
+    settings.set_boolean('dock-quick-settings', false);
+    await wait(600);
     GLib.file_set_contents(`${OUT}/reglages.txt`, lines.join('\n') + '\n');
 
     GLib.spawn_command_line_async('gnome-extensions prefs material-gnome@radinux.local');

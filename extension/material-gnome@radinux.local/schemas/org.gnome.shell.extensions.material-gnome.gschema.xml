@@ -24,6 +24,11 @@
       <default>false</default>
       <summary>Afficher le dock dans la vue d'ensemble</summary>
     </key>
+    <key name="dock-quick-settings" type="b">
+      <default>false</default>
+      <summary>Réglages rapides dans le dock</summary>
+      <description>Le bouton des réglages rapides (réseau, son, batterie) passe à droite du dock, comme la zone d'état de ChromeOS ; l'indicateur des bureaux prend sa place dans la barre du haut.</description>
+    </key>
     <key name="dock-show-running" type="b">
       <default>true</default>
       <summary>Afficher les applis ouvertes non épinglées</summary>

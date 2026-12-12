@@ -62,6 +62,8 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         dockRows.push(autohide);
 
         dockRows.push(switchRow(settings, 'dock-show-in-overview', 'Visible dans la vue d’ensemble'));
+        dockRows.push(switchRow(settings, 'dock-quick-settings', 'Réglages rapides dans le dock',
+            'À droite du dock, comme sur ChromeOS ; l’indicateur des bureaux prend leur place en haut'));
         dockRows.push(switchRow(settings, 'dock-show-running', 'Applis ouvertes non épinglées',
             'Les afficher après les favoris'));
         for (const row of dockRows) {

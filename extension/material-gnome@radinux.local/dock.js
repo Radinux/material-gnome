@@ -336,8 +336,18 @@ export class MaterialDock {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        // Zone d'état à droite (mode « réglages rapides dans le dock »)
+        this._status = new St.BoxLayout({
+            style_class: 'material-dock-status',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._qsMoved = null;
+
         this.bar.add_child(this._box);
         this.bar.add_child(this._launcher);
+        this.bar.add_child(this._status);
 
         this.previews = new Previews(this);
 
@@ -395,6 +405,7 @@ export class MaterialDock {
                     icon.icon.setIconSize(this.iconSize);
             },
             'changed::dock-show-running', () => this._redisplay(),
+            'changed::dock-quick-settings', () => this._syncQuickSettings(),
             'changed::dock-autohide', () => this._applyAutohide(),
             'changed::dock-show-in-overview', () => {
                 this._syncOverviewSpace();
@@ -412,8 +423,131 @@ export class MaterialDock {
         });
 
         this._redisplay();
+        this._syncQuickSettings();
         this._reposition();
         this._queueOverlap();
+    }
+
+    // ----- Réglages rapides dans le dock (idée reprise de Dash to Panel) -----
+    // Le bouton des réglages rapides quitte l'îlot droit pour la droite du dock, et l'indicateur
+    // des bureaux (bouton Activités) prend sa place. Chaque élément retient d'où il vient pour y
+    // revenir exactement.
+
+    _syncQuickSettings() {
+        const want = this.settings.get_boolean('dock-quick-settings');
+        if (want && !this._qsMoved)
+            this._moveQuickSettings();
+        else if (!want && this._qsMoved)
+            this._restoreQuickSettings();
+        this._reposition();
+    }
+
+    _moveQuickSettings() {
+        const qs = Main.panel.statusArea.quickSettings;
+        if (!qs)
+            return;
+        const act = Main.panel.statusArea.activities;
+        const where = actor => {
+            const parent = actor.get_parent();
+            return {parent, index: parent ? parent.get_children().indexOf(actor) : -1};
+        };
+        const moved = {qs: where(qs.container)};
+        moved.qs.parent?.remove_child(qs.container);
+        this._status.add_child(qs.container);
+
+        // La bulle s'ouvre au-dessus du dock, centrée sur le bouton
+        const boxPointer = qs.menu._boxPointer;
+        moved.arrow = {side: boxPointer._userArrowSide, menuSide: qs.menu._arrowSide,
+            alignment: qs.menu._arrowAlignment, style: boxPointer.get_style()};
+        boxPointer._userArrowSide = St.Side.BOTTOM;
+        qs.menu._arrowSide = St.Side.BOTTOM;
+        qs.menu._arrowAlignment = 0.5;
+        qs.menu.connectObject('open-state-changed', (_menu, open) => {
+            if (open)
+                this._placeQuickSettingsMenu(qs);
+            this.updateVisibility();
+        }, this);
+
+        // L'indicateur des bureaux à la place des réglages rapides. ArcMenu peut le cacher
+        // (« bouton Activités ») : dans ce mode, on le veut visible.
+        if (act && moved.qs.parent) {
+            moved.act = {...where(act.container), visible: act.visible};
+            moved.act.parent?.remove_child(act.container);
+            moved.qs.parent.insert_child_at_index(act.container,
+                Math.min(Math.max(moved.qs.index, 0), moved.qs.parent.get_n_children()));
+            act.visible = true;
+            act.connectObject('notify::visible', () => {
+                if (!act.visible)
+                    act.visible = true;
+            }, this);
+        }
+
+        // Super+S : GNOME n'ouvre pas le menu d'un bouton caché ; on fait d'abord revenir le dock
+        Main.panel._toggleMenu = indicator => {
+            if (indicator === qs && !indicator.mapped)
+                this._revealNow();
+            Object.getPrototypeOf(Main.panel)._toggleMenu.call(Main.panel, indicator);
+        };
+        this._qsMoved = moved;
+    }
+
+    // GNOME pose la bulle juste au-dessus du bouton, donc sur le haut du dock : on l'écarte
+    // (-boxpointer-gap) pour qu'elle commence au-dessus de la barre, comme les aperçus
+    _placeQuickSettingsMenu(qs) {
+        const [, buttonY] = qs.get_transformed_position();
+        const [, barY] = this.bar.get_transformed_position();
+        const gap = Math.max(0, Math.round(buttonY - barY)) + PREVIEW_GAP;
+        qs.menu._boxPointer.set_style(`-boxpointer-gap: ${gap}px;`);
+    }
+
+    _restoreQuickSettings() {
+        const moved = this._qsMoved;
+        this._qsMoved = null;
+        delete Main.panel._toggleMenu;
+        const qs = Main.panel.statusArea.quickSettings;
+        const act = Main.panel.statusArea.activities;
+        if (!qs)
+            return;
+        qs.menu.disconnectObject(this);
+        qs.menu._boxPointer._userArrowSide = moved.arrow.side;
+        qs.menu._arrowSide = moved.arrow.menuSide;
+        qs.menu._arrowAlignment = moved.arrow.alignment;
+        qs.menu._boxPointer.set_style(moved.arrow.style);
+        act?.disconnectObject(this);
+
+        // Écran verrouillé : GNOME a déjà rangé sa barre pour ce mode et la refait au
+        // déverrouillage ; on n'y touche pas (comme Dash to Panel)
+        const putBack = (actor, origin) => {
+            if (!origin?.parent || Main.sessionMode.isLocked)
+                return;
+            actor.get_parent()?.remove_child(actor);
+            origin.parent.insert_child_at_index(actor,
+                Math.min(Math.max(origin.index, 0), origin.parent.get_n_children()));
+        };
+        if (act && moved.act) {
+            putBack(act.container, moved.act);
+            act.visible = moved.act.visible;
+        }
+        if (qs.container.get_parent() === this._status)
+            putBack(qs.container, moved.qs);
+        // Si l'origine manque (ou écran verrouillé), le bouton ne doit pas partir avec le dock
+        if (qs.container.get_parent() === this._status) {
+            this._status.remove_child(qs.container);
+            Main.panel._rightBox.add_child(qs.container);
+        }
+    }
+
+    // Fait revenir le dock tout de suite, sans animation (avant d'ouvrir un menu)
+    _revealNow() {
+        if (this._hideTimeoutId) {
+            GLib.source_remove(this._hideTimeoutId);
+            this._hideTimeoutId = 0;
+        }
+        this._shown = true;
+        this.bar.remove_all_transitions();
+        this.bar.translation_y = 0;
+        this.bar.opacity = 255;
+        this.actor.show();
     }
 
     get iconSize() {
@@ -475,8 +609,12 @@ export class MaterialDock {
     }
 
     // Tant qu'on se sert du dock, il reste là : pointeur dessus, menu ouvert, aperçus, glisser.
+    _qsMenuOpen() {
+        return Boolean(this._qsMoved && Main.panel.statusArea.quickSettings?.menu.isOpen);
+    }
+
     _inUse() {
-        return this.actor.hover || this._revealZone.hover || this._dragging ||
+        return this.actor.hover || this._revealZone.hover || this._dragging || this._qsMenuOpen() ||
             this.previews.actor.visible || this.icons().some(icon => icon._menu?.isOpen);
     }
 
@@ -487,7 +625,7 @@ export class MaterialDock {
         const fullscreen = primary >= 0 && global.display.get_monitor_in_fullscreen(primary);
         let show;
         if (this._inOverview)
-            show = this.settings.get_boolean('dock-show-in-overview');
+            show = this.settings.get_boolean('dock-show-in-overview') || this._qsMenuOpen();
         else if (fullscreen)
             show = false;
         else if (this._autohide === 'always')
@@ -766,6 +904,9 @@ export class MaterialDock {
     }
 
     destroy() {
+        // D'abord rendre les réglages rapides à la barre : ils partiraient avec le dock
+        if (this._qsMoved)
+            this._restoreQuickSettings();
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
         if (this._hideTimeoutId)

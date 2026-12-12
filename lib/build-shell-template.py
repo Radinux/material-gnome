@@ -344,6 +344,48 @@ EXTRA = """
   width: 20px;
   background-color: @P@;
 }
+/* Réglages rapides dans le dock (réglage de l'extension) : pastille tonale à droite, comme la
+   zone d'état de ChromeOS. Hors de #panel, le bouton perd les styles de la barre : on les redonne. */
+.material-dock-status {
+  spacing: 6px;
+}
+.material-dock .panel-button {
+  -natural-hpadding: 14px;
+  -minimum-hpadding: 8px;
+  border-radius: 999px;
+  background-color: @SCH@;
+  background-gradient-direction: vertical;
+  background-gradient-start: @SCH@;
+  background-gradient-end: @SCH@;
+  color: @OS@;
+  font-weight: bold;
+  transition-duration: 150ms;
+}
+.material-dock .panel-button:hover, .material-dock .panel-button:focus {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+}
+.material-dock .panel-button:active {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.88);
+}
+.material-dock .panel-button:checked {
+  background-color: @SEC@;
+  background-gradient-start: @SEC@;
+  background-gradient-end: @SEC@;
+  color: @OSEC@;
+  box-shadow: none;
+}
+.material-dock .panel-button .system-status-icon {
+  icon-size: 18px;
+  padding: 0;
+  margin: 0 3px;
+}
+.material-dock .panel-button .panel-status-indicators-box {
+  spacing: 4px;
+}
+/* Le bouton prend la hauteur de son enfant (il ignore son propre height) */
+.material-dock .panel-button > .panel-status-indicators-box {
+  height: 44px;
+}
 /* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
 .material-dock-placeholder {
   border-radius: 999px;
