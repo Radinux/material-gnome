@@ -375,17 +375,15 @@ EXTRA = """
   box-shadow: none;
 }
 .material-dock .panel-button .system-status-icon {
-  icon-size: 18px;
+  icon-size: 1.25em;
   padding: 0;
   margin: 0 3px;
 }
 .material-dock .panel-button .panel-status-indicators-box {
   spacing: 4px;
 }
-/* Le bouton prend la hauteur de son enfant (il ignore son propre height) */
-.material-dock .panel-button > .panel-status-indicators-box {
-  height: 44px;
-}
+/* Hauteur, taille du texte et marge viennent de l'extension (la pastille suit la taille du dock) ;
+   les icônes sont en em pour suivre le texte */
 /* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
 .material-dock-placeholder {
   border-radius: 999px;
@@ -441,6 +439,42 @@ EXTRA = """
 .material-dock-preview-name {
   color: @OS@;
 }
+/* ===== Alt+Tab Material You (extension) : grandes miniatures ===== */
+/* Rayon et marge viennent des réglages de l'extension (style en ligne) */
+.material-switcher.switcher-list {
+  background-color: @SCHG@;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.material-switcher .switcher-list-item-container {
+  spacing: 8px;
+}
+.material-switcher .item-box {
+  padding: 10px;
+  background-color: transparent;
+  transition-duration: 150ms;
+}
+.material-switcher .item-box:hover {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-switcher .item-box:selected {
+  background-color: @SEC@;
+  color: @OSEC@;
+}
+.material-switcher .item-box:focus {
+  box-shadow: none !important;
+}
+.material-switcher-header {
+  spacing: 8px;
+  padding: 0 2px 8px 2px;
+}
+.material-switcher-title {
+  font-size: 0.95em;
+  font-weight: 500;
+}
+.material-switcher .item-box:selected .material-switcher-title {
+  color: @OSEC@;
+}
+
 /* Info-bulle du nom de l'appli : tooltip M3 */
 .dash-label {
   background-color: @SCH@;

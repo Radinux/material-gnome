@@ -154,6 +154,17 @@ async function testSettings(ext, move) {
     await wait(800);
     lines.push(`réglages rapides dans le dock : ${dock.bar.contains(qs.container)}`);
     lines.push(`indicateur des bureaux dans l'îlot droit, visible : ${act.container.get_parent() === Main.panel._rightBox && act.visible}`);
+    {
+        const chip = () => Math.round(qs.get_transformed_size()[1]);
+        const h48 = chip();
+        settings.set_int('dock-icon-size', 64);
+        await wait(800);
+        const h64 = chip();
+        await shoot('reglages-rapides-64');
+        settings.set_int('dock-icon-size', 48);
+        await wait(800);
+        lines.push(`pastille des réglages rapides à la taille du dock : ${h48} px (icônes 48) → ${h64} px (icônes 64) : ${h48 === 60 && h64 === 76}`);
+    }
     qs.menu.open();
     await wait(800);
     {
@@ -194,6 +205,52 @@ async function testSettings(ext, move) {
     lines.push(`dock réactivé : réglages rapides de nouveau dans le dock : ${ext._dock?.bar.contains(qs.container)}`);
     settings.set_boolean('dock-quick-settings', false);
     await wait(600);
+    // Rayon et marge du dock
+    {
+        const d = ext._dock;
+        const h = d.actor.height;
+        settings.set_int('dock-radius', 16);
+        settings.set_int('dock-padding', 10);
+        await wait(800);
+        lines.push(`dock rayon 16, marge 10 : style « ${d.bar.get_style()} », hauteur ${h} → ${d.actor.height} px`);
+        await shoot('dock-rayon');
+        settings.reset('dock-radius');
+        settings.reset('dock-padding');
+        await wait(500);
+    }
+
+    // Alt+Tab au clavier (clavier virtuel) : Alt maintenu, Tab, puis Alt relâché
+    {
+        const seat = global.stage.context.get_backend().get_default_seat();
+        const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const key = (keyval, pressed) => keyboard.notify_keyval(GLib.get_monotonic_time(), keyval,
+            pressed ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+        const before = global.display.focus_window;
+        key(Clutter.KEY_Alt_L, true);
+        await wait(100);
+        key(Clutter.KEY_Tab, true);
+        key(Clutter.KEY_Tab, false);
+        await wait(800);
+        const list = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
+        lines.push(`Alt+Tab : sélecteur Material ouvert : ${Boolean(list?.has_style_class_name('material-switcher'))}, ${list?.icons.length} fenêtres, style « ${list?.get_style()} »`);
+        await shoot('alttab');
+        key(Clutter.KEY_Alt_L, false);
+        await wait(800);
+        const after = global.display.focus_window;
+        lines.push(`Alt relâché : autre fenêtre au premier plan : ${after !== before} (${before?.get_title()} → ${after?.get_title()})`);
+        settings.set_boolean('alttab-enabled', false);
+        await wait(300);
+        key(Clutter.KEY_Alt_L, true);
+        await wait(100);
+        key(Clutter.KEY_Tab, true);
+        key(Clutter.KEY_Tab, false);
+        await wait(800);
+        const gnome = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
+        lines.push(`Alt+Tab désactivé dans les réglages : sélecteur de GNOME : ${Boolean(gnome) && !gnome.has_style_class_name('material-switcher')}`);
+        key(Clutter.KEY_Alt_L, false);
+        await wait(600);
+        settings.set_boolean('alttab-enabled', true);
+    }
     GLib.file_set_contents(`${OUT}/reglages.txt`, lines.join('\n') + '\n');
 
     GLib.spawn_command_line_async('gnome-extensions prefs material-gnome@radinux.local');

@@ -46,6 +46,31 @@
       <default>true</default>
       <summary>Réduire l'appli active au clic</summary>
     </key>
+    <key name="dock-radius" type="i">
+      <range min="0" max="60"/>
+      <default>60</default>
+      <summary>Rayon des coins du dock (px, 60 = pilule)</summary>
+    </key>
+    <key name="dock-padding" type="i">
+      <range min="0" max="24"/>
+      <default>6</default>
+      <summary>Marge intérieure du dock (px)</summary>
+    </key>
+    <key name="alttab-enabled" type="b">
+      <default>true</default>
+      <summary>Alt+Tab avec aperçus des fenêtres</summary>
+      <description>Remplace le sélecteur d'applications de GNOME par un sélecteur de fenêtres à grandes miniatures (Alt+Tab, Super+Tab).</description>
+    </key>
+    <key name="alttab-radius" type="i">
+      <range min="0" max="48"/>
+      <default>28</default>
+      <summary>Rayon des coins d'Alt+Tab (px)</summary>
+    </key>
+    <key name="alttab-padding" type="i">
+      <range min="0" max="32"/>
+      <default>12</default>
+      <summary>Marge intérieure d'Alt+Tab (px)</summary>
+    </key>
     <key name="panel-attach-maximized" type="b">
       <default>true</default>
       <summary>Coller la barre du haut au bord quand une fenêtre est maximisée</summary>

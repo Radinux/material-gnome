@@ -66,6 +66,8 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
             'À droite du dock, comme sur ChromeOS ; l’indicateur des bureaux prend leur place en haut'));
         dockRows.push(switchRow(settings, 'dock-show-running', 'Applis ouvertes non épinglées',
             'Les afficher après les favoris'));
+        dockRows.push(spinRow(settings, 'dock-radius', 'Rayon des coins', 'En pixels ; 60 = pilule', 0, 60, 2));
+        dockRows.push(spinRow(settings, 'dock-padding', 'Marge intérieure', 'En pixels, autour des icônes', 0, 24, 1));
         for (const row of dockRows) {
             settings.bind('dock-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
             dockGroup.add(row);
@@ -83,6 +85,22 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         for (const row of [previews, delay, minimize])
             useGroup.add(row);
         settings.bind('dock-enabled', useGroup, 'sensitive', Gio.SettingsBindFlags.GET);
+
+        // Alt+Tab
+        const altTabGroup = new Adw.PreferencesGroup({
+            title: 'Alt+Tab',
+            description: 'Sélecteur de fenêtres à grandes miniatures (Alt+Tab, Super+Tab)',
+        });
+        page.add(altTabGroup);
+        altTabGroup.add(switchRow(settings, 'alttab-enabled', 'Aperçus des fenêtres',
+            'Sinon, le sélecteur d’applications de GNOME'));
+        for (const row of [
+            spinRow(settings, 'alttab-radius', 'Rayon des coins', 'En pixels', 0, 48, 2),
+            spinRow(settings, 'alttab-padding', 'Marge intérieure', 'En pixels', 0, 32, 1),
+        ]) {
+            settings.bind('alttab-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
+            altTabGroup.add(row);
+        }
 
         // Barre du haut
         const panelGroup = new Adw.PreferencesGroup({title: 'Barre du haut'});

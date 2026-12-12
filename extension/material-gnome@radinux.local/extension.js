@@ -3,10 +3,12 @@
 //    est maximisée ou en plein écran sur l'écran principal (le thème colle alors la barre au bord).
 // 2. Ajoute « material-active » au point de l'espace de travail actif (le thème le colore en primary).
 // 3. Dock flottant façon étagère ChromeOS, avec aperçus des fenêtres au survol (dock.js).
+// 4. Alt+Tab à grandes miniatures des fenêtres (switcher.js).
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {MaterialDock} from './dock.js';
+import {MaterialSwitcher} from './switcher.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
@@ -63,6 +65,7 @@ export default class MaterialGnomeExtension extends Extension {
 
         this._dock = null;
         this._syncDock();
+        this._switcher = new MaterialSwitcher(this._settings);
     }
 
     _syncDock() {
@@ -141,6 +144,8 @@ export default class MaterialGnomeExtension extends Extension {
     }
 
     disable() {
+        this._switcher?.destroy();
+        this._switcher = null;
         this._dock?.destroy();
         this._dock = null;
         for (const [obj, id] of this._signals)

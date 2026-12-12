@@ -403,9 +403,12 @@ export class MaterialDock {
             'changed::dock-icon-size', () => {
                 for (const icon of this._icons.values())
                     icon.icon.setIconSize(this.iconSize);
+                this._sizeQuickSettings();
             },
             'changed::dock-show-running', () => this._redisplay(),
             'changed::dock-quick-settings', () => this._syncQuickSettings(),
+            'changed::dock-radius', () => this._syncShape(),
+            'changed::dock-padding', () => this._syncShape(),
             'changed::dock-autohide', () => this._applyAutohide(),
             'changed::dock-show-in-overview', () => {
                 this._syncOverviewSpace();
@@ -422,10 +425,18 @@ export class MaterialDock {
             this._syncOverviewSpace();
         });
 
+        this._syncShape();
         this._redisplay();
         this._syncQuickSettings();
         this._reposition();
         this._queueOverlap();
+    }
+
+    // Rayon et marge intérieure des réglages (le reste du style vient du thème)
+    _syncShape() {
+        const radius = this.settings.get_int('dock-radius');
+        const padding = this.settings.get_int('dock-padding');
+        this.bar.set_style(`border-radius: ${radius}px; padding: ${padding}px ${padding + 4}px;`);
     }
 
     // ----- Réglages rapides dans le dock (idée reprise de Dash to Panel) -----
@@ -454,6 +465,7 @@ export class MaterialDock {
         const moved = {qs: where(qs.container)};
         moved.qs.parent?.remove_child(qs.container);
         this._status.add_child(qs.container);
+        moved.styles = {button: qs.get_style(), child: qs.get_first_child()?.get_style() ?? null};
 
         // La bulle s'ouvre au-dessus du dock, centrée sur le bouton
         const boxPointer = qs.menu._boxPointer;
@@ -489,6 +501,20 @@ export class MaterialDock {
             Object.getPrototypeOf(Main.panel)._toggleMenu.call(Main.panel, indicator);
         };
         this._qsMoved = moved;
+        this._sizeQuickSettings();
+    }
+
+    // La pastille suit la taille du dock : aussi haute qu'une case d'icône, icônes et texte à
+    // l'échelle (base : 14,5 px de texte pour des icônes de 48 px). Le bouton prend la hauteur
+    // de son enfant, d'où le height sur l'enfant.
+    _sizeQuickSettings() {
+        const qs = Main.panel.statusArea.quickSettings;
+        if (!this._qsMoved || !qs)
+            return;
+        const tile = this.iconSize + 2 * TILE_PADDING;
+        const font = Math.round(14.5 * tile / 60 * 10) / 10;
+        qs.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.25)}px;`);
+        qs.get_first_child()?.set_style(`height: ${tile}px;`);
     }
 
     // GNOME pose la bulle juste au-dessus du bouton, donc sur le haut du dock : on l'écarte
@@ -513,6 +539,8 @@ export class MaterialDock {
         qs.menu._arrowSide = moved.arrow.menuSide;
         qs.menu._arrowAlignment = moved.arrow.alignment;
         qs.menu._boxPointer.set_style(moved.arrow.style);
+        qs.set_style(moved.styles.button);
+        qs.get_first_child()?.set_style(moved.styles.child);
         act?.disconnectObject(this);
 
         // Écran verrouillé : GNOME a déjà rangé sa barre pour ce mode et la refait au

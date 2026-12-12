@@ -88,6 +88,18 @@ Mode « réglages rapides dans le dock » (idée et méthode reprises de Dash to
 réglages rapides passe à droite du dock, en pastille tonale comme la zone d'état de ChromeOS, et son menu
 s'ouvre au-dessus ; l'indicateur des bureaux prend sa place dans l'îlot droit (affiché même si ArcMenu
 le cache). Super+S fait revenir le dock caché. Tout revient à sa place quand le mode ou le dock est coupé.
+La pastille suit la taille du dock (hauteur d'une case d'icône, icônes et texte à l'échelle).
+
+Rayon des coins et marge intérieure du dock sont aussi réglables (60 = pilule).
+
+## Alt+Tab
+
+Material GNOME reprend Alt+Tab et Super+Tab (et la bascule entre fenêtres) : sélecteur de fenêtres à
+grandes miniatures recadrées sur la fenêtre, icône et titre de l'appli, carte sélectionnée en
+secondary_container (`switcher.js`). Clavier et souris comme chez GNOME : Tab / Maj+Tab, flèches, W pour
+fermer, espace de travail actif seulement si `org.gnome.shell.window-switcher current-workspace-only`.
+Réglages : activé (sinon le sélecteur d'applications de GNOME revient), rayon des coins, marge intérieure.
+
 Le style (couleurs, arrondis, marges) reste dans le CSS du shell (`lib/build-shell-template.py`).
 
 GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de
