@@ -12,20 +12,38 @@
 // - While the extension is enabled, the theme is kept if something else reloads the shell theme
 //   (User Themes switching back to the default theme, for example).
 // - Locked screen: GNOME disables extensions, but the theme stays (no flicker).
+// - Palette change: one crossfade. material-you-gnome prepares everything first (palette, icons,
+//   cursors), then writes "start" to the theme-transition key: the screen is covered with a still
+//   image of itself, "ready" is answered, the service switches the shell theme, accent, GTK3 theme,
+//   icons and cursors underneath, then writes "end": the theme is reloaded at once and the image
+//   fades out. Without it, the shell, the apps, the icons and the cursor changed one after the other.
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const RELOAD_DELAY = 300; // ms: matugen writes the files in several steps
+const FADE_HOLD = 300;    // ms after the switch before the fade: time for the apps to redraw
+const FADE_TIME = 450;    // ms of crossfade
+const TRANSITION_TIMEOUT = 5000; // ms: the image goes away even if "end" never comes
+
+Gio._promisify(Shell.Screenshot.prototype, 'screenshot_stage_to_content');
 
 export function themeDir() {
     return GLib.build_filenamev([GLib.get_home_dir(), '.themes', 'Material-You', 'gnome-shell']);
 }
 
 export class MaterialTheme {
-    constructor() {
+    constructor(settings) {
+        this._settings = settings;
+        this._overlay = null;
+        this._covering = false;
+        this._transitionId = 0;
+        this._fadeId = 0;
+        this._fading = null;
         this._dir = Gio.File.new_for_path(themeDir());
         this._reloadId = 0;
         this._loaded = null; // [path, contents] of the loaded stylesheet
@@ -37,7 +55,102 @@ export class MaterialTheme {
         });
         St.Settings.get().connectObject('notify::color-scheme', () => this._apply(), this);
         St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => this._keep(), this);
+        this._settings.connectObject('changed::theme-transition', () => this._onTransition(), this);
+        if (this._settings.get_string('theme-transition'))
+            this._settings.set_string('theme-transition', ''); // left over from a previous session
         this._apply();
+    }
+
+    _onTransition() {
+        const state = this._settings.get_string('theme-transition');
+        if (state === 'start')
+            this._cover().catch(e => console.warn(`Material GNOME: ${e.message}`));
+        else if (state === 'end')
+            this._uncover();
+    }
+
+    // Still image of the screen on top of everything (the pointer stays live above it)
+    async _cover() {
+        if (this._overlay || this._covering) {
+            this._settings.set_string('theme-transition', 'ready');
+            return;
+        }
+        this._clearTransition();
+        if (St.Settings.get().enable_animations && !Main.sessionMode.isLocked) {
+            this._covering = true;
+            try {
+                const [content] = await new Shell.Screenshot().screenshot_stage_to_content();
+                if (this._covering) {
+                    this._overlay = new St.Widget({content, reactive: false});
+                    this._overlay.add_constraint(new Clutter.BindConstraint({
+                        source: global.stage,
+                        coordinate: Clutter.BindCoordinate.ALL,
+                    }));
+                    Main.layoutManager.uiGroup.add_child(this._overlay);
+                    Main.layoutManager.uiGroup.set_child_above_sibling(this._overlay, null);
+                }
+            } finally {
+                this._covering = false;
+            }
+        }
+        this._transitionId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TRANSITION_TIMEOUT, () => {
+            this._transitionId = 0;
+            this._uncover();
+            return GLib.SOURCE_REMOVE;
+        });
+        if (this._settings.get_string('theme-transition') === 'start')
+            this._settings.set_string('theme-transition', 'ready');
+    }
+
+    // Everything is switched underneath: theme reloaded now (not 300 ms later), then the image fades
+    _uncover() {
+        if (this._transitionId)
+            GLib.source_remove(this._transitionId);
+        this._transitionId = 0;
+        this._covering = false;
+        if (this._reloadId) {
+            GLib.source_remove(this._reloadId);
+            this._reloadId = 0;
+        }
+        this._apply();
+        const overlay = this._overlay;
+        this._overlay = null;
+        if (overlay) {
+            this._dropPendingFade();
+            this._fading = overlay;
+            this._fadeId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FADE_HOLD, () => {
+                this._fadeId = 0;
+                this._fading = null;
+                overlay.ease({
+                    opacity: 0,
+                    duration: FADE_TIME,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onStopped: () => overlay.destroy(),
+                });
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        if (this._settings.get_string('theme-transition') !== '')
+            this._settings.set_string('theme-transition', '');
+    }
+
+    // An image waiting for its fade (a new transition came first): removed at once
+    _dropPendingFade() {
+        if (this._fadeId)
+            GLib.source_remove(this._fadeId);
+        this._fadeId = 0;
+        this._fading?.destroy();
+        this._fading = null;
+    }
+
+    _clearTransition() {
+        if (this._transitionId)
+            GLib.source_remove(this._transitionId);
+        this._transitionId = 0;
+        this._dropPendingFade();
+        this._covering = false;
+        this._overlay?.destroy();
+        this._overlay = null;
     }
 
     // Variant of the current style, otherwise the single file of an older install
@@ -120,6 +233,8 @@ export class MaterialTheme {
     }
 
     destroy() {
+        this._settings.disconnectObject(this);
+        this._clearTransition();
         St.Settings.get().disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._monitor.cancel();

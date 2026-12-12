@@ -491,6 +491,40 @@ async function testSettings(ext, move) {
         ctx.disconnect(counter);
         lines.push(`stylesheets rewritten identically: ${rewriteReloads} reload: ${rewriteReloads === 0}`);
         lines.push(`style change: ${switchReloads} reload: ${switchReloads === 1}`);
+        // Palette change (material-you-gnome): crossfade. "start" covers the screen with a still image
+        // and answers "ready"; the CSS changes underneath; "end" reloads the theme at once (not 300 ms
+        // later) and the image fades out
+        {
+            const animations = iface.get_boolean('enable-animations');
+            iface.set_boolean('enable-animations', true);
+            await wait(300);
+            let transitionReloads = 0;
+            const counter2 = ctx.connect('changed', () => transitionReloads++);
+            const uiGroup = Main.layoutManager.uiGroup;
+            settings.set_string('theme-transition', 'start');
+            await wait(600);
+            const ready = settings.get_string('theme-transition') === 'ready';
+            const overlay = uiGroup.get_last_child();
+            const covered = Boolean(overlay?.content) && overlay.width === global.stage.width;
+            const file = dir.get_child(`gnome-shell-${iface.get_string('color-scheme') === 'prefer-dark' ? 'dark' : 'light'}.css`);
+            const original = file.load_contents(null)[1];
+            file.replace_contents(new TextEncoder().encode(`${new TextDecoder().decode(original)}\n/* transition test */\n`),
+                null, false, Gio.FileCreateFlags.NONE, null);
+            await wait(100);
+            const reloadsUnder = transitionReloads;
+            settings.set_string('theme-transition', 'end');
+            await wait(50);
+            const reloadsAtEnd = transitionReloads;
+            await wait(1300);
+            const gone = !uiGroup.get_children().includes(overlay);
+            ctx.disconnect(counter2);
+            file.replace_contents(original, null, false, Gio.FileCreateFlags.NONE, null);
+            iface.set_boolean('enable-animations', animations);
+            await wait(800);
+            lines.push(`palette change: screen covered (${ready ? 'ready' : 'no answer'}): ${ready && covered}`);
+            lines.push(`palette change: no reload under the image before "end" (${reloadsUnder}), one at "end" (${reloadsAtEnd}): ${reloadsUnder === 0 && reloadsAtEnd === 1}`);
+            lines.push(`palette change: image faded out and removed: ${gone && settings.get_string('theme-transition') === ''}`);
+        }
         const darkSheet = sheet(), darkIsland = islandColor();
         await shoot('style-dark');
         iface.set_string('color-scheme', 'default');

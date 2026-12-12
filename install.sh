@@ -280,11 +280,16 @@ install_gdm() {
         "[org/gnome/desktop/interface]" "cursor-theme='Material-You-Bibata'" | sudo tee "$GDM_DB" >/dev/null
     sudo dconf update
     say ok "$GDM_DB"
+    # Marker in this home folder: the service exports the theme, and --uninstall removes the system files,
+    # only for the account that installed them (not from another home, a test folder for example)
+    mkdir -p "$STATE"
+    echo "$GDM_DIR" > "$STATE/gdm"
     "$HOME/.local/bin/material-you-gnome-gdm"
     echo "Login screen installed: it follows the wallpaper and the style of this session."
 }
 
 uninstall_gdm() {
+    [[ -f "$STATE/gdm" ]] || return 0  # installed from another home folder (or never): not ours to remove
     [[ -e "$GDM_EXT_DIR" || -e "$GDM_DIR" || -L "$GDM_CURSOR" || -e "$GDM_DB" ]] || return 0
     echo "Login screen (GDM): the administrator password is needed to remove the system files"
     sudo rm -rf "$GDM_EXT_DIR" "$GDM_DIR" "$GDM_DB"

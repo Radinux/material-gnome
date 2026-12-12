@@ -4,7 +4,16 @@
 # after each change; does nothing until "install.sh --gdm" has created the folder.
 # Usage: material-you-gnome-gdm [dark|light WALLPAPER [CURSOR_THEME]]   (default: the current ones)
 set -u
-dir=${MATERIAL_GNOME_GDM_DIR:-/usr/local/share/material-gnome/gdm}
+# Only for the account that ran install.sh --gdm (marker in its home folder): a test home folder, or
+# another account with write access, must not overwrite the login screen
+marker="${XDG_STATE_HOME:-$HOME/.local/state}/material-you-gnome/gdm"
+if [[ -n "${MATERIAL_GNOME_GDM_DIR:-}" ]]; then
+    dir=$MATERIAL_GNOME_GDM_DIR
+elif [[ -f "$marker" ]]; then
+    dir=$(cat "$marker")
+else
+    exit 0
+fi
 [[ -d "$dir" && -w "$dir" ]] || exit 0
 # One run at a time (the service and install.sh --gdm can start one together)
 exec 9>"$dir/.lock"

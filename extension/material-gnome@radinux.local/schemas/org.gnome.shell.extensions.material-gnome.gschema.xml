@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="material-gnome">
   <schema id="org.gnome.shell.extensions.material-gnome" path="/org/gnome/shell/extensions/material-gnome/">
+    <key name="theme-transition" type="s">
+      <default>''</default>
+      <summary>Theme transition (internal)</summary>
+      <description>Written by material-you-gnome around a palette change: "start" asks the extension to cover the screen with a still image of it, the extension answers "ready", the service switches everything underneath, then "end" makes the image fade out (one smooth crossfade instead of changes landing one after the other).</description>
+    </key>
     <key name="dock-enabled" type="b">
       <default>true</default>
       <summary>Show the dock</summary>

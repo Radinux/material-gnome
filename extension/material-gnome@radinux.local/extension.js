@@ -15,7 +15,7 @@ import {MaterialTheme} from './theme.js';
 export default class MaterialGnomeExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._theme = new MaterialTheme();
+        this._theme = new MaterialTheme(this._settings);
         this._panel = new MaterialPanel(this._settings);
         this._dock = null;
         this._settings.connectObject('changed::dock-enabled', () => this._syncDock(), this);

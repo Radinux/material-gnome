@@ -6,6 +6,20 @@
 set -u
 
 DATA="$HOME/.local/share/material-you-gnome"
+STAGE="$HOME/.cache/material-you/shell"   # shell CSS written by matugen, installed during the switch
+TRANSITION=/org/gnome/shell/extensions/material-gnome/theme-transition
+
+# Crossfade handshake with the Material GNOME extension (see theme.js): "start" waits until the screen
+# is covered (at most half a second: extension disabled or not reloaded yet), "end" lets it fade
+transition() {
+    local i
+    dconf write "$TRANSITION" "'$1'"
+    [[ "$1" == start ]] || return 0
+    for i in {1..25}; do
+        [[ "$(dconf read "$TRANSITION")" == "'ready'" ]] && return 0
+        sleep 0.02
+    done
+}
 
 apply() {
     local mode=light key=picture-uri uri path stamp ver out accent="" icons="" gtk3="" prof
@@ -36,14 +50,40 @@ apply() {
     gtk4_before=$(md5sum "$HOME/.config/gtk-4.0/gtk.css" 2>/dev/null)
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
 
-    # Shell: the current style's variant also as gnome-shell.css (User Themes, older versions)
-    cp "$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css" "$HOME/.themes/Material-You/gnome-shell/gnome-shell.css"
-
-    # Accent, icons, Ptyxis palette, GTK3 theme (computed by post.py)
+    # 1. Prepare everything without changing what is on screen (the shell CSS is written by matugen
+    #    to a staging folder; the Tela tint and the cursors can take a few seconds when new)
     out=$(python3 -I "$DATA/post.py" "$mode") || return 1
     while IFS='=' read -r k v; do
         case "$k" in ACCENT) accent=$v ;; ICONS) icons=$v ;; GTK3) gtk3=$v ;; esac
     done <<< "$out"
+    local cursor icons_changed=false
+    cursor=$(MATERIAL_YOU_CURSOR_ACTIVE=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'") \
+             python3 -I "$DATA/cursors.py" "$mode")
+
+    # Nothing to switch (same style and palette, settings already ours: a session start, the same
+    # wallpaper picked again): no crossfade, no GTK3 or Ptyxis reload
+    local applied="$DATA/applied" signature
+    signature="$mode $(cat "$STAGE"/*.css "$HOME/.cache/material-you/gtk3-colors.css" 2>/dev/null | md5sum | cut -c1-32)"
+    if [[ "$signature" == "$(cat "$applied" 2>/dev/null)" &&
+          "$(gsettings get org.gnome.desktop.interface accent-color)" == "'${accent:-}'" &&
+          ( -z "$icons" || "$(gsettings get org.gnome.desktop.interface icon-theme)" == "'$icons'" ) &&
+          ( -z "$cursor" || "$(gsettings get org.gnome.desktop.interface cursor-theme)" == "'$cursor'" ) &&
+          "$(gsettings get org.gnome.desktop.interface gtk-theme)" == "'Material-You-GTK3-"* ]]; then
+        echo "Material You ($mode) already applied from $(basename "$path")"
+        return 0
+    fi
+
+    # 2. Switch everything at once, under the crossfade of the Material GNOME extension
+    transition start
+
+    # Shell: the extension loads the variant of the current style (gnome-shell.css: same, for User
+    # Themes and older versions); a file is only rewritten when its content changed
+    local f shell="$HOME/.themes/Material-You/gnome-shell"
+    mkdir -p "$shell"
+    for f in gnome-shell-dark.css gnome-shell-light.css gnome-shell-bms.css; do
+        cmp -s "$STAGE/$f" "$shell/$f" || cp "$STAGE/$f" "$shell/$f"
+    done
+    cmp -s "$shell/gnome-shell-$mode.css" "$shell/gnome-shell.css" || cp "$shell/gnome-shell-$mode.css" "$shell/gnome-shell.css"
 
     # GNOME accent: libadwaita and Flatpak apps follow it live
     [[ -n "$accent" ]] && gsettings set org.gnome.desktop.interface accent-color "$accent"
@@ -59,19 +99,10 @@ apply() {
     if [[ -n "$icons" && "$(gsettings get org.gnome.desktop.interface icon-theme)" != "'$icons'" ]]; then
         gsettings set org.gnome.desktop.interface icon-theme "$icons"
         sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/" "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
-        # Status Tray only looks up its icons at startup: without a restart it keeps paths
-        # to the previous theme (deleted on a later run) and its icons become invisible
-        if gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then
-            gnome-extensions disable status-tray@keithvassallo.com
-            sleep 0.5
-            gnome-extensions enable status-tray@keithvassallo.com
-        fi
+        icons_changed=true
     fi
 
     # Bibata cursors in the Material You colors (see cursors.py); GNOME reloads them live
-    local cursor
-    cursor=$(MATERIAL_YOU_CURSOR_ACTIVE=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'") \
-             python3 -I "$DATA/cursors.py" "$mode")
     if [[ -n "$cursor" && "$(gsettings get org.gnome.desktop.interface cursor-theme)" != "'$cursor'" ]]; then
         gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
     fi
@@ -80,13 +111,25 @@ apply() {
     prof=$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")
     if [[ -n "$prof" ]]; then
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Ayu'"
-        sleep 0.2
+        sleep 0.1
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
     fi
 
-    # Shell: the Material GNOME extension loads the theme itself and rereads the CSS when it changes
-    # (when disabled, GNOME's default theme comes back). User Themes must no longer select it, or it
-    # would put it back at login even with the extension disabled.
+    transition end
+    echo "$signature" > "$applied"
+
+    # 3. After the crossfade
+    # Status Tray only looks up its icons at startup: without a restart it keeps paths to the
+    # previous theme (deleted on a later run) and its icons become invisible
+    if $icons_changed && gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then
+        gnome-extensions disable status-tray@keithvassallo.com
+        sleep 0.5
+        gnome-extensions enable status-tray@keithvassallo.com
+    fi
+
+    # Shell: the Material GNOME extension loads the theme itself (when disabled, GNOME's default theme
+    # comes back). User Themes must no longer select it, or it would put it back at login even with
+    # the extension disabled.
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
         dconf write /org/gnome/shell/extensions/user-theme/name "''"
     fi
@@ -98,8 +141,9 @@ apply() {
         [[ -n "$closed" ]] && echo "closed without a window: $closed"
     fi
 
-    # Login screen (GDM), when "install.sh --gdm" was run
-    "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}"
+    # Login screen (GDM), when "install.sh --gdm" was run: blurring the wallpaper takes CPU, so it runs
+    # last and with a low priority (one run at a time, see material-you-gnome-gdm)
+    nice -n 19 "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}" &
     echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}, cursor ${cursor:-unchanged}) applied from $(basename "$path")"
 }
 
@@ -111,7 +155,7 @@ if [[ "${1:-}" == "--watch" ]]; then
     } | while read -r line; do
         # A wallpaper change writes two keys (light and dark): one run for the burst
         case "$line" in picture-uri*|color-scheme*)
-            sleep 1
+            sleep 0.3
             while read -r -t 0.2 _; do :; done
             apply ;;
         esac

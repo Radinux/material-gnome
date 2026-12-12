@@ -6,19 +6,20 @@ input_path = '~/.config/matugen/templates/gtk.css'
 output_path = '~/.config/gtk-4.0/gtk.css'
 
 # Shell: light and dark variants (the Material GNOME extension picks the one of the current style);
-# material-you-gnome copies the current style's variant to gnome-shell.css (User Themes, older versions)
+# written to a staging folder: material-you-gnome installs them in ~/.themes/Material-You/gnome-shell
+# during the crossfade, plus the current style's variant as gnome-shell.css (User Themes, older versions)
 [templates.gnome_shell_dark]
 input_path = '~/.config/matugen/templates/gnome-shell-dark.css'
-output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-dark.css'
+output_path = '~/.cache/material-you/shell/gnome-shell-dark.css'
 
 [templates.gnome_shell_light]
 input_path = '~/.config/matugen/templates/gnome-shell-light.css'
-output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-light.css'
+output_path = '~/.cache/material-you/shell/gnome-shell-light.css'
 
 # Our rules that take precedence over Blur my Shell (loaded by the extension as an extension stylesheet)
 [templates.gnome_shell_bms]
 input_path = '~/.config/matugen/templates/gnome-shell-bms.css'
-output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-bms.css'
+output_path = '~/.cache/material-you/shell/gnome-shell-bms.css'
 
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk3.css'
