@@ -23,7 +23,7 @@ EXTRA = """
 /* Îlots flottants : la barre est transparente, chaque boîte devient une pilule */
 #panel {
   margin: 6px 8px 0 8px;
-  height: 2.9em;
+  height: 2.5em;
   border-radius: 999px;
   background-color: transparent;
 }
@@ -84,7 +84,7 @@ EXTRA = """
   background-color: @PC@;
   color: @OPC@;
   box-shadow: none;
-  margin: 4px 1px;
+  margin: 3px 1px;
   border-radius: 999px;
 }
 #panel .panel-button.clock-display:hover .clock, #panel .panel-button.clock-display:focus .clock {
@@ -96,14 +96,14 @@ EXTRA = """
 }
 
 /* Autres boutons de l'îlot central (météo…) en chips secondary_container,
-   avec le même retrait de 4 px que l'heure : les deux bouts de l'îlot sont symétriques.
+   avec le même retrait de 3 px que l'heure : les deux bouts de l'îlot sont symétriques.
    (Le fond du bouton de l'horloge est forcé à none par GNOME, il n'est donc pas touché.) */
 #panel #panelCenter .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 4px 1px 4px 4px;
+  margin: 3px 1px 3px 3px;
   border-radius: 999px;
-  -natural-hpadding: 10px;
+  -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
 }
 #panel #panelCenter .panel-button:hover, #panel #panelCenter .panel-button:focus {
@@ -122,14 +122,14 @@ EXTRA = """
   -minimum-hpadding: 0;
 }
 
-/* Îlot de gauche harmonisé : boutons en chips secondary_container (retrait 4 px),
+/* Îlot de gauche harmonisé : boutons en chips secondary_container (retrait 3 px),
    sauf ArcMenu (son icône ronde sert de chip) et Activités (points d'espaces). */
 #panel #panelLeft .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 4px 1px 4px 4px;
+  margin: 3px 1px 3px 3px;
   border-radius: 999px;
-  -natural-hpadding: 10px;
+  -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
 }
 #panel #panelLeft .panel-button:hover, #panel #panelLeft .panel-button:focus {
