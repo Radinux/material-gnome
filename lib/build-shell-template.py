@@ -871,6 +871,105 @@ EXTRA = """
 .quick-toggle-menu .header .icon { background-color: @SCH@; }
 .quick-toggle-menu .header .icon.active { background-color: @P@; color: @OP@; }
 
+/* ===== Login screen (GDM) and lock screen: M3 ===== */
+/* Text stays light on the darkened wallpaper (GNOME's choice, in both styles); the controls are M3 */
+/* Status island on the right (the left one is empty there, the clock is already a pill) */
+#panel.login-screen #panelRight, #panel.unlock-screen #panelRight {
+  background-color: st-transparentize(@SCHG@, 0.2);
+  background-gradient-direction: vertical;
+  background-gradient-start: st-transparentize(@SCHG@, 0.2);
+  background-gradient-end: st-transparentize(@SCHG@, 0.2);
+  color: @OS@;
+}
+#panel.login-screen #panelRight .panel-button, #panel.unlock-screen #panelRight .panel-button { color: @OS@; }
+/* User list: one card per account */
+.login-dialog-user-list-view .login-dialog-user-list { spacing: 12px; }
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item {
+  background-color: st-transparentize(@SCHG@, 0.15);
+  color: @OS@;
+  border-radius: 28px;
+  padding: 12px 24px 12px 12px;
+  border: none;
+  box-shadow: none;
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:hover {
+  background-color: st-transparentize(@SCH@, 0.05);
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:focus,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:selected {
+  background-color: st-transparentize(@SCH@, 0.05);
+  box-shadow: inset 0 0 0 2px @P@ !important;
+}
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item .user-widget-label { color: @OS@; font-weight: 500; }
+.login-dialog-user-list-item .login-dialog-timed-login-indicator { background-color: @P@; }
+/* Account already logged in: primary ring around the avatar (GNOME also tints a square behind the icon) */
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:logged-in .user-icon { border-color: @P@; }
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:logged-in .user-icon StIcon { background-color: transparent; }
+/* "Not listed?": tonal pill */
+.login-dialog-not-listed-button {
+  background-color: st-transparentize(@SCHG@, 0.15);
+  color: @OS@;
+  border-radius: 999px;
+  padding: 10px 20px;
+  margin-top: 12px;
+  border: none;
+  box-shadow: none;
+}
+.login-dialog-not-listed-button .login-dialog-not-listed-label { color: @OS@; font-weight: 500; }
+.login-dialog-not-listed-button:hover, .login-dialog-not-listed-button:focus {
+  background-color: st-transparentize(@SCH@, 0.05);
+}
+/* Avatar and name above the password */
+.login-dialog .user-widget .user-icon, .unlock-dialog .user-widget .user-icon { background-color: @SEC@; color: @OSEC@; }
+.login-dialog .user-widget .user-icon StIcon, .unlock-dialog .user-widget .user-icon StIcon { color: @OSEC@; }
+.login-dialog .user-widget.vertical .user-widget-label,
+.unlock-dialog .user-widget.vertical .user-widget-label { font-weight: 500; }
+/* Password: filled pill field, primary outline when focused */
+.login-dialog .login-dialog-prompt-entry, .unlock-dialog .login-dialog-prompt-entry {
+  background-color: @SCH@;
+  color: @OS@;
+  border-radius: 999px;
+  padding: 12px 20px;
+  border: 2px solid transparent;
+  box-shadow: none;
+  caret-color: @P@;
+  selection-background-color: @P@;
+  selected-color: @OP@;
+}
+.login-dialog .login-dialog-prompt-entry:hover, .unlock-dialog .login-dialog-prompt-entry:hover {
+  background-color: @SCH@;
+  border-color: st-transparentize(@OS@, 0.7);
+}
+.login-dialog .login-dialog-prompt-entry:focus, .unlock-dialog .login-dialog-prompt-entry:focus {
+  background-color: @SCH@;
+  border-color: @P@;
+  box-shadow: none;
+}
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text,
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text { color: @OSV@; }
+.login-dialog .login-dialog-prompt-entry StIcon, .unlock-dialog .login-dialog-prompt-entry StIcon { color: @OSV@; }
+/* Round buttons (back, switch user, session, accessibility): tonal circles */
+.login-dialog-button.cancel-button, .login-dialog-button.switch-user-button, .login-dialog-button.a11y-button,
+.login-dialog-button.login-dialog-session-list-button, .login-dialog-button.login-dialog-auth-menu-button {
+  background-color: st-transparentize(@SCHG@, 0.15);
+  color: @OS@;
+  border: none;
+  box-shadow: none;
+}
+.login-dialog-button.cancel-button:hover, .login-dialog-button.switch-user-button:hover,
+.login-dialog-button.a11y-button:hover, .login-dialog-button.login-dialog-session-list-button:hover,
+.login-dialog-button.login-dialog-auth-menu-button:hover,
+.login-dialog-button.cancel-button:focus, .login-dialog-button.switch-user-button:focus,
+.login-dialog-button.a11y-button:focus, .login-dialog-button.login-dialog-session-list-button:focus,
+.login-dialog-button.login-dialog-auth-menu-button:focus {
+  background-color: @SCH@;
+}
+/* Next arrow inside the field: primary */
+.login-dialog-button.next-button StIcon { color: @P@; }
+/* Messages under the field */
+.login-dialog .login-dialog-message-warning, .unlock-dialog .login-dialog-message-warning,
+.login-dialog .caps-lock-warning-label, .unlock-dialog .caps-lock-warning-label { color: @PC@; }
+
 /* App name tooltip: M3 tooltip */
 .dash-label {
   background-color: @SCH@;

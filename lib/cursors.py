@@ -10,7 +10,9 @@ Bibata's SVG sources (https://github.com/ful1e5/Bibata_Cursor, downloaded by ins
 placeholder colors, the ones bibata.live replaces for its custom colors: #00FF00 for the fill,
 #0000FF for the outline and #FF0000 for the background of the wait spinner. They are replaced here,
 then each cursor is rendered at the usual sizes and written as an Xcursor file, with the names
-and hotspots of Bibata's build configuration (configs/normal/x.build.toml).
+and hotspots of Bibata's build configuration (configs/normal/x.build.toml). The recolored SVGs are
+also kept as a scalable theme (cursors_scalable/<name>/, the format GNOME Shell 51 looks for first):
+sharp at any scale.
 """
 import glob
 import json
@@ -79,6 +81,7 @@ def build(base, outline, watch, dest):
     tmp = dest + ".tmp"
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(os.path.join(tmp, "cursors"))
+    os.makedirs(os.path.join(tmp, "cursors_scalable"))
     for cursor in config.values():
         pattern = os.path.join(svg_dir, cursor["png"].removesuffix(".png").replace("-*", "/*-*") + ".svg")
         frames = sorted(glob.glob(pattern))
@@ -98,9 +101,24 @@ def build(base, outline, watch, dest):
         name = cursor["x11_name"]
         with open(os.path.join(tmp, "cursors", name), "wb") as f:
             f.write(xcursor(images))
+        # Scalable: the SVGs themselves, hotspots in SVG units (256 px canvas)
+        scalable = os.path.join(tmp, "cursors_scalable", name)
+        os.makedirs(scalable)
+        meta = []
+        for frame, svg in zip(frames, svgs):
+            filename = os.path.basename(frame)
+            with open(os.path.join(scalable, filename), "wb") as f:
+                f.write(svg)
+            entry = {"filename": filename, "hotspot_x": xhot, "hotspot_y": yhot, "nominal_size": 256}
+            if delay:
+                entry["delay"] = delay
+            meta.append(entry)
+        with open(os.path.join(scalable, "metadata.json"), "w") as f:
+            json.dump(meta, f, indent=2)
         for link in cursor.get("x11_symlinks", []):
-            if not os.path.lexists(os.path.join(tmp, "cursors", link)):
-                os.symlink(name, os.path.join(tmp, "cursors", link))
+            for kind in ("cursors", "cursors_scalable"):
+                if not os.path.lexists(os.path.join(tmp, kind, link)):
+                    os.symlink(name, os.path.join(tmp, kind, link))
     with open(os.path.join(tmp, "index.theme"), "w") as f:
         f.write("[Icon Theme]\nName=%s\nComment=Bibata Modern in the Material You colors (%s, %s)\n"
                 "Inherits=Adwaita\n" % (os.path.basename(dest), base, outline))
@@ -125,7 +143,7 @@ def main():
     base, outline, watch = sys.argv[2:5] if len(sys.argv) >= 5 else colors(mode)
     name = "%s-%s%s%s" % (NAME, base.lstrip("#").lower(), outline.lstrip("#").lower(), watch.lstrip("#").lower())
     dest = os.path.join(ICONS_HOME, name)
-    if not os.path.isfile(os.path.join(dest, "index.theme")):
+    if not os.path.isdir(os.path.join(dest, "cursors_scalable")):
         build(base, outline, watch, dest)
     os.utime(dest)
     active = os.environ.get("MATERIAL_YOU_CURSOR_ACTIVE", "")

@@ -27,7 +27,7 @@ css="$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css"
 [[ -f "$css" && -f "$path" ]] || { echo "GDM: missing $css or $path" >&2; exit 1; }
 
 # Wallpaper: blurred and slightly darkened, like GNOME's unlock screen, so the login dialog stays readable
-magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 25% -quality 88 "$dir/background.tmp.jpg" &&
+magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 40% -quality 88 "$dir/background.tmp.jpg" &&
     mv -f "$dir/background.tmp.jpg" "$dir/background.jpg" || { rm -f "$dir/background.tmp.jpg"; exit 1; }
 
 {
@@ -37,8 +37,7 @@ magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 25% -q
 /* ----- Material GNOME login screen ----- */
 #lockDialogGroup {
   background: #000 url("file://$dir/background.jpg");
-  background-size: cover;
-  background-position: center; }
+  background-size: cover; }
 CSS
 } > "$dir/gnome-shell.tmp.css" && mv -f "$dir/gnome-shell.tmp.css" "$dir/gnome-shell.css"
 chmod a+r "$dir/gnome-shell.css" "$dir/background.jpg"
@@ -46,7 +45,8 @@ chmod a+r "$dir/gnome-shell.css" "$dir/background.jpg"
 # Cursors: GDM uses the theme named Material-You-Bibata, a link to $dir/cursor made by install.sh --gdm
 src="$HOME/.local/share/icons/$cursor"
 if [[ "$cursor" == Material-You-Bibata-* && -f "$src/index.theme" ]] &&
-   [[ "$(grep ^Comment= "$src/index.theme")" != "$(grep ^Comment= "$dir/cursor/index.theme" 2>/dev/null)" ]]; then
+   { [[ "$(grep ^Comment= "$src/index.theme")" != "$(grep ^Comment= "$dir/cursor/index.theme" 2>/dev/null)" ]] ||
+     [[ -d "$src/cursors_scalable" && ! -d "$dir/cursor/cursors_scalable" ]]; }; then
     rm -rf "$dir/cursor.tmp"
     cp -a "$src" "$dir/cursor.tmp" && sed -i "s/^Name=.*/Name=Material-You-Bibata/" "$dir/cursor.tmp/index.theme" &&
         chmod -R a+rX "$dir/cursor.tmp" && rm -rf "$dir/cursor" && mv "$dir/cursor.tmp" "$dir/cursor"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Preview of the login screen (GDM) with the Material GNOME theme, without touching GDM: headless GNOME
 # Shell in its "gdm" session mode, private D-Bus, settings in a temporary file. The login dialog cannot
-# reach the real GDM daemon from there, so it shows its default state. Screenshot: gdm.png in the given
+# reach the real GDM daemon from there: it is driven by hand. Screenshots: gdm.png, gdm-users.png and
+# gdm-password.png in the given
 # folder or $XDG_RUNTIME_DIR/preview-gdm. PREVIEW_GDM_DIR: theme folder (default: built from the current
 # Material You files like install.sh does).
 set -euo pipefail
@@ -37,6 +38,24 @@ export default class Shot {
         (async () => {
             await wait(6000);
             await shoot('gdm');
+            // No GDM daemon here: the dialog is driven by hand to show the user list and the password prompt
+            const find = a => a.constructor.name === 'LoginDialog' ? a : a.get_children().map(find).find(Boolean);
+            const dialog = find(global.stage);
+            try {
+                dialog._showUserList();
+                await wait(1500);
+                await shoot('gdm-users');
+                const user = dialog._userManager.list_users().find(u => u.get_uid() >= 1000) ?? null;
+                dialog._hideUserList();
+                dialog._authPrompt.setUser(user);
+                dialog._authPrompt.setQuestion('Password');
+                dialog._authPrompt.updateSensitivity({sensitive: true});
+                dialog._showPrompt();
+                await wait(1500);
+                await shoot('gdm-password');
+            } catch (e) {
+                console.warn(`preview-gdm: ${e}`);
+            }
             GLib.file_set_contents(`${OUT}/done`, 'ok');
         })();
     }
@@ -49,6 +68,7 @@ enabled-extensions=['material-gnome-gdm@radinux.local', 'shot@local']
 
 [org/gnome/desktop/interface]
 enable-animations=false
+cursor-theme='Material-You-Bibata'
 KEYS
 
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" \

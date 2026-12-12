@@ -77,7 +77,9 @@ live; the last four color sets are kept.
 ## Login screen (GDM)
 
 `./install.sh --gdm` also themes the login screen: the Material shell theme of the current style and the
-wallpaper, blurred and darkened like the unlock screen, plus the cursors. GDM runs GNOME Shell as the
+wallpaper, blurred and darkened like the unlock screen, plus the cursors. The login and lock screens get
+M3 controls: accounts as tonal cards (primary ring around a logged-in account), a pill password field
+with a primary outline when focused, tonal round buttons and a status island. GDM runs GNOME Shell as the
 `gdm` user, who cannot read the home folder, so the service copies the theme to
 `/usr/local/share/material-gnome/gdm` (owned by you: it follows the wallpaper without root), where a
 small system extension (`gdm/material-gnome-gdm@radinux.local`, enabled for GDM in
@@ -195,7 +197,7 @@ tools/preview-gtk4.sh                 # → $XDG_RUNTIME_DIR/preview-gtk4/{widge
 tools/preview-shell.sh                # → $XDG_RUNTIME_DIR/preview-shell/*.png + *.txt (one ": true" per passed check)
 PREVIEW_SHELL_BLUR=1 tools/preview-shell.sh   # same with Blur my Shell and the session's settings
 PREVIEW_SHELL_LAMP=1 tools/preview-shell.sh   # same with Compiz alike magic lamp
-tools/preview-gdm.sh                  # login screen → $XDG_RUNTIME_DIR/preview-gdm/gdm.png (no user list: no GDM daemon)
+tools/preview-gdm.sh                  # login screen → $XDG_RUNTIME_DIR/preview-gdm/gdm{,-users,-password}.png
 tools/screenshots.sh                  # README screenshots → docs/screenshots/*.webp
 ```
 
