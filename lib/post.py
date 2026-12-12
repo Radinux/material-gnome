@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Après matugen : accent GNOME, variante d'icônes, palette Ptyxis et thème GTK3 rechargeable.
+"""After matugen: GNOME accent, icon variant, Ptyxis palette and a reloadable GTK3 theme.
 
-Usage : post.py <dark|light>
-Affiche des affectations shell (ACCENT=…, ICONS=…, GTK3=…) que le script principal applique.
+Usage: post.py <dark|light>
+Prints shell assignments (ACCENT=…, ICONS=…, GTK3=…) that the main script applies.
 """
 import colorsys
 import json
@@ -35,7 +35,7 @@ def hue_dist(a, b):
     return min(d, 1 - d)
 
 
-# 1. Accent GNOME le plus proche de la couleur source
+# 1. GNOME accent closest to the source color
 ACCENTS = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944a", "yellow": "#c88800",
            "orange": "#ed5b00", "red": "#e62d42", "pink": "#d56199", "purple": "#9141ac"}
 sh, ss, _ = hsv(pal["source"])
@@ -44,16 +44,16 @@ if ss < 0.22:
 else:
     accent = min(ACCENTS, key=lambda k: hue_dist(sh, hsv(ACCENTS[k])[0]))
 
-# 2. Icônes Tela-circle teintées avec la couleur primary M3 (installées par install.sh du dépôt)
-#    Chaque teinte est un thème « Material-You-Tela-<hex> » ; changer de nom recharge les icônes en direct.
+# 2. Tela-circle icons tinted with the M3 primary color (installed by the repository's install.sh)
+#    Each tint is a "Material-You-Tela-<hex>" theme; changing the name reloads the icons live.
 ICONS_HOME = os.path.join(HOME, ".local/share/icons")
 TELA_SRC = os.path.join(HOME, ".local/share/material-you-gnome/tela-circle")
 TELA_NAME = "Material-You-Tela"
-KEEP_TINTS = 3  # teintes gardées sur le disque (~180 Mo chacune)
+KEEP_TINTS = 3  # tints kept on disk (~180 MB each)
 
 
 def tela_color(theme):
-    """Teinte hexadécimale d'un thème Material-You-Tela-<hex>[-light|-dark], sinon None."""
+    """Hex tint of a Material-You-Tela-<hex>[-light|-dark] theme, otherwise None."""
     if not theme.startswith(TELA_NAME + "-"):
         return None
     return theme[len(TELA_NAME) + 1:][:6]
@@ -62,23 +62,23 @@ def tela_color(theme):
 def tela_icons():
     if not os.path.isfile(os.path.join(TELA_SRC, "install.sh")):
         return None
-    color = pal["light"]["primary"].lstrip("#").lower()  # ton 40 : assez saturé pour les dossiers
+    color = pal["light"]["primary"].lstrip("#").lower()  # tone 40: saturated enough for folders
     base = "%s-%s" % (TELA_NAME, color)
-    # Le script de Tela installe la base, puis -light, puis -dark : -dark présent = installation complète
+    # Tela's script installs the base, then -light, then -dark: -dark present = complete install
     if not os.path.isdir(os.path.join(ICONS_HOME, base + "-dark")):
         try:
             subprocess.run(["bash", os.path.join(TELA_SRC, "install.sh"), "-n", TELA_NAME, "-d", ICONS_HOME, color],
                            cwd=TELA_SRC, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         except (OSError, subprocess.CalledProcessError):
             return None
-    # Teinte utilisée maintenant : la plus récente (le ménage garde les plus récentes)
+    # Tint used now: the most recent one (the cleanup keeps the most recent ones)
     for d in (base, base + "-light", base + "-dark"):
         try:
             os.utime(os.path.join(ICONS_HOME, d))
         except OSError:
             pass
-    # Ménage : on garde les KEEP_TINTS dernières teintes (clair et sombre d'un même fond n'ont pas la même :
-    # basculer de style ne refabrique pas les icônes à chaque fois), plus celle encore active
+    # Cleanup: keep the last KEEP_TINTS tints (the light and dark images of a wallpaper differ:
+    # switching style does not rebuild the icons every time), plus the one still active
     try:
         active = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"],
                                 capture_output=True, text=True).stdout.strip().strip("'")
@@ -100,15 +100,15 @@ def tela_icons():
     return base + ("-dark" if mode == "dark" else "")
 
 
-# Sans Tela (install.sh pas lancé, échec de l'installation) : on garde le thème d'icônes actuel
+# Without Tela (install.sh not run, failed install): keep the current icon theme
 icons = tela_icons()
 
-# 3. Palette Ptyxis (clair + sombre), couleurs ANSI harmonisées vers la teinte source
+# 3. Ptyxis palette (light + dark), ANSI colors harmonized toward the source hue
 BASE = {1: 0.0, 2: 120 / 360, 3: 48 / 360, 4: 215 / 360, 5: 300 / 360, 6: 185 / 360}
 
 
 def harmonize(h):
-    d = (sh - h + 0.5) % 1.0 - 0.5          # écart signé vers la teinte source
+    d = (sh - h + 0.5) % 1.0 - 0.5          # signed distance toward the source hue
     return (h + max(-15 / 360, min(15 / 360, d * 0.5))) % 1.0
 
 
@@ -135,7 +135,7 @@ os.makedirs(pdir, exist_ok=True)
 with open(os.path.join(pdir, "Material-You.palette"), "w") as f:
     f.write("[Palette]\nName=Material You\n\n[Light]\n%s\n\n[Dark]\n%s\n" % (ansi("light"), ansi("dark")))
 
-# 4. Thème GTK3 en deux copies (a/b) : changer de nom force les apps GTK3 à recharger en direct
+# 4. GTK3 theme in two copies (a/b): changing the name forces GTK3 apps to reload live
 try:
     cur = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
                          capture_output=True, text=True).stdout.strip().strip("'")

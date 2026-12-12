@@ -1,6 +1,6 @@
-// Alt+Tab Material You : grandes miniatures des fenêtres (recadrées sur la fenêtre, sans ombre),
-// icône et titre de l'appli. Reprend la logique de GNOME (clavier, souris, W pour fermer, espace
-// de travail actif seulement selon org.gnome.shell.window-switcher) ; seul l'affichage change.
+// Material You Alt+Tab: large window thumbnails (cropped to the window, without shadow),
+// app icon and title. Keeps GNOME's logic (keyboard, mouse, W to close, current workspace only
+// according to org.gnome.shell.window-switcher); only the display changes.
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -16,13 +16,13 @@ const PREVIEW_WIDTH = 240;
 const PREVIEW_HEIGHT = 150;
 const TITLE_ICON_SIZE = 20;
 
-// Raccourcis repris : Alt+Tab (switch-applications chez GNOME) et la bascule entre fenêtres
+// Shortcuts taken over: Alt+Tab (switch-applications in GNOME) and switching between windows
 const BINDINGS = [
     'switch-applications', 'switch-applications-backward',
     'switch-windows', 'switch-windows-backward',
 ];
 
-// Miniature recadrée sur le cadre de la fenêtre (même méthode que les aperçus du dock)
+// Thumbnail cropped to the window frame (same method as the dock previews)
 function thumbnail(win) {
     const bin = new St.Widget({
         style_class: 'material-switcher-thumb',
@@ -99,7 +99,7 @@ class MaterialWindowList extends SwitcherPopup.SwitcherList {
         }
         this.connect('destroy', () => this.icons.forEach(card => card.window.disconnectObject(this)));
 
-        // Rayon et marge des réglages ; les cartes gardent des coins concentriques
+        // Radius and padding from the settings; the cards keep concentric corners
         const radius = settings.get_int('alttab-radius');
         const padding = settings.get_int('alttab-padding');
         this.set_style(`border-radius: ${radius}px; padding: ${padding}px;`);
@@ -121,13 +121,13 @@ const WindowSwitcherPopup = GObject.registerClass(
 class MaterialWindowSwitcherPopup extends AltTab.WindowSwitcherPopup {
     _init(settings) {
         super._init();
-        // GNOME a construit sa liste à petites vignettes : on la remplace par la nôtre
+        // GNOME built its list with small thumbnails: replace it with ours
         this._switcherList.destroy();
         this._switcherList = new WindowList(this._getWindowList(), settings);
         this._items = this._switcherList.icons;
     }
 
-    // Alt+Tab est le raccourci « applications » chez GNOME : ici il passe d'une fenêtre à l'autre
+    // Alt+Tab is the "applications" shortcut in GNOME: here it goes from one window to the next
     _keyPressHandler(keysym, action) {
         if (action === Meta.KeyBindingAction.SWITCH_APPLICATIONS ||
             action === Meta.KeyBindingAction.SWITCH_GROUP)
@@ -159,7 +159,7 @@ export class MaterialSwitcher {
         }
     }
 
-    // Ouvre le sélecteur (utilisé aussi par les tests, sans raccourci)
+    // Opens the switcher (also used by the tests, without a shortcut)
     show(backward = false, binding = 'switch-applications', mask = Clutter.ModifierType.MOD1_MASK) {
         if (Main.wm._workspaceSwitcherPopup)
             Main.wm._workspaceSwitcherPopup.destroy();

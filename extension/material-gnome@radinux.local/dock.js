@@ -1,8 +1,8 @@
-// Dock Material You façon étagère ChromeOS, mais flottant : bouton lanceur à gauche,
-// applis (favoris puis applis ouvertes) centrées, aperçus des fenêtres au survol,
-// glisser-déposer pour réordonner les favoris (ou épingler une appli venue de la grille).
-// Sans masquage automatique, il réserve sa place en bas de l'écran : les fenêtres maximisées
-// s'arrêtent au-dessus. Réglages : schéma org.gnome.shell.extensions.material-gnome (prefs.js).
+// Material You dock like the ChromeOS shelf, but floating: launcher button on the left,
+// apps (favorites, then running apps) centered, window previews on hover,
+// drag and drop to reorder favorites (or pin an app dragged from the app grid).
+// Without auto-hide it reserves its space at the bottom of the screen: maximized windows
+// stop above it. Settings: schema org.gnome.shell.extensions.material-gnome (prefs.js).
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -19,15 +19,15 @@ import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
 const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
-const LEAVE_DELAY = 250;   // ms de grâce pour passer de l'icône aux aperçus
-const PREVIEW_GAP = 8;     // px entre le dock et les aperçus
-// Noms des effets de Compiz alike magic lamp (voir _setLampTarget)
+const LEAVE_DELAY = 250;   // ms of grace to move from the icon to the previews
+const PREVIEW_GAP = 8;     // px between the dock and the previews
+// Names of the Compiz alike magic lamp effects (see _setLampTarget)
 const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
 const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
-const HIDE_DELAY = 400;    // ms avant de cacher le dock (masquage automatique)
-const SLIDE_TIME = 200;    // ms de l'animation d'apparition et de disparition
+const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
+const SLIDE_TIME = 200;    // ms of the show and hide animation
 
-// Fenêtres d'une appli sur l'espace de travail actif, la plus récente d'abord
+// Windows of an app on the active workspace, most recent first
 function windowsOf(app) {
     const ws = global.workspace_manager.get_active_workspace();
     return app.get_windows().filter(w =>
@@ -46,7 +46,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         this.add_style_class_name('material-dock-icon');
         this._dock = dock;
         this.icon.setIconSize(dock.iconSize);
-        // L'icône bouge (ajout, retrait, glisser-déposer, taille) : les fenêtres doivent le savoir
+        // The icon moves (added, removed, drag and drop, size): the windows must know
         this.connect('notify::allocation', () => dock.queueIconGeometry());
         this.syncPadding();
         this.connect('notify::hover', () => dock.previews.sync());
@@ -57,15 +57,15 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         });
     }
 
-    // Marge autour de l'icône (réglage) ; le trait des applis ouvertes reste dans cette marge
+    // Padding around the icon (setting); the running-app dot stays inside this padding
     syncPadding() {
         const padding = this._dock.iconPadding;
         this.set_style(`padding: ${padding}px;`);
         this._dot.set_style(`offset-y: ${Math.max(padding - 1, 0)}px;`);
     }
 
-    // Glisser-déposer : l'icône garde sa taille (pas l'effet de la grille d'applis) et laisse
-    // le dock décider où la poser
+    // Drag and drop: the icon keeps its size (not the app grid effect) and lets
+    // the dock decide where to drop it
     getDragActor() {
         return this.app.create_icon_texture(this.icon.iconSize);
     }
@@ -84,8 +84,8 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         return false;
     }
 
-    // Comme l'étagère ChromeOS : un clic sur l'appli au premier plan la réduit
-    // (ou passe à sa fenêtre suivante si elle en a plusieurs).
+    // Like the ChromeOS shelf: clicking the app in front minimizes it
+    // (or moves to its next window if it has several).
     activate(button) {
         const app = this.app;
         const event = Clutter.get_current_event();
@@ -115,8 +115,8 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
     }
 });
 
-// Bulle d'aperçus au-dessus d'une icône : une miniature par fenêtre (clic pour y aller,
-// croix pour la fermer), ou le nom de l'appli si elle n'a pas de fenêtre.
+// Previews bubble above an icon: one thumbnail per window (click to go to it,
+// cross to close it), or the app name if it has no window.
 class Previews {
     constructor(dock) {
         this._dock = dock;
@@ -163,7 +163,7 @@ class Previews {
         }
     }
 
-    // Ouvre les aperçus d'une icône (utilisé aussi pour l'aperçu hors écran des tests)
+    // Opens the previews of an icon (also used by the headless preview of the tests)
     _open(icon) {
         if (this._icon !== icon) {
             this._icon?.app.disconnectObject(this);
@@ -202,7 +202,7 @@ class Previews {
         const item = new St.Button({style_class: 'material-dock-preview-item', can_focus: true});
         const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL});
 
-        // Largeur de la miniature : un titre long est coupé (…) au lieu d'élargir la bulle
+        // Thumbnail width: a long title is ellipsized (…) instead of widening the bubble
         const header = new St.BoxLayout({style_class: 'material-dock-preview-header', width: PREVIEW_WIDTH});
         const title = new St.Label({
             text: win.get_title() ?? '',
@@ -230,7 +230,7 @@ class Previews {
         return item;
     }
 
-    // Miniature recadrée sur le cadre de la fenêtre (sans son ombre)
+    // Thumbnail cropped to the window frame (without its shadow)
     _thumbnail(win) {
         const bin = new St.Widget({
             style_class: 'material-dock-preview-thumb',
@@ -302,17 +302,17 @@ class Previews {
 export class MaterialDock {
     constructor(settings) {
         this.settings = settings;
-        this._icons = new Map();   // id d'appli → DockIcon
+        this._icons = new Map();   // app id → DockIcon
         this._inOverview = Main.overview.visible;
         this._dragging = false;
-        this._overlap = false;     // une fenêtre chevauche le dock (masquage « intelligent »)
+        this._overlap = false;     // a window overlaps the dock ("intelligent" hiding)
         this._hideTimeoutId = 0;
         this._overlapLaterId = 0;
         this._geometryLaterId = 0;
         this._windowSignals = new Map();
         this._shown = true;
 
-        // Le conteneur suit le pointeur pour le masquage automatique (sa marge compte aussi)
+        // The container tracks the pointer for auto-hide (its margin counts too)
         this.actor = new St.Widget({
             name: 'materialDock',
             style_class: 'material-dock-container',
@@ -328,7 +328,7 @@ export class MaterialDock {
         });
         this.actor.add_child(this.bar);
 
-        // Lanceur : un anneau, comme ChromeOS ; ouvre/ferme la grille d'applis
+        // Launcher: a ring, like ChromeOS; opens/closes the app grid
         this._launcher = new St.Button({
             style_class: 'material-dock-launcher',
             accessible_name: 'Applications',
@@ -351,7 +351,7 @@ export class MaterialDock {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        // Zone d'état à droite (mode « réglages rapides dans le dock »)
+        // Status area on the right ("quick settings in the dock" mode)
         this._status = new St.BoxLayout({
             style_class: 'material-dock-status',
             x_expand: true,
@@ -366,15 +366,15 @@ export class MaterialDock {
 
         this.previews = new Previews(this);
 
-        // Glisser-déposer : le dock entier est la cible ; un emplacement vide montre où l'icône
-        // tombera, et l'icône déplacée disparaît de sa place d'origine pendant le glissement
+        // Drag and drop: the whole dock is the target; an empty slot shows where the icon
+        // will land, and the dragged icon disappears from its original place while dragging
         this.bar._delegate = this;
         this._placeholder = null;
         this._dragSource = null;
         this._dropPos = -1;
         this._dragMonitor = {dragMotion: event => this._onDragMotion(event)};
 
-        // Masquage automatique : une bande d'un pixel en bas de l'écran fait réapparaître le dock
+        // Auto-hide: a one-pixel strip at the bottom of the screen brings the dock back
         this._revealZone = new St.Widget({reactive: true, track_hover: true, height: 1});
         this._revealZone.connect('notify::hover', () => this.updateVisibility());
         this.actor.connect('notify::hover', () => this.updateVisibility());
@@ -382,7 +382,7 @@ export class MaterialDock {
         this._autohide = null;
         this._applyAutohide();
 
-        // Le dash de la vue d'ensemble ferait doublon
+        // The overview dash would be a duplicate
         Main.overview.dash.hide();
         Main.overview.dash.set_height(0);
 
@@ -447,11 +447,11 @@ export class MaterialDock {
             this._syncOverviewSpace();
             this._liftPopups();
         });
-        // Compiz alike magic lamp : la fenêtre doit finir dans l'icône, pas au bord de l'écran
+        // Compiz alike magic lamp: the window must end in the icon, not at the screen edge
         global.window_manager.connectObject(
             'minimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_MINIMIZE),
             'unminimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_UNMINIMIZE), this);
-        // OSD et sélecteur d'espaces de travail : créés à la demande dans uiGroup
+        // OSD and workspace switcher: created on demand in uiGroup
         Main.uiGroup.connectObject('child-added', (_group, actor) => {
             global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
                 this._liftPopup(actor);
@@ -467,17 +467,17 @@ export class MaterialDock {
         this._queueOverlap();
     }
 
-    // Rayon et marge intérieure des réglages (le reste du style vient du thème)
+    // Radius and padding from the settings (the rest of the style comes from the theme)
     _syncShape() {
         const radius = this.settings.get_int('dock-radius');
         const padding = this.settings.get_int('dock-padding');
         this.bar.set_style(`border-radius: ${radius}px; padding: ${padding}px ${padding + 4}px;`);
     }
 
-    // ----- Réglages rapides dans le dock (idée reprise de Dash to Panel) -----
-    // Le bouton des réglages rapides quitte l'îlot droit pour la droite du dock, et l'indicateur
-    // des bureaux (bouton Activités) prend sa place. Chaque élément retient d'où il vient pour y
-    // revenir exactement.
+    // ----- Quick settings in the dock (idea taken from Dash to Panel) -----
+    // The quick settings button leaves the right island for the right of the dock, and the
+    // workspace indicator (Activities button) takes its place. Each element remembers where it
+    // came from to go back there exactly.
 
     _syncQuickSettings() {
         const want = this.settings.get_boolean('dock-quick-settings');
@@ -502,7 +502,7 @@ export class MaterialDock {
         this._status.add_child(qs.container);
         moved.styles = {button: qs.get_style(), child: qs.get_first_child()?.get_style() ?? null};
 
-        // La bulle s'ouvre au-dessus du dock, centrée sur le bouton
+        // The bubble opens above the dock, centered on the button
         const boxPointer = qs.menu._boxPointer;
         moved.arrow = {side: boxPointer._userArrowSide, menuSide: qs.menu._arrowSide,
             alignment: qs.menu._arrowAlignment, style: boxPointer.get_style()};
@@ -515,8 +515,8 @@ export class MaterialDock {
             this.updateVisibility();
         }, this);
 
-        // L'indicateur des bureaux à la place des réglages rapides. ArcMenu peut le cacher
-        // (« bouton Activités ») : dans ce mode, on le veut visible.
+        // The workspace indicator in place of the quick settings. ArcMenu can hide it
+        // ("Activities button"): in this mode we want it visible.
         if (act && moved.qs.parent) {
             moved.act = {...where(act.container), visible: act.visible};
             moved.act.parent?.remove_child(act.container);
@@ -529,7 +529,7 @@ export class MaterialDock {
             }, this);
         }
 
-        // Super+S : GNOME n'ouvre pas le menu d'un bouton caché ; on fait d'abord revenir le dock
+        // Super+S: GNOME does not open the menu of a hidden button; bring the dock back first
         Main.panel._toggleMenu = indicator => {
             if (indicator === qs && !indicator.mapped)
                 this._revealNow();
@@ -539,9 +539,9 @@ export class MaterialDock {
         this._sizeQuickSettings();
     }
 
-    // La pastille suit la taille du dock : aussi haute qu'une case d'icône, icônes et texte à
-    // l'échelle (base : 14,5 px de texte pour des icônes de 48 px). Le bouton prend la hauteur
-    // de son enfant, d'où le height sur l'enfant.
+    // The chip follows the dock size: as tall as an icon tile, icons and text scaled
+    // (base: 14.5 px text for 48 px icons). The button takes the height of its child,
+    // hence the height on the child.
     _sizeQuickSettings() {
         const qs = Main.panel.statusArea.quickSettings;
         if (!this._qsMoved || !qs)
@@ -552,8 +552,8 @@ export class MaterialDock {
         qs.get_first_child()?.set_style(`height: ${tile}px;`);
     }
 
-    // GNOME pose la bulle juste au-dessus du bouton, donc sur le haut du dock : on l'écarte
-    // (-boxpointer-gap) pour qu'elle commence au-dessus de la barre, comme les aperçus
+    // GNOME puts the bubble right above the button, so over the top of the dock: move it away
+    // (-boxpointer-gap) so that it starts above the bar, like the previews
     _placeQuickSettingsMenu(qs) {
         const [, buttonY] = qs.get_transformed_position();
         const [, barY] = this.bar.get_transformed_position();
@@ -578,8 +578,8 @@ export class MaterialDock {
         qs.get_first_child()?.set_style(moved.styles.child);
         act?.disconnectObject(this);
 
-        // Écran verrouillé : GNOME a déjà rangé sa barre pour ce mode et la refait au
-        // déverrouillage ; on n'y touche pas (comme Dash to Panel)
+        // Locked screen: GNOME already arranged its bar for this mode and rebuilds it on
+        // unlock; leave it alone (like Dash to Panel)
         const putBack = (actor, origin) => {
             if (!origin?.parent || Main.sessionMode.isLocked)
                 return;
@@ -593,14 +593,14 @@ export class MaterialDock {
         }
         if (qs.container.get_parent() === this._status)
             putBack(qs.container, moved.qs);
-        // Si l'origine manque (ou écran verrouillé), le bouton ne doit pas partir avec le dock
+        // If the origin is missing (or the screen is locked), the button must not leave with the dock
         if (qs.container.get_parent() === this._status) {
             this._status.remove_child(qs.container);
             Main.panel._rightBox.add_child(qs.container);
         }
     }
 
-    // Fait revenir le dock tout de suite, sans animation (avant d'ouvrir un menu)
+    // Brings the dock back immediately, without animation (before opening a menu)
     _revealNow() {
         if (this._hideTimeoutId) {
             GLib.source_remove(this._hideTimeoutId);
@@ -639,10 +639,10 @@ export class MaterialDock {
         this.updateVisibility();
     }
 
-    // ----- Visibilité : vue d'ensemble, plein écran, masquage automatique -----
+    // ----- Visibility: overview, fullscreen, auto-hide -----
 
-    // Sans masquage, le dock réserve sa place (les fenêtres maximisées s'arrêtent au-dessus) ;
-    // avec, il passe par-dessus les fenêtres et la bande du bas le fait réapparaître.
+    // Without auto-hide the dock reserves its space (maximized windows stop above it);
+    // with it, it goes over the windows and the bottom strip brings it back.
     _applyAutohide() {
         const mode = this.settings.get_string('dock-autohide');
         const struts = mode === 'never';
@@ -660,15 +660,15 @@ export class MaterialDock {
         Main.layoutManager.addChrome(this.actor, {affectsStruts: struts});
         if (!struts)
             Main.layoutManager.addChrome(this._revealZone);
-        // Mesure du dock une fois à l'écran (hors de la scène, St n'a pas de style à lui donner)
+        // Measure the dock once on the stage (off the stage, St has no style to give it)
         this._syncOverviewSpace();
         this._reposition();
         this.updateVisibility();
     }
 
-    // Dock visible dans la vue d'ensemble sans place réservée (masquage automatique) : la vue
-    // d'ensemble descendrait jusqu'en bas, sous le dock. On donne alors notre hauteur au dash de
-    // GNOME, caché mais toujours compté dans sa mise en page. Avec la place réservée, rien à faire.
+    // Dock visible in the overview without reserved space (auto-hide): the overview
+    // would extend to the bottom, under the dock. So we give our height to GNOME's dash,
+    // hidden but still counted in its layout. With the reserved space, nothing to do.
     _syncOverviewSpace() {
         if (!this.actor)
             return;
@@ -676,7 +676,7 @@ export class MaterialDock {
         Main.overview.dash.set_height(reserve ? Math.max(this.actor.height, 1) : 0);
     }
 
-    // Tant qu'on se sert du dock, il reste là : pointeur dessus, menu ouvert, aperçus, glisser.
+    // While the dock is in use it stays: pointer over it, menu open, previews, dragging.
     _qsMenuOpen() {
         return Boolean(this._qsMoved && Main.panel.statusArea.quickSettings?.menu.isOpen);
     }
@@ -707,8 +707,8 @@ export class MaterialDock {
             GLib.source_remove(this._hideTimeoutId);
             this._hideTimeoutId = 0;
         }
-        // Le masquage automatique attend un peu (le temps de revenir sur le dock) ;
-        // la vue d'ensemble et le plein écran le cachent tout de suite.
+        // Auto-hide waits a bit (time to come back to the dock);
+        // the overview and fullscreen hide it immediately.
         const autohiding = !show && !this._inOverview && !fullscreen;
         if (!show && autohiding && this._shown) {
             this._hideTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_DELAY, () => {
@@ -721,8 +721,8 @@ export class MaterialDock {
         this._slide(show);
     }
 
-    // Le dock glisse vers le bas en s'effaçant, puis le conteneur est caché : il ne capte plus
-    // le pointeur, mais garde sa place réservée (GNOME la calcule même quand il est caché).
+    // The dock slides down while fading, then the container is hidden: it no longer catches
+    // the pointer, but keeps its reserved space (GNOME computes it even when hidden).
     _slide(show) {
         if (show === this._shown && (show ? this.actor.visible : !this.actor.visible))
             return;
@@ -753,7 +753,7 @@ export class MaterialDock {
         }
     }
 
-    // Masquage « intelligent » : une fenêtre de l'espace actif chevauche-t-elle le dock ?
+    // "Intelligent" hiding: does a window of the active workspace overlap the dock?
     _watchWindow(win) {
         if (!win || this._windowSignals.has(win))
             return;
@@ -811,7 +811,7 @@ export class MaterialDock {
         }
     }
 
-    // Le pointeur a quitté le dock : on referme l'emplacement et on rend l'icône à sa place
+    // The pointer left the dock: close the slot and put the icon back in its place
     _onDragMotion(event) {
         if (this._placeholder && !this.bar.contains(event.targetActor))
             this._clearPlaceholder();
@@ -836,15 +836,15 @@ export class MaterialDock {
         if (!this._canPin(app))
             return DND.DragMotionResult.NO_DROP;
 
-        // L'icône glissée, si elle vient du dock, laisse sa place à l'emplacement vide
+        // The dragged icon, if it comes from the dock, leaves its place to the empty slot
         const ownIcon = this._icons.get(app.get_id());
         if (ownIcon && ownIcon === source && this._dragSource !== source) {
             this._dragSource = source;
             source.hide();
         }
 
-        // Position parmi les favoris (sans l'appli glissée) : nombre de favoris dont le centre
-        // est à gauche du pointeur. Les applis ouvertes non épinglées restent après.
+        // Position among the favorites (without the dragged app): number of favorites whose center
+        // is left of the pointer. Running apps that are not pinned stay after them.
         const favorites = AppFavorites.getAppFavorites().getFavorites().filter(a => a !== app);
         const favIcons = favorites.map(a => this._icons.get(a.get_id())).filter(Boolean);
         const [barX] = this.bar.get_transformed_position();
@@ -868,7 +868,7 @@ export class MaterialDock {
                 });
                 this._box.add_child(this._placeholder);
             }
-            // Avant le favori qui suivra, sinon avant la première appli non épinglée
+            // Before the next favorite, otherwise before the first unpinned app
             const after = favIcons[pos] ?? this._box.get_children().find(c =>
                 c !== this._placeholder && c.visible && !favorites.includes(c.app));
             this._box.remove_child(this._placeholder);
@@ -903,7 +903,7 @@ export class MaterialDock {
     }
 
     _redisplay() {
-        // Un emplacement de dépôt fausserait les positions ; il revient au mouvement suivant
+        // A drop slot would skew the positions; it comes back on the next motion
         if (this._placeholder) {
             this._placeholder.destroy();
             this._placeholder = null;
@@ -942,9 +942,9 @@ export class MaterialDock {
         this.queueIconGeometry();
     }
 
-    // Position de l'icône de chaque fenêtre (icon geometry de Mutter) : la réduction y plonge.
-    // Utilisée par l'animation de GNOME, par Compiz alike magic lamp, comme avec Dash to Dock.
-    // Calculée dock sorti (sans la translation du masquage automatique).
+    // Position of each window's icon (Mutter icon geometry): minimizing dives into it.
+    // Used by GNOME's animation and by Compiz alike magic lamp, as with Dash to Dock.
+    // Computed with the dock shown (without the auto-hide translation).
     queueIconGeometry() {
         if (this._geometryLaterId)
             return;
@@ -990,10 +990,10 @@ export class MaterialDock {
             this._launcher.remove_style_pseudo_class('checked');
     }
 
-    // Compiz alike magic lamp vise le bord bas de l'écran (prévu pour un dock collé au bord) : avec
-    // notre dock flottant, la fenêtre continuait derrière lui jusqu'au bord. Son effet vient d'être
-    // ajouté à la fenêtre (son gestionnaire passe après le nôtre) : on remonte sa ligne d'arrivée au
-    // milieu de l'icône (dans l'effet, l'arrivée est à « hauteur de l'écran − icon.height »).
+    // Compiz alike magic lamp aims at the bottom edge of the screen (meant for a dock attached to
+    // the edge): with our floating dock, the window kept going behind it down to the edge. Its effect
+    // was just added to the window (its handler runs after ours): move its finish line up to the
+    // middle of the icon (in the effect, the finish line is at "screen height − icon.height").
     _queueLampTarget(actor, effectName) {
         global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this._setLampTarget(actor, effectName);
@@ -1015,9 +1015,9 @@ export class MaterialDock {
             effect.icon.height = Math.round(monitor.height - target);
     }
 
-    // GNOME place l'OSD (volume, luminosité…) et le sélecteur d'espaces de travail à 4em du bas de
-    // l'écran, sans compter le dock : on les remonte au-dessus de lui. Par translation, pas par le
-    // style : Blur my Shell écrit son rayon dans le style en ligne de ces fenêtres.
+    // GNOME places the OSD (volume, brightness…) and the workspace switcher 4em above the bottom of
+    // the screen, ignoring the dock: lift them above it. With a translation, not the style:
+    // Blur my Shell writes its radius into the inline style of these windows.
     _popupParts(actor) {
         if (actor._hbox?.has_style_class_name?.('osd-window'))
             return [[actor, actor._hbox]];
@@ -1050,7 +1050,7 @@ export class MaterialDock {
     }
 
     destroy() {
-        // D'abord rendre les réglages rapides à la barre : ils partiraient avec le dock
+        // First give the quick settings back to the bar: they would leave with the dock
         if (this._qsMoved)
             this._restoreQuickSettings();
         DND.removeDragMonitor(this._dragMonitor);

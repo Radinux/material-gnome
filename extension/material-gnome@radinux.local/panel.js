@@ -1,9 +1,9 @@
-// Barre du haut Material You (le style des îlots est dans le thème du shell) :
-// - « material-attached » sur la barre quand une fenêtre de l'espace actif est maximisée ou en
-//   plein écran sur l'écran principal (réglage panel-attach-maximized) : le thème la colle au bord ;
-// - « material-active » sur le point de l'espace de travail actif : le thème le colore en primary ;
-// - réglages rapides : quand un sous-menu s'ouvre, GNOME assombrit le reste (-40 %) ; en style clair
-//   ça donne un gris sale, on l'éclaircit plutôt (voile clair, comme un scrim M3 sur fond clair).
+// Material You top bar (the islands' style is in the shell theme):
+// - "material-attached" on the bar when a window of the active workspace is maximized or
+//   fullscreen on the primary monitor (setting panel-attach-maximized): the theme attaches it to the edge;
+// - "material-active" on the active workspace dot: the theme colors it with primary;
+// - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
+//   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light).
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import St from 'gi://St';
@@ -13,10 +13,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
-const DIM_DARK = -0.4;  // valeur de GNOME
-const DIM_LIGHT = 0.35; // éclaircissement en style clair
+const DIM_DARK = -0.4;  // GNOME's value
+const DIM_LIGHT = 0.35; // lightening in the light style
 
-// _setDimmed de GNOME (quickSettings.js), avec un sens qui dépend du style
+// GNOME's _setDimmed (quickSettings.js), with a direction that depends on the style
 function setDimmed(dim) {
     const light = St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK;
     const val = Math.round(127 * (1 + (dim ? 1 : 0) * (light ? DIM_LIGHT : DIM_DARK)));
@@ -35,7 +35,7 @@ function isMaximized(win) {
     return Boolean(win.maximized_vertically && win.maximized_horizontally);
 }
 
-// Le conteneur des points : le descendant du bouton Activités dont les enfants ont un `_dot`.
+// The dots container: the descendant of the Activities button whose children have a `_dot`.
 function findWorkspaceIndicators(actor) {
     if (!actor)
         return null;
@@ -59,7 +59,7 @@ export class MaterialPanel {
         const connect = (obj, sig, cb) => this._signals.push([obj, obj.connect(sig, cb)]);
         connect(settings, 'changed::panel-attach-maximized', () => this._update());
 
-        // Barre collée quand une fenêtre est maximisée
+        // Attached bar when a window is maximized
         connect(global.display, 'window-created', (_d, win) => this._watch(win));
         connect(global.display, 'restacked', () => this._update());
         connect(global.workspace_manager, 'active-workspace-changed', () => this._update());
@@ -69,14 +69,14 @@ export class MaterialPanel {
             this._watch(actor.meta_window);
         this._update();
 
-        // Réglages rapides : voile clair au lieu de gris en style clair
+        // Quick settings: light veil instead of grey in the light style
         this._qsMenu = Main.panel.statusArea.quickSettings?.menu;
         if (this._qsMenu?._dimEffect && typeof this._qsMenu._setDimmed === 'function')
             this._qsMenu._setDimmed = setDimmed;
         else
             this._qsMenu = null;
 
-        // Point d'espace de travail actif
+        // Active workspace dot
         this._indicators = findWorkspaceIndicators(Main.panel.statusArea.activities);
         if (this._indicators) {
             connect(this._indicators, 'child-added', (_a, child) => this._watchDot(child));
@@ -163,7 +163,7 @@ export class MaterialPanel {
         }
         this._indicators = null;
         if (this._qsMenu)
-            delete this._qsMenu._setDimmed; // retour à celui de GNOME (prototype)
+            delete this._qsMenu._setDimmed; // back to GNOME's (prototype)
         this._qsMenu = null;
         Main.panel?.remove_style_class_name(ATTACHED);
     }

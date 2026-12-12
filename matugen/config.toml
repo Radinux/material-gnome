@@ -1,12 +1,12 @@
-# Material You pour GNOME (apps libadwaita + shell)
+# Material You for GNOME (libadwaita apps + shell)
 [config]
 
 [templates.gtk4]
 input_path = '~/.config/matugen/templates/gtk.css'
 output_path = '~/.config/gtk-4.0/gtk.css'
 
-# Shell : variantes claire et sombre (l'extension Material GNOME prend celle du style choisi) ;
-# material-you-gnome copie celle du style courant en gnome-shell.css (User Themes, anciennes versions)
+# Shell: light and dark variants (the Material GNOME extension picks the one of the current style);
+# material-you-gnome copies the current style's variant to gnome-shell.css (User Themes, older versions)
 [templates.gnome_shell_dark]
 input_path = '~/.config/matugen/templates/gnome-shell-dark.css'
 output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-dark.css'
@@ -15,7 +15,7 @@ output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-dark.css'
 input_path = '~/.config/matugen/templates/gnome-shell-light.css'
 output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-light.css'
 
-# Nos règles qui priment sur Blur my Shell (chargées par l'extension comme feuille d'extension)
+# Our rules that take precedence over Blur my Shell (loaded by the extension as an extension stylesheet)
 [templates.gnome_shell_bms]
 input_path = '~/.config/matugen/templates/gnome-shell-bms.css'
 output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-bms.css'

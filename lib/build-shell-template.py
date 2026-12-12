@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Construit les modèles matugen du shell, clair et sombre, à partir des thèmes par défaut de GNOME
-installés : gnome-shell-dark.css (couleurs sombres de matugen) et gnome-shell-light.css (couleurs claires ;
-la vue d'ensemble reste sombre comme chez GNOME). L'argument est le chemin du modèle sans variante
-(…/gnome-shell.css) : les deux modèles sont écrits à côté, en -dark.css et -light.css.
-Plus -bms.css : nos règles qui remplacent celles de Blur my Shell, claires et sombres (classe
-material-light / material-dark sur #uiGroup, mise par l'extension). St fait passer
-les feuilles des extensions avant celle du thème (un !important d'extension bat tout !important du
-thème) : l'extension Material GNOME charge celles-ci comme feuille d'extension, où la plus précise gagne."""
+"""Builds the matugen templates of the shell, light and dark, from the installed GNOME default themes:
+gnome-shell-dark.css (matugen dark colors) and gnome-shell-light.css (light colors; the overview
+stays dark, like in GNOME). The argument is the template path without variant (…/gnome-shell.css):
+both templates are written next to it, as -dark.css and -light.css.
+Plus -bms.css: our rules that replace Blur my Shell's, light and dark (material-light /
+material-dark class on #uiGroup, set by the extension). St gives extension stylesheets precedence
+over the theme's (an extension !important beats any theme !important): the Material GNOME extension
+loads this one as an extension stylesheet, where the most specific rule wins."""
 import re, subprocess, sys
 dst = sys.argv[1]
 
@@ -18,7 +18,7 @@ def extract(variant):
 def color(role, variant):
     return "{{colors.%s.%s.hex}}" % (role, variant)
 
-# Couleurs du thème de GNOME → rôles Material You : (rôle, variante de couleurs)
+# GNOME theme colors → Material You roles: (role, color variant)
 MAPPINGS = {
     "dark": {
         "#ffffff": "on_surface", "#fafafb": "on_surface",
@@ -28,8 +28,8 @@ MAPPINGS = {
         "#56565c": "outline_variant", "#4d4d4d": "outline_variant",
         "#b2b2b4": "on_surface_variant", "#9b9b9d": "on_surface_variant", "#c01c28": "error",
     },
-    # Clair : fond et texte inversés ; #ffffff reste (texte blanc de la vue d'ensemble sombre) ;
-    # les gris foncés de la vue d'ensemble (dash, recherche, dossiers) prennent les couleurs sombres
+    # Light: background and text swapped; #ffffff stays (white text of the dark overview);
+    # the dark greys of the overview (dash, search, folders) take the dark colors
     "light": {
         "#fafafb": "surface_container", "#222226": "on_surface",
         "#ececf0": "surface_container_highest", "#e0e0e1": "surface_container_highest",
@@ -42,9 +42,9 @@ MAPPINGS = {
 }
 
 EXTRA = """
-/* ===== Barre du haut Material 3 ===== */
+/* ===== Material 3 top bar ===== */
 
-/* Îlots flottants : la barre est transparente, chaque boîte devient une pilule */
+/* Floating islands: the bar is transparent, each box becomes a pill */
 #panel {
   margin: 6px 8px 0 8px;
   height: 2.9em;
@@ -53,16 +53,16 @@ EXTRA = """
 }
 #panel #panelLeft, #panel #panelCenter, #panel #panelRight {
   background-color: @SC@;
-  /* dégradé d'une seule couleur : force St à dessiner l'arrondi exact (sinon bouts pas tout à fait ronds) */
+  /* single-color gradient: forces St to draw the exact rounding (otherwise the ends are not quite round) */
   background-gradient-direction: vertical;
   background-gradient-start: @SC@;
   background-gradient-end: @SC@;
-  border-radius: 999px;  /* ramené par St à la moitié de la hauteur réelle */
+  border-radius: 999px;  /* brought down by St to half of the real height */
   padding: 0 3px;
   transition-duration: 250ms;
 }
 
-/* Fenêtre maximisée (extension Material GNOME) : les îlots fusionnent en une barre collée au bord */
+/* Maximized window (Material GNOME extension): the islands merge into a bar attached to the edge */
 #panel.material-attached {
   margin: 0;
   border-radius: 0;
@@ -73,7 +73,7 @@ EXTRA = """
   background-gradient-direction: none;
 }
 
-/* Écran de verrouillage et de connexion : pas d'îlots */
+/* Lock and login screens: no islands */
 #panel.unlock-screen, #panel.login-screen,
 #panel.unlock-screen #panelLeft, #panel.unlock-screen #panelCenter, #panel.unlock-screen #panelRight,
 #panel.login-screen #panelLeft, #panel.login-screen #panelCenter, #panel.login-screen #panelRight {
@@ -81,19 +81,19 @@ EXTRA = """
   background-gradient-direction: none;
 }
 
-/* Boutons de la barre moins rembourrés sur les côtés (GNOME : 12 px) */
+/* Bar buttons with less side padding (GNOME: 12 px) */
 #panel .panel-button {
   -natural-hpadding: 8px;
   -minimum-hpadding: 4px;
 }
-/* Status Tray (icônes épinglées) : garder ses 2 px, que la règle au-dessus, plus spécifique
-   que sa feuille de style, écraserait (icônes trop espacées) */
+/* Status Tray (pinned icons): keep its 2 px, which the rule above, more specific than its
+   stylesheet, would override (icons too far apart) */
 #panel .panel-button.status-tray-button {
   -natural-hpadding: 2px;
   -minimum-hpadding: 2px;
 }
 
-/* Calques d'état M3 : survol 8 %, appui 12 %, menu ouvert en secondary_container */
+/* M3 state layers: hover 8 %, press 12 %, open menu in secondary_container */
 #panel .panel-button:hover, #panel .panel-button:focus {
   box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
 }
@@ -109,9 +109,9 @@ EXTRA = """
   box-shadow: inset 0 0 0 100px st-transparentize(@OSEC@, 0.92);
 }
 
-/* Horloge en chip primary_container.
-   GNOME dessine la pilule sur le libellé .clock (le fond du bouton est forcé à none),
-   donc la chip va sur .clock et le bouton perd sa marge pour coller la chip au bord de l'îlot. */
+/* Clock as a primary_container chip.
+   GNOME draws the pill on the .clock label (the button background is forced to none),
+   so the chip goes on .clock and the button loses its margin to put the chip against the island edge. */
 #panel .panel-button.clock-display {
   -natural-hpadding: 0;
   -minimum-hpadding: 0;
@@ -131,9 +131,9 @@ EXTRA = """
   box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.88);
 }
 
-/* Autres boutons de l'îlot central (météo…) en chips secondary_container,
-   avec le même retrait de 4 px que l'heure : les deux bouts de l'îlot sont symétriques.
-   (Le fond du bouton de l'horloge est forcé à none par GNOME, il n'est donc pas touché.) */
+/* Other buttons of the center island (weather…) as secondary_container chips,
+   with the same 4 px inset as the clock: both ends of the island are symmetric.
+   (The clock button background is forced to none by GNOME, so it is not touched.) */
 #panel #panelCenter .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
@@ -151,15 +151,15 @@ EXTRA = """
   box-shadow: inset 0 0 0 100px st-transparentize(@OSEC@, 0.88);
 }
 
-/* L'horloge garde sa propre chip (sur .clock) : pas de marge ni de padding sur son bouton */
+/* The clock keeps its own chip (on .clock): no margin or padding on its button */
 #panel #panelCenter .panel-button.clock-display {
   margin: 0;
   -natural-hpadding: 0;
   -minimum-hpadding: 0;
 }
 
-/* Îlot de gauche harmonisé : boutons en chips secondary_container (retrait 4 px),
-   sauf ArcMenu (son icône ronde sert de chip) et Activités (points d'espaces). */
+/* Left island harmonized: buttons as secondary_container chips (4 px inset),
+   except ArcMenu (its round icon is the chip) and Activities (workspace dots). */
 #panel #panelLeft .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
@@ -176,7 +176,7 @@ EXTRA = """
   color: @OSEC@;
   box-shadow: inset 0 0 0 100px st-transparentize(@OSEC@, 0.88);
 }
-/* ArcMenu : icône ronde à 4 px du bord, comme en haut et en bas */
+/* ArcMenu: round icon 4 px from the edge, like at the top and bottom */
 #panel #panelLeft .panel-button.arcmenu-panel-menu {
   background-color: transparent;
   color: @OS@;
@@ -188,7 +188,7 @@ EXTRA = """
 #panel #panelLeft .panel-button.arcmenu-panel-menu:checked {
   background-color: @SEC@;
 }
-/* Activités (si affiché) : reste transparent avec ses points */
+/* Activities (if shown): stays transparent with its dots */
 #panel #panelLeft .panel-button#panelActivities {
   background-color: transparent;
   color: @OS@;
@@ -198,7 +198,7 @@ EXTRA = """
   background-color: @SEC@;
 }
 
-/* Points d'espaces de travail : actif en primary (pilule allongée), autres en points tonaux */
+/* Workspace dots: active in primary (elongated pill), others as tonal dots */
 #panel .panel-button#panelActivities .workspace-dot,
 #panel:overview .panel-button#panelActivities .workspace-dot {
   background-color: @OSV@;
@@ -211,11 +211,11 @@ EXTRA = """
   background-color: @OSEC@;
 }
 
-/* ===== Menus et OSD Material You (même famille que les réglages rapides) =====
-   Menus : surface surface_container (teinte translucide sur le flou de Blur my Shell), coins à
-   20 px comme le rayon des menus de Blur my Shell, éléments arrondis avec calques d'état M3,
-   sous-menus en surface_container_highest. Placé avant les autres blocs : réglages rapides et menu
-   de l'horloge, plus précis, gardent leur propre style. */
+/* ===== Material You menus and OSD (same family as the quick settings) =====
+   Menus: surface_container surface (translucent tint over the Blur my Shell blur), 20 px corners
+   like the Blur my Shell menu radius, rounded items with M3 state layers, submenus in
+   surface_container_highest. Placed before the other blocks: quick settings and the clock menu,
+   more specific, keep their own style. */
 .popup-menu-content {
   padding: 8px;
   background-color: @SC@;
@@ -245,7 +245,7 @@ EXTRA = """
 .popup-menu-item:active, .popup-menu-item:active:hover, .popup-menu-item:active:focus {
   background-color: st-transparentize(@OS@, 0.88);
 }
-/* Élément dont le sous-menu est ouvert : en-tête tonal, collé au sous-menu */
+/* Item whose submenu is open: tonal header, attached to the submenu */
 .popup-menu-item:checked, .popup-menu-item:checked:hover {
   background-color: @SEC@;
   color: @OSEC@;
@@ -275,9 +275,9 @@ EXTRA = """
 }
 .popup-sub-menu .popup-menu-item:active { background-color: st-transparentize(@OS@, 0.88); }
 
-/* OSD (volume, luminosité…) et sélecteur d'espaces de travail : pilule surface_container_high,
-   jauge épaisse primary sur secondary_container. Avec Blur my Shell, teinte translucide ; son rayon
-   imposé de 18 px (2 classes) est battu en ajoutant le type de l'acteur. */
+/* OSD (volume, brightness…) and workspace switcher: surface_container_high pill,
+   thick primary gauge on secondary_container. With Blur my Shell, translucent tint; its imposed
+   18 px radius (2 classes) is beaten by adding the actor type. */
 .osd-window, .workspace-switcher, .resize-popup {
   background-color: @SCHG@;
   color: @OS@;
@@ -311,26 +311,26 @@ EXTRA = """
 .ws-switcher-indicator { background-color: st-transparentize(@OS@, 0.6); }
 .ws-switcher-indicator:active { background-color: @P@; }
 
-/* ===== Menu de l'horloge plus compact ===== */
-/* Colonne des notifications moins large */
+/* ===== More compact clock menu ===== */
+/* Narrower notification column */
 .message-list {
   width: 22em;
 }
-/* Jours du calendrier façon sélecteur de date M3 (plus petits) */
+/* Calendar days like the M3 date picker (smaller) */
 .calendar .calendar-day {
   height: 2.35em;
   width: 2.35em;
   margin: 1px;
 }
 .calendar .calendar-day-heading {
-  /* pas de taille fixe sur un St.Label (le texte se colle en haut à gauche) :
-     la colonne prend la largeur des jours, le padding donne la hauteur */
+  /* no fixed size on a St.Label (the text sticks to the top left):
+     the column takes the width of the days, the padding gives the height */
   margin: 1px;
   padding: 0.55em 0;
   text-align: center;
 }
-/* Texte du calendrier façon sélecteur de date M3 */
-/* En-tête : petit libellé + grand titre bien contrasté */
+/* Calendar text like the M3 date picker */
+/* Header: small label + large, well-contrasted title */
 .datemenu-today-button .day-label {
   color: @OSV@;
   font-weight: normal;
@@ -341,14 +341,14 @@ EXTRA = """
   font-weight: 800;
   font-size: 1.6em;
 }
-/* Jours de la semaine : simple texte, sans cases (GNOME les marque insensibles, d'où :insensitive) */
+/* Weekdays: plain text, no boxes (GNOME marks them insensitive, hence :insensitive) */
 .calendar .calendar-day-heading, .calendar .calendar-day-heading:insensitive {
   background-color: transparent;
   color: @OSV@;
   font-weight: normal;
   box-shadow: none;
 }
-/* Jours : texte normal sans fond, calque d'état au survol, aujourd'hui en primary */
+/* Days: normal text without background, state layer on hover, today in primary */
 .calendar .calendar-day {
   background-color: transparent;
   color: @OS@;
@@ -372,7 +372,7 @@ EXTRA = """
   font-weight: bold;
 }
 
-/* Texte du calendrier un peu plus gros (les cases en em suivent) */
+/* Slightly larger calendar text (the em-sized boxes follow) */
 .calendar .calendar-day, .calendar .calendar-day-heading {
   font-size: 1.06em;
 }
@@ -380,7 +380,7 @@ EXTRA = """
   font-size: 1.05em;
 }
 
-/* Cartes Aujourd'hui / Horloges / Météo plus serrées et arrondies M3 */
+/* Tighter, M3-rounded Today / Clocks / Weather cards */
 .events-button, .world-clocks-button, .weather-button {
   padding: 0.6em 0.75em;
   margin: 2px 4px;
@@ -389,10 +389,10 @@ EXTRA = """
   spacing: 4px;
 }
 
-/* ===== Menu de l'horloge et notifications Material You (même famille que les réglages rapides) =====
-   Surface surface_container (teinte translucide sur le flou de Blur my Shell), cartes et
-   notifications en surface_container_highest arrondies, bouton Effacer tonal, bannières assorties.
-   Coins du menu à 20 px : rayon des menus dans Blur my Shell, pour que flou et fond coïncident. */
+/* ===== Material You clock menu and notifications (same family as the quick settings) =====
+   surface_container surface (translucent tint over the Blur my Shell blur), cards and
+   notifications in rounded surface_container_highest, tonal Clear button, matching banners.
+   20 px menu corners: the Blur my Shell menu radius, so that blur and background match. */
 .datemenu-popover {
   border-radius: 20px;
   background-color: @SC@;
@@ -409,7 +409,7 @@ EXTRA = """
   border-color: st-transparentize(@OS@, 0.9);
 }
 
-/* Cartes Aujourd'hui / Horloges / Météo */
+/* Today / Clocks / Weather cards */
 .events-button, .world-clocks-button, .weather-button {
   background-color: st-transparentize(@SCH@, 0.1) !important;
   color: @OS@ !important;
@@ -428,7 +428,7 @@ EXTRA = """
 }
 .datemenu-today-button:hover { background-color: st-transparentize(@OS@, 0.92); }
 
-/* Notifications de la liste : cartes empilées, la pile en dessous un ton plus bas */
+/* Notifications in the list: stacked cards, the stack below one tone lower */
 .datemenu-popover .message, .bms-popup-surface-dark .datemenu-popover .message-list .message, .bms-popup-surface-light .datemenu-popover .message-list .message, .bms-popup-surface-transparent .datemenu-popover .message-list .message, .bms-popup-background-dark .datemenu-popover .message-list .message, .bms-popup-background-light .datemenu-popover .message-list .message {
   background-color: st-transparentize(@SCH@, 0.1) !important;
   color: @OS@ !important;
@@ -447,7 +447,7 @@ EXTRA = """
   border-radius: 20px;
 }
 
-/* Contenu des notifications (liste et bannières) */
+/* Notification content (list and banners) */
 .message .message-header { color: @OSV@; }
 .message .message-header .message-header-content .message-source-title { color: @OS@; font-weight: 600; }
 .message .message-box .message-content .message-title { color: @OS@; font-weight: 600; }
@@ -468,7 +468,7 @@ EXTRA = """
   background-color: st-transparentize(@OS@, 0.82) !important;
 }
 
-/* Bouton Effacer : bouton tonal M3 */
+/* Clear button: M3 tonal button */
 .message-list-controls .message-list-clear-button {
   background-color: @SEC@ !important;
   color: @OSEC@ !important;
@@ -486,7 +486,7 @@ EXTRA = """
   color: st-transparentize(@OS@, 0.62) !important;
 }
 
-/* Bannières de notification (en haut de l'écran) */
+/* Notification banners (at the top of the screen) */
 .notification-banner, .bms-popup-surface-dark .message.notification-banner, .bms-popup-surface-light .message.notification-banner, .bms-popup-surface-transparent .message.notification-banner, .bms-popup-background-dark .message.notification-banner, .bms-popup-background-light .message.notification-banner {
   background-color: st-transparentize(@SCHG@, 0.05) !important;
   color: @OS@ !important;
@@ -506,9 +506,9 @@ EXTRA = """
 .notification-button:hover { background-color: st-mix(@OSEC@, @SEC@, 8%) !important; }
 .notification-button:active { background-color: st-mix(@OSEC@, @SEC@, 12%) !important; }
 
-/* ===== Dock Material You (extension Material GNOME) : étagère ChromeOS flottante ===== */
-/* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut.
-   La taille des icônes vient des réglages de l'extension : la barre suit (icône + 2 × 6 + 2 × 6). */
+/* ===== Material You dock (Material GNOME extension): floating ChromeOS shelf ===== */
+/* The container reserves the space; the margin lets the bar float like the top islands.
+   The icon size comes from the extension settings: the bar follows (icon + 2 × 6 + 2 × 6). */
 #materialDock {
   padding: 6px 8px 8px 8px;
 }
@@ -523,7 +523,7 @@ EXTRA = """
 .material-dock-apps {
   spacing: 6px;
 }
-/* Lanceur : anneau dans un bouton rond, rempli quand la grille d'applis est ouverte */
+/* Launcher: ring in a round button, filled when the app grid is open */
 .material-dock-launcher {
   width: 52px;
   height: 52px;
@@ -548,7 +548,7 @@ EXTRA = """
 .material-dock-launcher:checked .material-dock-launcher-ring {
   border-color: @OSEC@;
 }
-/* Icônes d'applis : rondes, calques d'état M3 */
+/* App icons: round, M3 state layers */
 .material-dock .material-dock-icon {
   padding: 6px;
   margin: 0;
@@ -571,7 +571,7 @@ EXTRA = """
   padding: 0;
   background-color: transparent;
 }
-/* Appli ouverte : petit trait sous l'icône, plus long et en primary pour l'appli active */
+/* Running app: small line under the icon, longer and in primary for the active app */
 .material-dock .material-dock-icon .app-grid-running-dot {
   width: 10px;
   height: 3px;
@@ -584,8 +584,8 @@ EXTRA = """
   width: 20px;
   background-color: @P@;
 }
-/* Réglages rapides dans le dock (réglage de l'extension) : pastille tonale à droite, comme la
-   zone d'état de ChromeOS. Hors de #panel, le bouton perd les styles de la barre : on les redonne. */
+/* Quick settings in the dock (extension setting): tonal chip on the right, like the ChromeOS
+   status area. Outside #panel the button loses the bar styles: give them back. */
 .material-dock-status {
   spacing: 6px;
 }
@@ -622,14 +622,14 @@ EXTRA = """
 .material-dock .panel-button .panel-status-indicators-box {
   spacing: 4px;
 }
-/* Hauteur, taille du texte et marge viennent de l'extension (la pastille suit la taille du dock) ;
-   les icônes sont en em pour suivre le texte */
-/* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
+/* Height, text size and padding come from the extension (the chip follows the dock size);
+   the icons are in em to follow the text */
+/* Drag and drop: slot where the icon will land, the size of an icon */
 .material-dock-placeholder {
   border-radius: 999px;
   background-color: st-transparentize(@OS@, 0.88);
 }
-/* Aperçus des fenêtres au survol */
+/* Window previews on hover */
 .material-dock-preview {
   background-color: @SCHG@;
   border-radius: 20px;
@@ -670,7 +670,7 @@ EXTRA = """
   background-color: st-transparentize(@OS@, 0.88);
   color: @OS@;
 }
-/* Appli sans fenêtre : juste son nom, en info-bulle */
+/* App without windows: just its name, as a tooltip */
 .material-dock-preview.material-dock-preview-name-only {
   background-color: @SCH@;
   border-radius: 10px;
@@ -679,9 +679,9 @@ EXTRA = """
 .material-dock-preview-name {
   color: @OS@;
 }
-/* ===== Fenêtres de dialogue et autres surfaces sous Blur my Shell =====
-   Sans ces règles, son voile sombre (rgba(30,30,33,0.5)) reste derrière, y compris en style clair :
-   texte foncé sur fond foncé (fin de session, mot de passe…). Teinte surface_container_high translucide. */
+/* ===== Dialogs and other surfaces under Blur my Shell =====
+   Without these rules, its dark veil (rgba(30,30,33,0.5)) stays behind, including in the light style:
+   dark text on a dark background (end session, password…). Translucent surface_container_high tint. */
 .modal-dialog, .run-dialog, .clipboard-dialog { color: @OS@; }
 .bms-popup-surface-dark .modal-dialog,
 .bms-popup-surface-light .modal-dialog,
@@ -726,8 +726,8 @@ EXTRA = """
   color: @OS@;
 }
 
-/* ===== Alt+Tab Material You (extension) : grandes miniatures ===== */
-/* Rayon et marge viennent des réglages de l'extension (style en ligne) */
+/* ===== Material You Alt+Tab (extension): large thumbnails ===== */
+/* Radius and padding come from the extension settings (inline style) */
 .material-switcher.switcher-list {
   background-color: @SCHG@;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
@@ -762,11 +762,11 @@ EXTRA = """
   color: @OSEC@;
 }
 
-/* ===== Réglages rapides Material You (esprit Android 14-16) =====
-   Tuiles éteintes en pilule surface_container_highest, allumées en primary avec des coins moins
-   ronds (comme Android 16), curseurs épais en pilule, boutons du haut en cercles tonaux.
-   Avec Blur my Shell (flou des menus) : son flou est gardé, teinté par la surface Material au lieu
-   de son voile gris ; ses règles (2 classes, !important) sont battues par 3 classes. */
+/* ===== Material You quick settings (in the spirit of Android 14-16) =====
+   Off tiles as surface_container_highest pills, on tiles in primary with less round corners
+   (like Android 16), thick pill sliders, top buttons as tonal circles.
+   With Blur my Shell (menu blur): its blur is kept, tinted by the Material surface instead of
+   its grey veil; its rules (2 classes, !important) are beaten by more specific ones. */
 .quick-settings {
   padding: 16px;
   border-radius: 24px;
@@ -785,7 +785,7 @@ EXTRA = """
   spacing-columns: 10px;
 }
 
-/* Tuiles */
+/* Tiles */
 .quick-toggle, .quick-toggle-has-menu {
   min-height: 3.6em;
 }
@@ -811,7 +811,7 @@ EXTRA = """
 .quick-toggle:checked .quick-toggle-subtitle { color: st-transparentize(@OP@, 0.2); }
 .quick-toggle .quick-toggle-icon { icon-size: 1.2em; }
 
-/* Tuile avec menu : les deux moitiés suivent la forme de la tuile */
+/* Tile with a menu: both halves follow the tile shape */
 .quick-toggle-has-menu .quick-toggle-menu-button {
   background-color: st-transparentize(@SCH@, 0.1) !important;
   color: @OS@ !important;
@@ -833,7 +833,7 @@ EXTRA = """
 .quick-toggle-has-menu .quick-toggle-separator { background-color: st-transparentize(@OS@, 0.88); }
 .quick-toggle-has-menu:checked .quick-toggle-separator { background-color: st-transparentize(@OP@, 0.75); }
 
-/* Curseurs : piste épaisse en pilule, la poignée termine la partie remplie */
+/* Sliders: thick pill track, the handle ends the filled part */
 .quick-settings .slider {
   -barlevel-height: 16px;
   -slider-handle-radius: 8px;
@@ -844,7 +844,7 @@ EXTRA = """
 .quick-settings .slider:hover { color: @P@; }
 .quick-slider .icon-button { color: @OSV@; }
 
-/* Boutons du haut (batterie, capture, paramètres, verrou, éteindre) en cercles tonaux */
+/* Top buttons (battery, screenshot, settings, lock, power) as tonal circles */
 .quick-settings-system-item .icon-button,
 .quick-settings-system-item .power-item {
   background-color: st-transparentize(@SCH@, 0.1) !important;
@@ -855,7 +855,7 @@ EXTRA = """
 .quick-settings-system-item .icon-button:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
 .quick-settings-system-item .power-item { padding-left: 14px; padding-right: 14px; }
 
-/* Sous-menus (Wi-Fi, Bluetooth…) */
+/* Submenus (Wi-Fi, Bluetooth…) */
 .quick-settings .quick-toggle-menu {
   background-color: @SCHG@;
   border-radius: 24px;
@@ -871,7 +871,7 @@ EXTRA = """
 .quick-toggle-menu .header .icon { background-color: @SCH@; }
 .quick-toggle-menu .header .icon.active { background-color: @P@; color: @OP@; }
 
-/* Info-bulle du nom de l'appli : tooltip M3 */
+/* App name tooltip: M3 tooltip */
 .dash-label {
   background-color: @SCH@;
   color: @OS@;
@@ -895,20 +895,20 @@ def build(variant):
     extra = EXTRA
     for key, role in ROLES.items():
         extra = extra.replace("@%s@" % key, color(role, variant))
-    return ("/* Material You pour GNOME Shell (%s) — reconstruit depuis le thème par défaut de GNOME installé */\n"
-            % ("sombre" if variant == "dark" else "clair")) + css + extra, bms_rules(extra, variant)
+    return ("/* Material You for GNOME Shell (%s) — rebuilt from the installed GNOME default theme */\n"
+            % variant) + css + extra, bms_rules(extra, variant)
 
 
 def bms_rules(extra, variant):
-    """Règles de EXTRA visant Blur my Shell (sélecteurs avec .bms-), réduites à ces sélecteurs."""
+    """Rules of EXTRA aimed at Blur my Shell (selectors with .bms-), reduced to those selectors."""
     out = []
     text = re.sub(r"/\*.*?\*/", "", extra, flags=re.S)
-    text = re.sub(r"\{\{(.*?)\}\}", "\x00\\1\x01", text)  # les {{…}} de matugen gêneraient les accolades
+    text = re.sub(r"\{\{(.*?)\}\}", "\x00\\1\x01", text)  # matugen's {{…}} would get in the way of the braces
     for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
         keep = []
         for sel in (s.strip() for s in selectors.split(",") if "bms-" in s):
-            # #uiGroup (là où Blur my Shell met ses classes de style) : un id bat toutes ses règles
-            # quel que soit l'ordre de chargement des extensions
+            # #uiGroup (where Blur my Shell puts its style classes): an id beats all of its rules
+            # whatever the loading order of the extensions
             root = "#uiGroup.material-%s" % variant
             if sel.startswith((".bms-popup-surface-", ".bms-popup-background-")):
                 keep.append(root + sel)
@@ -916,10 +916,10 @@ def bms_rules(extra, variant):
         if keep:
             body = body.replace("\x00", "{{").replace("\x01", "}}")
             out.append(",\n".join(keep) + " {" + body + "}")
-    return "\n/* ----- style %s ----- */\n" % ("sombre" if variant == "dark" else "clair") + "\n".join(out) + "\n"
+    return "\n/* ----- %s style ----- */\n" % variant + "\n".join(out) + "\n"
 
 base = dst[:-len(".css")] if dst.endswith(".css") else dst
-bms = "/* Material GNOME : priorité sur Blur my Shell (chargée comme feuille d'extension) */\n"
+bms = "/* Material GNOME: takes precedence over Blur my Shell (loaded as an extension stylesheet) */\n"
 for variant in ("dark", "light"):
     theme, rules = build(variant)
     open("%s-%s.css" % (base, variant), "w").write(theme)

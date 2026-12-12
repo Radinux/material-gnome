@@ -1,24 +1,24 @@
-// Thème du shell Material You, lié à l'extension : chargé à l'activation, le thème par défaut de
-// GNOME revient à la désactivation (comme le fait User Themes, sans passer par lui).
-// - matugen génère deux variantes (~/.themes/Material-You/gnome-shell/gnome-shell-{light,dark}.css) :
-//   celle du style choisi (clair/sombre) est chargée, et change dès que le style change, comme le
-//   thème de GNOME ; elles sont relues dès qu'elles changent (nouveau fond d'écran), mais seulement
-//   si le contenu de celle en place a vraiment changé : recharger le thème restyle tout le shell
-//   (matugen réécrit les deux variantes à chaque passage, souvent à l'identique).
-//   Sans variantes (ancienne installation), gnome-shell.css.
-// - Nos règles qui remplacent celles de Blur my Shell (gnome-shell-bms.css) sont chargées
-//   comme feuille d'extension : St fait passer celles-ci avant le thème, un !important de Blur my Shell
-//   battrait sinon toutes les nôtres (son voile sombre restait sur les menus clairs).
-// - Tant que l'extension est active, le thème est gardé si autre chose recharge celui du shell
-//   (User Themes qui repasse au thème par défaut, par exemple).
-// - Écran verrouillé : GNOME désactive les extensions, mais le thème reste (pas de clignotement).
+// Material You shell theme, tied to the extension: loaded when enabled, GNOME's default theme
+// comes back when disabled (like User Themes does, without going through it).
+// - matugen generates two variants (~/.themes/Material-You/gnome-shell/gnome-shell-{light,dark}.css):
+//   the one of the current style (light/dark) is loaded and switched as soon as the style changes,
+//   like GNOME's theme; they are reread when they change (new wallpaper), but only if the content of
+//   the one in use really changed: reloading the theme restyles the whole shell (matugen rewrites
+//   both variants on every run, often identically).
+//   Without variants (older install), gnome-shell.css.
+// - Our rules that replace Blur my Shell's (gnome-shell-bms.css) are loaded as an extension
+//   stylesheet: St gives those precedence over the theme, so a Blur my Shell !important would
+//   otherwise beat all of ours (its dark veil stayed on light menus).
+// - While the extension is enabled, the theme is kept if something else reloads the shell theme
+//   (User Themes switching back to the default theme, for example).
+// - Locked screen: GNOME disables extensions, but the theme stays (no flicker).
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const RELOAD_DELAY = 300; // ms : matugen écrit les fichiers en plusieurs fois
+const RELOAD_DELAY = 300; // ms: matugen writes the files in several steps
 
 export function themeDir() {
     return GLib.build_filenamev([GLib.get_home_dir(), '.themes', 'Material-You', 'gnome-shell']);
@@ -28,8 +28,8 @@ export class MaterialTheme {
     constructor() {
         this._dir = Gio.File.new_for_path(themeDir());
         this._reloadId = 0;
-        this._loaded = null; // [chemin, contenu] de la feuille chargée
-        this._bms = null;    // [Gio.File, contenu] de la feuille Blur my Shell chargée
+        this._loaded = null; // [path, contents] of the loaded stylesheet
+        this._bms = null;    // [Gio.File, contents] of the loaded Blur my Shell stylesheet
         this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._monitor.connect('changed', (_m, file) => {
             if (file.get_basename().endsWith('.css'))
@@ -40,7 +40,7 @@ export class MaterialTheme {
         this._apply();
     }
 
-    // Variante du style choisi, sinon le fichier unique d'une ancienne installation
+    // Variant of the current style, otherwise the single file of an older install
     get variant() {
         return St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK ? 'dark' : 'light';
     }
@@ -50,7 +50,7 @@ export class MaterialTheme {
         return variant.query_exists(null) ? variant : this._dir.get_child('gnome-shell.css');
     }
 
-    // Une de nos feuilles est chargée (quelle que soit la variante)
+    // One of our stylesheets is loaded (whatever the variant)
     get loaded() {
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         return theme?.application_stylesheet?.get_parent()?.equal(this._dir) ?? false;
@@ -63,7 +63,7 @@ export class MaterialTheme {
         try {
             contents = new TextDecoder().decode(file.load_contents(null)[1]);
         } catch {
-            console.warn(`Material GNOME : thème introuvable (${file.get_path()})`);
+            console.warn(`Material GNOME: theme not found (${file.get_path()})`);
             return;
         }
         if (this.loaded && this._loaded?.[0] === file.get_path() && this._loaded[1] === contents)
@@ -73,9 +73,9 @@ export class MaterialTheme {
         Main.loadTheme();
     }
 
-    // Feuille d'extension (gardée par Main.loadTheme d'un thème à l'autre), rechargée si elle a changé.
-    // Elle a les deux styles : la classe material-light / material-dark de uiGroup choisit, sans
-    // recharger de feuille au changement de style.
+    // Extension stylesheet (kept by Main.loadTheme from one theme to the next), reloaded if it changed.
+    // It holds both styles: the material-light / material-dark class on uiGroup picks one, without
+    // reloading a stylesheet when the style changes.
     _applyBms() {
         for (const v of ['light', 'dark'])
             Main.uiGroup[v === this.variant ? 'add_style_class_name' : 'remove_style_class_name'](`material-${v}`);
@@ -93,7 +93,7 @@ export class MaterialTheme {
             St.ThemeContext.get_for_stage(global.stage).get_theme().load_stylesheet(file);
             this._bms = [file, contents];
         } catch (e) {
-            console.warn(`Material GNOME : ${file.get_path()} : ${e.message}`);
+            console.warn(`Material GNOME: ${file.get_path()}: ${e.message}`);
         }
     }
 
@@ -103,7 +103,7 @@ export class MaterialTheme {
         this._bms = null;
     }
 
-    // Quelqu'un a rechargé le thème du shell sans le nôtre : on le remet
+    // Someone reloaded the shell theme without ours: put it back
     _keep() {
         if (!this.loaded && this.file.query_exists(null))
             this._queueReload();
@@ -130,7 +130,7 @@ export class MaterialTheme {
         this._unloadBms();
         Main.uiGroup.remove_style_class_name('material-light');
         Main.uiGroup.remove_style_class_name('material-dark');
-        // Verrouillage : l'extension revient au déverrouillage, le thème reste en attendant
+        // Locked: the extension comes back on unlock, the theme stays meanwhile
         if (Main.sessionMode.isLocked)
             return;
         if (this.loaded) {

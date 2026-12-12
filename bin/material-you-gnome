@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Material You dynamique pour GNOME, depuis le fond d'écran :
-# shell, apps GTK4/GTK3, accent GNOME (Flatpak), icônes Tela-circle teintées, palette Ptyxis.
-# Sans argument : applique une fois. Avec --watch : réapplique quand le fond ou le style sombre change.
+# Dynamic Material You for GNOME, from the wallpaper:
+# shell, GTK4/GTK3 apps, GNOME accent (Flatpak), tinted Tela-circle icons, Ptyxis palette.
+# No argument: apply once. With --watch: apply again whenever the wallpaper or the dark style changes.
 set -u
 
 DATA="$HOME/.local/share/material-you-gnome"
@@ -13,51 +13,51 @@ apply() {
     fi
     uri=$(gsettings get org.gnome.desktop.background "$key" | sed "s/^'//; s/'$//")
     path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
-    [[ -f "$path" ]] || { echo "fond d'écran introuvable : $path" >&2; return 1; }
+    [[ -f "$path" ]] || { echo "wallpaper not found: $path" >&2; return 1; }
 
-    # Reconstruit les modèles du shell (clair et sombre) si la version de GNOME a changé
+    # Rebuild the shell templates (light and dark) when the GNOME version changed
     stamp="$DATA/gnome-version"
     ver=$(gnome-shell --version)
     if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" || ! -f "$HOME/.config/matugen/templates/gnome-shell-bms.css" ]]; then
         python3 -I "$DATA/build-shell-template.py" "$HOME/.config/matugen/templates/gnome-shell.css" && echo "$ver" > "$stamp"
     fi
 
-    # Fond dynamique GNOME (.xml) : on prend la première image de la série
+    # GNOME dynamic wallpaper (.xml): take the first image of the series
     if [[ "$path" == *.xml ]]; then
         path=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); print(next(e.text.strip() for e in r.iter() if e.tag in ("file","from") and e.text and e.text.strip()))' "$path") || return 1
     fi
 
-    # Conversion en petit PNG : matugen plante sur les gros JPEG XL d'Adwaita, et c'est plus rapide
+    # Convert to a small PNG: matugen crashes on Adwaita's large JPEG XL files, and it is faster
     mkdir -p "$HOME/.cache/material-you"
     local thumb="$HOME/.cache/material-you/wallpaper.png"
-    magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "impossible de lire $path" >&2; return 1; }
+    magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "cannot read $path" >&2; return 1; }
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
 
-    # Shell : la variante du style courant aussi en gnome-shell.css (User Themes, anciennes versions)
+    # Shell: the current style's variant also as gnome-shell.css (User Themes, older versions)
     cp "$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css" "$HOME/.themes/Material-You/gnome-shell/gnome-shell.css"
 
-    # Accent, icônes, palette Ptyxis, thème GTK3 (calculés par post.py)
+    # Accent, icons, Ptyxis palette, GTK3 theme (computed by post.py)
     out=$(python3 -I "$DATA/post.py" "$mode") || return 1
     while IFS='=' read -r k v; do
         case "$k" in ACCENT) accent=$v ;; ICONS) icons=$v ;; GTK3) gtk3=$v ;; esac
     done <<< "$out"
 
-    # Accent GNOME : libadwaita et Flatpak le suivent en direct
+    # GNOME accent: libadwaita and Flatpak apps follow it live
     [[ -n "$accent" ]] && gsettings set org.gnome.desktop.interface accent-color "$accent"
 
-    # GTK3 : bascule entre deux copies du thème pour recharger les apps ouvertes
+    # GTK3: switch between two copies of the theme so that running apps reload it
     if [[ -n "$gtk3" ]]; then
         gsettings set org.gnome.desktop.interface gtk-theme "$gtk3"
         sed -i "s/^gtk-theme-name=.*/gtk-theme-name=$gtk3/; s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=$([[ $mode == dark ]] && echo 1 || echo 0)/" \
             "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
     fi
 
-    # Icônes Tela-circle teintées avec la couleur primary (voir post.py)
+    # Tela-circle icons tinted with the primary color (see post.py)
     if [[ -n "$icons" && "$(gsettings get org.gnome.desktop.interface icon-theme)" != "'$icons'" ]]; then
         gsettings set org.gnome.desktop.interface icon-theme "$icons"
         sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/" "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
-        # Status Tray ne cherche ses icônes qu'au démarrage : sans relance, il garde des chemins
-        # vers l'ancien thème (supprimé au passage suivant) et ses icônes deviennent invisibles
+        # Status Tray only looks up its icons at startup: without a restart it keeps paths
+        # to the previous theme (deleted on a later run) and its icons become invisible
         if gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then
             gnome-extensions disable status-tray@keithvassallo.com
             sleep 0.5
@@ -65,7 +65,7 @@ apply() {
         fi
     fi
 
-    # Ptyxis : palette Material You sur le profil par défaut (re-sélection pour la recharger)
+    # Ptyxis: Material You palette on the default profile (selected again to reload it)
     prof=$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")
     if [[ -n "$prof" ]]; then
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Ayu'"
@@ -73,13 +73,13 @@ apply() {
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
     fi
 
-    # Shell : l'extension Material GNOME charge le thème elle-même et relit le CSS quand il change
-    # (désactivée, le thème par défaut de GNOME revient). User Themes ne doit plus le choisir, sinon il
-    # le remettrait à l'ouverture de session même extension désactivée.
+    # Shell: the Material GNOME extension loads the theme itself and rereads the CSS when it changes
+    # (when disabled, GNOME's default theme comes back). User Themes must no longer select it, or it
+    # would put it back at login even with the extension disabled.
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
         dconf write /org/gnome/shell/extensions/user-theme/name "''"
     fi
-    echo "Material You ($mode, accent $accent, icônes ${icons:-inchangées}) appliqué depuis $(basename "$path")"
+    echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}) applied from $(basename "$path")"
 }
 
 apply
@@ -88,7 +88,7 @@ if [[ "${1:-}" == "--watch" ]]; then
         gsettings monitor org.gnome.desktop.background &
         gsettings monitor org.gnome.desktop.interface color-scheme
     } | while read -r line; do
-        # Un changement de fond écrit deux clés (clair et sombre) : un seul passage pour la rafale
+        # A wallpaper change writes two keys (light and dark): one run for the burst
         case "$line" in picture-uri*|color-scheme*)
             sleep 1
             while read -r -t 0.2 _; do :; done

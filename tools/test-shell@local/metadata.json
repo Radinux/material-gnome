@@ -1,7 +1,7 @@
 {
   "uuid": "test-shell@local",
-  "name": "Test Shell (aperçu hors écran)",
-  "description": "Uniquement pour tools/apercu-shell.sh : ouvre deux applis, capture la barre et le dock, puis les aperçus.",
+  "name": "Test Shell (headless preview)",
+  "description": "Only for tools/preview-shell.sh: opens two apps, runs the Material GNOME checks and takes screenshots.",
   "shell-version": ["51"],
   "version": 1
 }

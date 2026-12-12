@@ -1,10 +1,12 @@
 {
   "uuid": "material-gnome@radinux.local",
   "name": "Material GNOME",
-  "description": "Colle la barre du haut flottante au bord de l'écran quand une fenêtre est maximisée (thème Material You), et ajoute un dock flottant façon ChromeOS avec aperçus des fenêtres.",
+  "description": "Material You (M3) for GNOME Shell: loads the Material You shell theme, floating top bar islands that attach to the screen edge when a window is maximized, a ChromeOS-style floating dock with window previews, and an Alt+Tab switcher with large previews.",
   "shell-version": [
     "51"
   ],
   "version": 1,
-  "settings-schema": "org.gnome.shell.extensions.material-gnome"
+  "settings-schema": "org.gnome.shell.extensions.material-gnome",
+  "gettext-domain": "material-gnome",
+  "url": "https://github.com/Radinux/material-gnome"
 }

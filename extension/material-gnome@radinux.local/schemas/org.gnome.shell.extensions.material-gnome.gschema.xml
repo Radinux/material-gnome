@@ -3,12 +3,12 @@
   <schema id="org.gnome.shell.extensions.material-gnome" path="/org/gnome/shell/extensions/material-gnome/">
     <key name="dock-enabled" type="b">
       <default>true</default>
-      <summary>Afficher le dock</summary>
+      <summary>Show the dock</summary>
     </key>
     <key name="dock-icon-size" type="i">
       <range min="24" max="96"/>
       <default>48</default>
-      <summary>Taille des icônes du dock (px)</summary>
+      <summary>Dock icon size (px)</summary>
     </key>
     <key name="dock-autohide" type="s">
       <choices>
@@ -17,68 +17,68 @@
         <choice value="always"/>
       </choices>
       <default>'never'</default>
-      <summary>Masquage automatique</summary>
-      <description>never : toujours affiché, les fenêtres maximisées s'arrêtent au-dessus. intellihide : caché quand une fenêtre le chevauche. always : caché tant que le pointeur n'est pas en bas de l'écran.</description>
+      <summary>Auto-hide</summary>
+      <description>never: always shown, maximized windows stop above it. intellihide: hidden when a window overlaps it. always: hidden until the pointer reaches the bottom of the screen.</description>
     </key>
     <key name="dock-show-in-overview" type="b">
       <default>false</default>
-      <summary>Afficher le dock dans la vue d'ensemble</summary>
+      <summary>Show the dock in the overview</summary>
     </key>
     <key name="dock-quick-settings" type="b">
       <default>false</default>
-      <summary>Réglages rapides dans le dock</summary>
-      <description>Le bouton des réglages rapides (réseau, son, batterie) passe à droite du dock, comme la zone d'état de ChromeOS ; l'indicateur des bureaux prend sa place dans la barre du haut.</description>
+      <summary>Quick settings in the dock</summary>
+      <description>The quick settings button (network, sound, battery) moves to the right of the dock, like the ChromeOS status area; the workspace indicator takes its place in the top bar.</description>
     </key>
     <key name="dock-show-running" type="b">
       <default>true</default>
-      <summary>Afficher les applis ouvertes non épinglées</summary>
+      <summary>Show running apps that are not pinned</summary>
     </key>
     <key name="dock-previews" type="b">
       <default>true</default>
-      <summary>Aperçus des fenêtres au survol</summary>
+      <summary>Window previews on hover</summary>
     </key>
     <key name="dock-preview-delay" type="i">
       <range min="0" max="2000"/>
       <default>300</default>
-      <summary>Délai avant les aperçus (ms)</summary>
+      <summary>Delay before previews (ms)</summary>
     </key>
     <key name="dock-click-minimize" type="b">
       <default>true</default>
-      <summary>Réduire l'appli active au clic</summary>
+      <summary>Minimize the active app on click</summary>
     </key>
     <key name="dock-icon-padding" type="i">
       <range min="0" max="16"/>
       <default>6</default>
-      <summary>Marge autour de chaque icône du dock (px)</summary>
+      <summary>Padding around each dock icon (px)</summary>
     </key>
     <key name="dock-radius" type="i">
       <range min="0" max="60"/>
       <default>60</default>
-      <summary>Rayon des coins du dock (px, 60 = pilule)</summary>
+      <summary>Dock corner radius (px, 60 = pill)</summary>
     </key>
     <key name="dock-padding" type="i">
       <range min="0" max="24"/>
       <default>6</default>
-      <summary>Marge intérieure du dock (px)</summary>
+      <summary>Dock padding (px)</summary>
     </key>
     <key name="alttab-enabled" type="b">
       <default>true</default>
-      <summary>Alt+Tab avec aperçus des fenêtres</summary>
-      <description>Remplace le sélecteur d'applications de GNOME par un sélecteur de fenêtres à grandes miniatures (Alt+Tab, Super+Tab).</description>
+      <summary>Alt+Tab with window previews</summary>
+      <description>Replaces the GNOME app switcher with a window switcher with large thumbnails (Alt+Tab, Super+Tab).</description>
     </key>
     <key name="alttab-radius" type="i">
       <range min="0" max="48"/>
       <default>28</default>
-      <summary>Rayon des coins d'Alt+Tab (px)</summary>
+      <summary>Alt+Tab corner radius (px)</summary>
     </key>
     <key name="alttab-padding" type="i">
       <range min="0" max="32"/>
       <default>12</default>
-      <summary>Marge intérieure d'Alt+Tab (px)</summary>
+      <summary>Alt+Tab padding (px)</summary>
     </key>
     <key name="panel-attach-maximized" type="b">
       <default>true</default>
-      <summary>Coller la barre du haut au bord quand une fenêtre est maximisée</summary>
+      <summary>Attach the top bar to the edge when a window is maximized</summary>
     </key>
   </schema>
 </schemalist>

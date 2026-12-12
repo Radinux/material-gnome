@@ -1,5 +1,5 @@
 [Unit]
-Description=Couleurs Material You depuis le fond d'écran GNOME
+Description=Material You colors from the GNOME wallpaper
 After=graphical-session.target
 PartOf=graphical-session.target
 

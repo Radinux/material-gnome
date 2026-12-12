@@ -1,0 +1,126 @@
+# French translation of Material GNOME.
+msgid ""
+msgstr ""
+"Project-Id-Version: material-gnome\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgid "Maximized windows stop above the dock"
+msgstr "Les fenêtres maximisées s’arrêtent au-dessus du dock"
+
+msgid "When a window overlaps it"
+msgstr "Quand une fenêtre le chevauche"
+
+msgid "It comes back when the pointer reaches the bottom of the screen"
+msgstr "Il revient en amenant le pointeur en bas de l’écran"
+
+msgid "Always"
+msgstr "Toujours"
+
+msgid "It appears when the pointer reaches the bottom of the screen"
+msgstr "Il apparaît en amenant le pointeur en bas de l’écran"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Floating dock at the bottom of the screen, like the ChromeOS shelf"
+msgstr "Dock flottant en bas de l’écran, façon étagère ChromeOS"
+
+msgid "Show the dock"
+msgstr "Afficher le dock"
+
+msgid "Behavior"
+msgstr "Comportement"
+
+msgid "Auto-hide"
+msgstr "Masquage automatique"
+
+msgid "Visible in the overview"
+msgstr "Visible dans la vue d’ensemble"
+
+msgid "Running apps that are not pinned"
+msgstr "Applis ouvertes non épinglées"
+
+msgid "Show them after the favorites"
+msgstr "Les afficher après les favoris"
+
+msgid "Quick settings in the dock"
+msgstr "Réglages rapides dans le dock"
+
+msgid "Appearance"
+msgstr "Apparence"
+
+msgid "Icon size"
+msgstr "Taille des icônes"
+
+msgid "In pixels"
+msgstr "En pixels"
+
+msgid "Icon padding"
+msgstr "Marge des icônes"
+
+msgid "In pixels, around each icon (hover area)"
+msgstr "En pixels, autour de chaque icône (zone de survol)"
+
+msgid "Dock padding"
+msgstr "Marge intérieure du dock"
+
+msgid "In pixels, between the edge of the dock and the icons"
+msgstr "En pixels, entre le bord du dock et les icônes"
+
+msgid "Corner radius"
+msgstr "Rayon des coins"
+
+msgid "In pixels; 60 = pill"
+msgstr "En pixels ; 60 = pilule"
+
+msgid "Hover and click"
+msgstr "Survol et clic"
+
+msgid "Window previews on hover"
+msgstr "Aperçus des fenêtres au survol"
+
+msgid "Delay before previews"
+msgstr "Délai avant les aperçus"
+
+msgid "In milliseconds"
+msgstr "En millisecondes"
+
+msgid "Minimize the active app on click"
+msgstr "Réduire l’appli active au clic"
+
+msgid "Otherwise clicking leaves it in front"
+msgstr "Sinon le clic la laisse au premier plan"
+
+msgid "Top bar"
+msgstr "Barre du haut"
+
+msgid "Floating Material You islands at the top of the screen"
+msgstr "Îlots flottants Material You en haut de l’écran"
+
+msgid "Attach the bar to the edge"
+msgstr "Coller la barre au bord"
+
+msgid "When a window is maximized, the islands merge into a full-width bar"
+msgstr "Quand une fenêtre est maximisée, les îlots fusionnent en une barre pleine largeur"
+
+msgid "Alt+Tab"
+msgstr "Alt+Tab"
+
+msgid "Window switcher with large thumbnails (Alt+Tab, Super+Tab)"
+msgstr "Sélecteur de fenêtres à grandes miniatures (Alt+Tab, Super+Tab)"
+
+msgid "Window previews"
+msgstr "Aperçus des fenêtres"
+
+msgid "Otherwise, the GNOME app switcher"
+msgstr "Sinon, le sélecteur d’applications de GNOME"
+
+msgid "Padding"
+msgstr "Marge intérieure"
