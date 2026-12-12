@@ -11,7 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gsk", "4.0")
-from gi.repository import Adw, GLib, Gsk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gsk, Gtk  # noqa: E402
 
 SCHEME, OUT = sys.argv[1], sys.argv[2]
 SCENE = sys.argv[3] if len(sys.argv) > 3 else "widgets"
@@ -173,6 +173,30 @@ def build():
     sidebar.select_row(sidebar.get_row_at_index(1))
     c2.append(section("Barre latérale"))
     c2.append(sidebar)
+
+    # Vignettes Par défaut / Sombre de Paramètres → Apparence, avec la feuille de style de
+    # Paramètres (priorité appli, sous le thème) : l'anneau de sélection doit épouser la vignette
+    settings_css = Gtk.CssProvider()
+    settings_css.load_from_string("""
+        .background-preview-button { background: none; border-radius: 9px; padding: 3px;
+                                     box-shadow: none; outline: none; }
+        .background-preview-button:checked { box-shadow: 0 0 0 3px var(--accent-bg-color); }
+        .apercu-vignette { border-radius: 6px; min-width: 120px; min-height: 75px;
+                           background: linear-gradient(135deg, #a7b4ff, #e7a3d3); }
+    """)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), settings_css,
+                                              Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    previews = []
+    for active in (False, True):
+        thumb = Gtk.Box()
+        thumb.add_css_class("apercu-vignette")
+        toggle = Gtk.ToggleButton(child=thumb, active=active)
+        toggle.add_css_class("background-preview-button")
+        if previews:
+            toggle.set_group(previews[0])
+        previews.append(toggle)
+    c2.append(section("Vignettes (Paramètres → Apparence)"))
+    c2.append(hbox(*previews, spacing=24))
 
     card = Gtk.Label(label="Carte (.card)", margin_top=24, margin_bottom=24)
     card.add_css_class("card")

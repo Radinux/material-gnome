@@ -131,15 +131,21 @@ button {
 }
 
 /* Bascule active : secondary_container, comme l'indicateur de navigation M3 */
-button:checked:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+button:checked:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link):not(.background-preview-button) {
   background-color: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
 }
-button:checked:hover:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+button:checked:hover:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link):not(.background-preview-button) {
   background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 8%, transparent));
 }
-button:checked:active:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link) {
+button:checked:active:not(.suggested-action):not(.destructive-action):not(.opaque):not(.link):not(.background-preview-button) {
   background-image: image(color-mix(in srgb, var(--md-on-secondary-container) 12%, transparent));
+}
+
+/* Paramètres → Apparence : vignettes Par défaut / Sombre. Rayon d'origine, concentrique avec la
+   vignette (6 px + 3 px de marge) : en pilule, l'anneau de sélection devenait ovale */
+button.background-preview-button {
+  border-radius: 9px;
 }
 
 /* Cartes cliquables : même rayon que les cartes */
