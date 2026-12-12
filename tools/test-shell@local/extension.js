@@ -2,6 +2,7 @@
 // ouvre deux applis, puis capture l'écran entier, puis les aperçus de fenêtres du dock.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import Meta from 'gi://Meta';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -71,6 +72,77 @@ async function testDrag(dock, move, pointer) {
     await shoot('apres-glisser');
 }
 
+function setMaximized(win, on) {
+    const flags = Meta.MaximizeFlags?.BOTH;
+    if (on)
+        flags !== undefined ? win.maximize(flags) : win.maximize();
+    else
+        flags !== undefined ? win.unmaximize(flags) : win.unmaximize();
+}
+
+// Réglages : vue d'ensemble, masquage intelligent, taille en direct, désactivation, fenêtre
+async function testSettings(ext, move) {
+    const settings = ext._settings;
+    const dock = ext._dock;
+    const lines = [];
+    const primary = Main.layoutManager.primaryIndex;
+    const area = () => {
+        const a = Main.layoutManager.getWorkAreaForMonitor(primary);
+        return `${a.y}+${a.height}`;
+    };
+    const before = area();
+    Main.overview.show();
+    await wait(1500);
+    lines.push(`vue d'ensemble : dock caché : ${!dock.actor.visible}`);
+    lines.push(`vue d'ensemble : place réservée inchangée (${before} → ${area()}) : ${area() === before}`);
+    await shoot('vue-ensemble');
+    Main.overview.hide();
+    await wait(1500);
+    lines.push(`retour au bureau : dock visible : ${dock.actor.visible}`);
+
+    move(800, 300);
+    settings.set_string('dock-autohide', 'intellihide');
+    await wait(800);
+    lines.push(`masquage intelligent, rien dessus : dock visible : ${dock.actor.visible}`);
+    const win = global.display.focus_window;
+    setMaximized(win, true);
+    await wait(1500);
+    lines.push(`fenêtre maximisée : dock caché : ${!dock.actor.visible}`);
+    await shoot('masque');
+    move(800, global.stage.height - 1);
+    await wait(800);
+    lines.push(`pointeur en bas de l'écran : dock revenu : ${dock.actor.visible}`);
+    await shoot('revele');
+    move(800, 300);
+    await wait(1200);
+    lines.push(`pointeur reparti : dock recaché : ${!dock.actor.visible}`);
+    setMaximized(win, false);
+    await wait(1200);
+    lines.push(`fenêtre restaurée : dock revenu : ${dock.actor.visible}`);
+    settings.set_string('dock-autohide', 'never');
+    await wait(800);
+
+    const height = dock.actor.height;
+    settings.set_int('dock-icon-size', 64);
+    await wait(800);
+    lines.push(`taille 64 : icônes ${dock.icons()[0].icon.iconSize} px, dock ${height} → ${dock.actor.height} px`);
+    settings.set_int('dock-icon-size', 48);
+    await wait(800);
+    lines.push(`taille 48 : dock ${dock.actor.height} px`);
+
+    settings.set_boolean('dock-enabled', false);
+    await wait(600);
+    lines.push(`dock désactivé : retiré : ${ext._dock === null}`);
+    settings.set_boolean('dock-enabled', true);
+    await wait(1000);
+    lines.push(`dock réactivé : ${ext._dock !== null && ext._dock.actor.visible}`);
+    GLib.file_set_contents(`${OUT}/reglages.txt`, lines.join('\n') + '\n');
+
+    GLib.spawn_command_line_async('gnome-extensions prefs material-gnome@radinux.local');
+    await wait(6000);
+    await shoot('reglages');
+}
+
 async function run() {
     try {
         // Pointeur virtuel. Le mouvement absolu se perd sans écran, et les grands sauts hors de
@@ -132,6 +204,9 @@ async function run() {
         }
         if (dock)
             await testDrag(dock, move, pointer);
+        const ext = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj;
+        if (ext?._dock)
+            await testSettings(ext, move);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }

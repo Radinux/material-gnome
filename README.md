@@ -59,8 +59,9 @@ Les applis déjà ouvertes gardent l'ancien style jusqu'à leur redémarrage.
 
 Material GNOME ajoute un dock façon étagère ChromeOS, mais flottant (`dock.js`) : lanceur en anneau à
 gauche (ouvre et ferme la grille d'applis), favoris puis applis ouvertes au centre, trait sous les applis
-ouvertes (plus long, en primary, pour l'appli active). Il réserve sa place : les fenêtres maximisées
-s'arrêtent au-dessus, et il se cache en plein écran. Le dash de la vue d'ensemble est masqué.
+ouvertes (plus long, en primary, pour l'appli active). Sans masquage automatique, il réserve sa place :
+les fenêtres maximisées s'arrêtent au-dessus. Il se cache en plein écran et, par défaut, dans la vue
+d'ensemble (sans changer la place réservée). Le dash de la vue d'ensemble est masqué.
 
 - Survol d'une icône : aperçus des fenêtres de l'espace de travail actif (clic pour y aller, croix pour
   fermer), ou le nom de l'appli si elle n'en a pas.
@@ -75,11 +76,15 @@ Aperçu sans toucher au bureau (GNOME Shell sans écran, D-Bus et réglages à p
 icônes ; les favoris modifiés restent dans les réglages temporaires) :
 
 ```sh
-tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,nom,grille,glisser}.png + *.txt
+tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,glisser,vue-ensemble,revele,reglages…}.png + *.txt
 ```
 
-Les tailles (icônes 48 px, barre 72 px) sont dans le CSS du shell (`lib/build-shell-template.py`, bloc
-dock) : il suffit de reconstruire le thème, sans se déconnecter.
+Réglages (appli Extensions → Material GNOME, ou `gnome-extensions prefs material-gnome@radinux.local`),
+appliqués tout de suite : afficher le dock, taille des icônes, masquage automatique (jamais, quand une
+fenêtre le chevauche, toujours ; la bande du bas de l'écran le fait revenir), visible dans la vue
+d'ensemble, applis ouvertes non épinglées, aperçus et leur délai, réduire l'appli active au clic, barre
+du haut collée quand une fenêtre est maximisée. Schéma : `schemas/` (compilé par install.sh).
+Le style (couleurs, arrondis, marges) reste dans le CSS du shell (`lib/build-shell-template.py`).
 
 GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de
 `extension/`, il faut se déconnecter puis se reconnecter.

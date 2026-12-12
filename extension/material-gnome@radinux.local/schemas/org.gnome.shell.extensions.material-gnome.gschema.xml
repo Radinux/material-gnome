@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="material-gnome">
+  <schema id="org.gnome.shell.extensions.material-gnome" path="/org/gnome/shell/extensions/material-gnome/">
+    <key name="dock-enabled" type="b">
+      <default>true</default>
+      <summary>Afficher le dock</summary>
+    </key>
+    <key name="dock-icon-size" type="i">
+      <range min="24" max="96"/>
+      <default>48</default>
+      <summary>Taille des icônes du dock (px)</summary>
+    </key>
+    <key name="dock-autohide" type="s">
+      <choices>
+        <choice value="never"/>
+        <choice value="intellihide"/>
+        <choice value="always"/>
+      </choices>
+      <default>'never'</default>
+      <summary>Masquage automatique</summary>
+      <description>never : toujours affiché, les fenêtres maximisées s'arrêtent au-dessus. intellihide : caché quand une fenêtre le chevauche. always : caché tant que le pointeur n'est pas en bas de l'écran.</description>
+    </key>
+    <key name="dock-show-in-overview" type="b">
+      <default>false</default>
+      <summary>Afficher le dock dans la vue d'ensemble</summary>
+    </key>
+    <key name="dock-show-running" type="b">
+      <default>true</default>
+      <summary>Afficher les applis ouvertes non épinglées</summary>
+    </key>
+    <key name="dock-previews" type="b">
+      <default>true</default>
+      <summary>Aperçus des fenêtres au survol</summary>
+    </key>
+    <key name="dock-preview-delay" type="i">
+      <range min="0" max="2000"/>
+      <default>300</default>
+      <summary>Délai avant les aperçus (ms)</summary>
+    </key>
+    <key name="dock-click-minimize" type="b">
+      <default>true</default>
+      <summary>Réduire l'appli active au clic</summary>
+    </key>
+    <key name="panel-attach-maximized" type="b">
+      <default>true</default>
+      <summary>Coller la barre du haut au bord quand une fenêtre est maximisée</summary>
+    </key>
+  </schema>
+</schemalist>

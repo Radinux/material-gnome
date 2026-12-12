@@ -38,6 +38,9 @@ export default class MaterialGnomeExtension extends Extension {
         this._dotSignals = new Map();
         this._signals = [];
         const connect = (obj, sig, cb) => this._signals.push([obj, obj.connect(sig, cb)]);
+        this._settings = this.getSettings();
+        connect(this._settings, 'changed::panel-attach-maximized', () => this._update());
+        connect(this._settings, 'changed::dock-enabled', () => this._syncDock());
 
         // Barre collée quand une fenêtre est maximisée
         connect(global.display, 'window-created', (_d, win) => this._watch(win));
@@ -58,7 +61,18 @@ export default class MaterialGnomeExtension extends Extension {
                 this._watchDot(dot);
         }
 
-        this._dock = new MaterialDock();
+        this._dock = null;
+        this._syncDock();
+    }
+
+    _syncDock() {
+        const enabled = this._settings.get_boolean('dock-enabled');
+        if (enabled && !this._dock) {
+            this._dock = new MaterialDock(this._settings);
+        } else if (!enabled && this._dock) {
+            this._dock.destroy();
+            this._dock = null;
+        }
     }
 
     _watch(win) {
@@ -90,7 +104,7 @@ export default class MaterialGnomeExtension extends Extension {
         if (!Main.panel)
             return;
         let attached = false;
-        if (!Main.overview.visible) {
+        if (!Main.overview.visible && this._settings.get_boolean('panel-attach-maximized')) {
             const ws = global.workspace_manager.get_active_workspace();
             const primary = Main.layoutManager.primaryIndex;
             attached = ws.list_windows().some(win =>
@@ -142,5 +156,6 @@ export default class MaterialGnomeExtension extends Extension {
         this._dotSignals = null;
         this._indicators = null;
         Main.panel?.remove_style_class_name(ATTACHED);
+        this._settings = null;
     }
 }

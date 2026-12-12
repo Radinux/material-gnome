@@ -1,7 +1,8 @@
 // Dock Material You façon étagère ChromeOS, mais flottant : bouton lanceur à gauche,
 // applis (favoris puis applis ouvertes) centrées, aperçus des fenêtres au survol,
 // glisser-déposer pour réordonner les favoris (ou épingler une appli venue de la grille).
-// Il réserve sa place en bas de l'écran : les fenêtres maximisées s'arrêtent au-dessus.
+// Sans masquage automatique, il réserve sa place en bas de l'écran : les fenêtres maximisées
+// s'arrêtent au-dessus. Réglages : schéma org.gnome.shell.extensions.material-gnome (prefs.js).
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -17,9 +18,11 @@ import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
 const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
-const HOVER_DELAY = 300;   // ms avant d'ouvrir les aperçus
 const LEAVE_DELAY = 250;   // ms de grâce pour passer de l'icône aux aperçus
 const PREVIEW_GAP = 8;     // px entre le dock et les aperçus
+const TILE_PADDING = 6;    // px autour de chaque icône (padding de .material-dock-icon)
+const HIDE_DELAY = 400;    // ms avant de cacher le dock (masquage automatique)
+const SLIDE_TIME = 200;    // ms de l'animation d'apparition et de disparition
 
 // Fenêtres d'une appli sur l'espace de travail actif, la plus récente d'abord
 function windowsOf(app) {
@@ -30,25 +33,21 @@ function windowsOf(app) {
 
 const DockIcon = GObject.registerClass(
 class MaterialDockIcon extends AppDisplay.AppIcon {
-    _init(app, previews) {
+    _init(app, dock) {
         super._init(app, {
+            setSizeManually: true,
             showLabel: false,
             isDraggable: true,
             popupMenuSide: St.Side.BOTTOM,
         });
         this.add_style_class_name('material-dock-icon');
-        // AppIcon impose une taille manuelle : on la prend dans le thème (icon-size), à chaque
-        // changement de style, pour la régler sans relancer le shell
-        this.icon.connect('style-changed', () => {
-            const [found, size] = this.icon.get_theme_node().lookup_length('icon-size', false);
-            const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
-            if (found && size / scaleFactor !== this.icon.iconSize)
-                this.icon.setIconSize(size / scaleFactor);
-        });
-        this.connect('notify::hover', () => previews.sync());
+        this._dock = dock;
+        this.icon.setIconSize(dock.iconSize);
+        this.connect('notify::hover', () => dock.previews.sync());
         this.connect('menu-state-changed', (_icon, open) => {
             if (open)
-                previews.close();
+                dock.previews.close();
+            dock.updateVisibility();
         });
     }
 
@@ -90,7 +89,8 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
             if (app.state === Shell.AppState.STOPPED)
                 this.animateLaunch();
             app.activate();
-        } else if (focused && !Main.overview.visible) {
+        } else if (focused && !Main.overview.visible &&
+                   this._dock.settings.get_boolean('dock-click-minimize')) {
             if (windows.length === 1)
                 windows[0].minimize();
             else
@@ -116,6 +116,7 @@ class Previews {
             visible: false,
         });
         this.actor.connect('notify::hover', () => this.sync());
+        this.actor.connect('notify::visible', () => dock.updateVisibility());
         Main.layoutManager.addTopChrome(this.actor);
     }
 
@@ -125,14 +126,15 @@ class Previews {
 
     sync() {
         this._clearTimeout();
-        const icon = this._hoveredIcon();
+        const icon = this._dock.settings.get_boolean('dock-previews') ? this._hoveredIcon() : null;
         if (icon) {
             if (this.actor.visible) {
                 if (icon !== this._icon)
                     this._open(icon);
                 return;
             }
-            this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOVER_DELAY, () => {
+            const delay = this._dock.settings.get_int('dock-preview-delay');
+            this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
                 this._timeoutId = 0;
                 if (this._hoveredIcon() === icon)
                     this._open(icon);
@@ -284,13 +286,24 @@ class Previews {
 }
 
 export class MaterialDock {
-    constructor() {
+    constructor(settings) {
+        this.settings = settings;
         this._icons = new Map();   // id d'appli → DockIcon
+        this._inOverview = Main.overview.visible;
+        this._dragging = false;
+        this._overlap = false;     // une fenêtre chevauche le dock (masquage « intelligent »)
+        this._hideTimeoutId = 0;
+        this._overlapLaterId = 0;
+        this._windowSignals = new Map();
+        this._shown = true;
 
+        // Le conteneur suit le pointeur pour le masquage automatique (sa marge compte aussi)
         this.actor = new St.Widget({
             name: 'materialDock',
             style_class: 'material-dock-container',
             layout_manager: new Clutter.BinLayout(),
+            reactive: true,
+            track_hover: true,
         });
         this.bar = new St.Widget({
             style_class: 'material-dock',
@@ -336,7 +349,13 @@ export class MaterialDock {
         this._dropPos = -1;
         this._dragMonitor = {dragMotion: event => this._onDragMotion(event)};
 
-        Main.layoutManager.addChrome(this.actor, {affectsStruts: true, trackFullscreen: true});
+        // Masquage automatique : une bande d'un pixel en bas de l'écran fait réapparaître le dock
+        this._revealZone = new St.Widget({reactive: true, track_hover: true, height: 1});
+        this._revealZone.connect('notify::hover', () => this.updateVisibility());
+        this.actor.connect('notify::hover', () => this.updateVisibility());
+
+        this._autohide = null;
+        this._applyAutohide();
 
         // Le dash de la vue d'ensemble ferait doublon
         Main.overview.dash.hide();
@@ -352,10 +371,33 @@ export class MaterialDock {
         Main.layoutManager.connectObject('monitors-changed', () => this._reposition(), this);
         Main.overview.connectObject(
             'showing', () => {
+                this._inOverview = true;
                 this.previews.close();
                 this._syncLauncher();
+                this.updateVisibility();
+            },
+            'hiding', () => {
+                this._inOverview = false;
+                this.updateVisibility();
             },
             'hidden', () => this._syncLauncher(), this);
+        global.display.connectObject(
+            'in-fullscreen-changed', () => this.updateVisibility(),
+            'window-created', (_d, win) => this._watchWindow(win),
+            'restacked', () => this._queueOverlap(), this);
+        global.workspace_manager.connectObject('active-workspace-changed', () => this._queueOverlap(), this);
+        for (const actor of global.get_window_actors())
+            this._watchWindow(actor.meta_window);
+
+        settings.connectObject(
+            'changed::dock-icon-size', () => {
+                for (const icon of this._icons.values())
+                    icon.icon.setIconSize(this.iconSize);
+            },
+            'changed::dock-show-running', () => this._redisplay(),
+            'changed::dock-autohide', () => this._applyAutohide(),
+            'changed::dock-show-in-overview', () => this.updateVisibility(),
+            'changed::dock-previews', () => this.previews.close(), this);
         Main.overview.dash.showAppsButton.connectObject('notify::checked', () => this._syncLauncher(), this);
         Main.overview.connectObject(
             'item-drag-begin', () => this._onItemDragBegin(),
@@ -365,6 +407,11 @@ export class MaterialDock {
 
         this._redisplay();
         this._reposition();
+        this._queueOverlap();
+    }
+
+    get iconSize() {
+        return this.settings.get_int('dock-icon-size');
     }
 
     icons() {
@@ -372,13 +419,173 @@ export class MaterialDock {
     }
 
     _onItemDragBegin() {
+        this._dragging = true;
         this.previews.close();
         DND.addDragMonitor(this._dragMonitor);
+        this.updateVisibility();
     }
 
     _onItemDragEnd() {
+        this._dragging = false;
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
+        this.updateVisibility();
+    }
+
+    // ----- Visibilité : vue d'ensemble, plein écran, masquage automatique -----
+
+    // Sans masquage, le dock réserve sa place (les fenêtres maximisées s'arrêtent au-dessus) ;
+    // avec, il passe par-dessus les fenêtres et la bande du bas le fait réapparaître.
+    _applyAutohide() {
+        const mode = this.settings.get_string('dock-autohide');
+        const struts = mode === 'never';
+        if (this._autohide !== null && struts === (this._autohide === 'never')) {
+            this._autohide = mode;
+            this.updateVisibility();
+            return;
+        }
+        if (this._autohide !== null) {
+            Main.layoutManager.removeChrome(this.actor);
+            if (this._revealZone.get_parent())
+                Main.layoutManager.removeChrome(this._revealZone);
+        }
+        this._autohide = mode;
+        Main.layoutManager.addChrome(this.actor, {affectsStruts: struts});
+        if (!struts)
+            Main.layoutManager.addChrome(this._revealZone);
+        this._reposition();
+        this.updateVisibility();
+    }
+
+    // Tant qu'on se sert du dock, il reste là : pointeur dessus, menu ouvert, aperçus, glisser.
+    _inUse() {
+        return this.actor.hover || this._revealZone.hover || this._dragging ||
+            this.previews.actor.visible || this.icons().some(icon => icon._menu?.isOpen);
+    }
+
+    updateVisibility() {
+        if (!this.actor)
+            return;
+        const primary = Main.layoutManager.primaryIndex;
+        const fullscreen = primary >= 0 && global.display.get_monitor_in_fullscreen(primary);
+        let show;
+        if (this._inOverview)
+            show = this.settings.get_boolean('dock-show-in-overview');
+        else if (fullscreen)
+            show = false;
+        else if (this._autohide === 'always')
+            show = this._inUse();
+        else if (this._autohide === 'intellihide')
+            show = !this._overlap || this._inUse();
+        else
+            show = true;
+
+        if (this._hideTimeoutId) {
+            GLib.source_remove(this._hideTimeoutId);
+            this._hideTimeoutId = 0;
+        }
+        // Le masquage automatique attend un peu (le temps de revenir sur le dock) ;
+        // la vue d'ensemble et le plein écran le cachent tout de suite.
+        const autohiding = !show && !this._inOverview && !fullscreen;
+        if (!show && autohiding && this._shown) {
+            this._hideTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_DELAY, () => {
+                this._hideTimeoutId = 0;
+                this._slide(false);
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        this._slide(show);
+    }
+
+    // Le dock glisse vers le bas en s'effaçant, puis le conteneur est caché : il ne capte plus
+    // le pointeur, mais garde sa place réservée (GNOME la calcule même quand il est caché).
+    _slide(show) {
+        if (show === this._shown && (show ? this.actor.visible : !this.actor.visible))
+            return;
+        this._shown = show;
+        if (!show)
+            this.previews.close();
+        const offset = this.actor.height || 80;
+        this.bar.remove_all_transitions();
+        if (show) {
+            this.actor.show();
+            this.bar.ease({
+                translation_y: 0,
+                opacity: 255,
+                duration: SLIDE_TIME,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        } else {
+            this.bar.ease({
+                translation_y: offset,
+                opacity: 0,
+                duration: SLIDE_TIME,
+                mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                onStopped: finished => {
+                    if (finished && !this._shown)
+                        this.actor.hide();
+                },
+            });
+        }
+    }
+
+    // Masquage « intelligent » : une fenêtre de l'espace actif chevauche-t-elle le dock ?
+    _watchWindow(win) {
+        if (!win || this._windowSignals.has(win))
+            return;
+        const ids = [
+            win.connect('position-changed', () => this._queueOverlap()),
+            win.connect('size-changed', () => this._queueOverlap()),
+            win.connect('notify::minimized', () => this._queueOverlap()),
+            win.connect('workspace-changed', () => this._queueOverlap()),
+            win.connect('unmanaged', () => {
+                this._unwatchWindow(win);
+                this._queueOverlap();
+            }),
+        ];
+        this._windowSignals.set(win, ids);
+        this._queueOverlap();
+    }
+
+    _unwatchWindow(win) {
+        for (const id of this._windowSignals.get(win) ?? [])
+            win.disconnect(id);
+        this._windowSignals.delete(win);
+    }
+
+    _queueOverlap() {
+        if (this._overlapLaterId)
+            return;
+        this._overlapLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._overlapLaterId = 0;
+            this._updateOverlap();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _updateOverlap() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !this.actor)
+            return;
+        const height = this.actor.height;
+        const top = monitor.y + monitor.height - height;
+        const ws = global.workspace_manager.get_active_workspace();
+        const overlap = ws.list_windows().some(win => {
+            if (win.minimized || !win.showing_on_its_workspace() ||
+                win.get_monitor() !== Main.layoutManager.primaryIndex)
+                return false;
+            const type = win.get_window_type();
+            if (type === Meta.WindowType.DESKTOP || type === Meta.WindowType.DOCK)
+                return false;
+            const rect = win.get_frame_rect();
+            return rect.y + rect.height > top &&
+                rect.x < monitor.x + monitor.width && rect.x + rect.width > monitor.x;
+        });
+        if (overlap !== this._overlap) {
+            this._overlap = overlap;
+            this.updateVisibility();
+        }
     }
 
     // Le pointeur a quitté le dock : on referme l'emplacement et on rend l'icône à sa place
@@ -430,7 +637,12 @@ export class MaterialDock {
             this._dropPos = pos;
             const animate = !this._placeholder;
             if (!this._placeholder) {
-                this._placeholder = new St.Widget({style_class: 'material-dock-placeholder'});
+                const size = this.iconSize + 2 * TILE_PADDING;
+                this._placeholder = new St.Widget({
+                    style_class: 'material-dock-placeholder',
+                    width: size,
+                    height: size,
+                });
                 this._box.add_child(this._placeholder);
             }
             // Avant le favori qui suivra, sinon avant la première appli non épinglée
@@ -476,9 +688,11 @@ export class MaterialDock {
         }
         const favorites = AppFavorites.getAppFavorites().getFavorites();
         const apps = [...favorites];
-        for (const app of Shell.AppSystem.get_default().get_running()) {
-            if (!apps.includes(app))
-                apps.push(app);
+        if (this.settings.get_boolean('dock-show-running')) {
+            for (const app of Shell.AppSystem.get_default().get_running()) {
+                if (!apps.includes(app))
+                    apps.push(app);
+            }
         }
 
         const ids = apps.map(app => app.get_id());
@@ -494,7 +708,7 @@ export class MaterialDock {
         apps.forEach((app, index) => {
             let icon = this._icons.get(app.get_id());
             if (!icon) {
-                icon = new DockIcon(app, this.previews);
+                icon = new DockIcon(app, this);
                 this._icons.set(app.get_id(), icon);
                 this._box.insert_child_at_index(icon, index);
             } else if (this._box.get_child_at_index(index) !== icon) {
@@ -529,11 +743,22 @@ export class MaterialDock {
         this.actor.set_width(monitor.width);
         const [, height] = this.actor.get_preferred_height(monitor.width);
         this.actor.set_position(monitor.x, monitor.y + monitor.height - height);
+        this._revealZone.set_width(monitor.width);
+        this._revealZone.set_position(monitor.x, monitor.y + monitor.height - 1);
+        this._queueOverlap();
     }
 
     destroy() {
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
+        if (this._hideTimeoutId)
+            GLib.source_remove(this._hideTimeoutId);
+        if (this._overlapLaterId)
+            global.compositor.get_laters().remove(this._overlapLaterId);
+        for (const win of [...this._windowSignals.keys()])
+            this._unwatchWindow(win);
+        this.settings.disconnectObject(this);
+        global.display.disconnectObject(this);
         Shell.AppSystem.get_default().disconnectObject(this);
         AppFavorites.getAppFavorites().disconnectObject(this);
         Shell.WindowTracker.get_default().disconnectObject(this);
@@ -544,7 +769,11 @@ export class MaterialDock {
 
         this.previews.destroy();
         Main.layoutManager.removeChrome(this.actor);
+        if (this._revealZone.get_parent())
+            Main.layoutManager.removeChrome(this._revealZone);
+        this._revealZone.destroy();
         this.actor.destroy();
+        this.actor = null;
         this._icons.clear();
 
         Main.overview.dash.set_height(-1);

@@ -268,14 +268,12 @@ EXTRA = """
 
 /* ===== Dock Material You (extension Material GNOME) : étagère ChromeOS flottante ===== */
 /* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut.
-   Tailles : icônes 48 px (icon-size plus bas), cases 60 px, barre 72 px. Tout se règle ici, sans
-   relancer le shell. */
+   La taille des icônes vient des réglages de l'extension : la barre suit (icône + 2 × 6 + 2 × 6). */
 #materialDock {
   padding: 6px 8px 8px 8px;
 }
 .material-dock {
-  height: 72px;
-  padding: 0 10px;
+  padding: 6px 10px;
   background-color: @SC@;
   background-gradient-direction: vertical;
   background-gradient-start: @SC@;
@@ -330,7 +328,6 @@ EXTRA = """
   background-color: transparent;
 }
 .material-dock .material-dock-icon .overview-icon {
-  icon-size: 48px;
   padding: 0;
   background-color: transparent;
 }
@@ -349,8 +346,6 @@ EXTRA = """
 }
 /* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
 .material-dock-placeholder {
-  width: 60px;
-  height: 60px;
   border-radius: 999px;
   background-color: st-transparentize(@OS@, 0.88);
 }
