@@ -59,8 +59,12 @@ settings_paths() {
     echo /org/gnome/desktop/interface/icon-theme
     echo /org/gnome/desktop/interface/accent-color
     echo /org/gnome/shell/extensions/user-theme/name
+    echo /org/gnome/desktop/background/picture-uri
+    echo /org/gnome/desktop/background/picture-uri-dark
     ptyxis_palette
 }
+# Fond d'écran par défaut du thème (paire clair/sombre), choisi à la première installation
+DEFAULT_WALLPAPER=glass-pill
 
 say() { printf '  %-7s %s\n' "$1" "$2"; }
 ours_gtk4_css() { head -1 "$1" 2>/dev/null | grep -q "Material You pour libadwaita"; }
@@ -84,8 +88,10 @@ check_deps() {
 }
 
 # Valeurs d'avant la première installation (une valeur déjà Material You compte comme « par défaut »)
+FIRST_INSTALL=false
 save_state() {
     [[ -f "$STATE/reglages" ]] && return
+    FIRST_INSTALL=true
     mkdir -p "$STATE"
     local installed=false path value
     if [[ "$(dconf read /org/gnome/desktop/interface/gtk-theme)" == "'Material-You-"* ||
@@ -97,7 +103,8 @@ save_state() {
         while read -r path; do
             value=$(dconf read "$path")
             # Déjà installé avant ce fichier : l'accent et tout ce qui est Material You viennent de nous
-            if [[ "$value" == "'Material-You"* ]] || { $installed && [[ "$path" == */accent-color ]]; }; then
+            if [[ "$value" == "'Material-You"* || "$value" == *"/backgrounds/material-gnome/"* ]] ||
+               { $installed && [[ "$path" == */accent-color ]]; }; then
                 value=""
             fi
             echo "$path=$value"
@@ -157,6 +164,11 @@ install() {
     mkdir -p "$(dirname "$WALLPAPER_XML")"
     sed "s|@DIR@|$WALLPAPERS|g" "$REPO/wallpapers/material-gnome.xml.in" > "$WALLPAPER_XML"
     say ok "fonds d'écran ($(grep -c "<wallpaper " "$WALLPAPER_XML")) dans Paramètres > Apparence"
+    if $FIRST_INSTALL; then
+        gsettings set org.gnome.desktop.background picture-uri "file://$WALLPAPERS/$DEFAULT_WALLPAPER-l.jxl"
+        gsettings set org.gnome.desktop.background picture-uri-dark "file://$WALLPAPERS/$DEFAULT_WALLPAPER-d.jxl"
+        say ok "fond d'écran par défaut : $DEFAULT_WALLPAPER (l'ancien est remis à la désinstallation)"
+    fi
 
     # Thème du shell : chargé par l'extension Material GNOME (plus par User Themes)
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then

@@ -31,7 +31,8 @@ fournit son propre dock, et les deux se marcheraient dessus.
 `wallpapers/` : sept fonds « verre » faits pour ce thème, en JPEG XL comme ceux de GNOME (`-l`/`-d` :
 paires clair/sombre, GNOME bascule tout seul avec le style). install.sh les met dans Paramètres >
 Apparence (`~/.local/share/gnome-background-properties/material-gnome.xml`, depuis
-`material-gnome.xml.in`). Chacun donne sa palette : corail (bouton, formes), lavande (pilule), vert
+`material-gnome.xml.in`). Fond par défaut : « Verre — pilule », choisi à la première installation (l'ancien
+fond est noté et remis à la désinstallation). Chacun donne sa palette : corail (bouton, formes), lavande (pilule), vert
 (vague 2), turquoise (verre vert), rose (vague 1), bleu (vague 3).
 
 ## Contenu
