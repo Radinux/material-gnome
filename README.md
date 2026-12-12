@@ -1,0 +1,42 @@
+# Material GNOME
+
+Thème Material You (Material 3) dynamique pour GNOME 51 : les couleurs sont tirées du fond d'écran par
+[matugen](https://github.com/InioX/matugen) et appliquées au shell, aux applis GTK4/libadwaita et GTK3,
+aux icônes Reversal et au terminal Ptyxis.
+
+## Installation
+
+```sh
+./install.sh
+```
+
+Le script remplace les fichiers installés par des liens symboliques vers ce dépôt : il suffit de modifier
+le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
+
+Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, les extensions User Themes et
+Dash to Dock, et les icônes Reversal (facultatives).
+
+## Contenu
+
+| Dépôt | Installé dans | Rôle |
+|---|---|---|
+| `bin/material-you-gnome` | `~/.local/bin/` | Fond d'écran → matugen → post.py → recharge le shell et les applis. `--watch` suit les changements. |
+| `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Construit le modèle du shell depuis le thème sombre de GNOME, plus le CSS Material maison (bloc `EXTRA`). |
+| `lib/post.py` | idem | Accent GNOME, variante d'icônes, palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
+| `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
+| `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
+| `extension/material-panel@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Colle la barre au bord quand une fenêtre est maximisée, marque le point de l'espace actif. |
+
+Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
+`~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
+
+## Modifier le CSS du shell
+
+Le modèle du shell n'est reconstruit que lorsque la version de GNOME change. Après une modification de
+`lib/build-shell-template.py` :
+
+```sh
+rm ~/.local/share/material-you-gnome/gnome-version && material-you-gnome
+```
+
+`docs/settings-backup.txt` garde les réglages d'avant le thème, pour revenir en arrière.

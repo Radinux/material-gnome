@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Installe Material You pour GNOME en liens symboliques vers ce dépôt :
+# modifier un fichier du dépôt modifie directement la version utilisée.
+# Un fichier déjà en place et différent est gardé en <nom>.bak-<date>.
+# Relançable sans risque.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+DATA="$HOME/.local/share/material-you-gnome"
+EXT_UUID="material-panel@radinux.local"
+
+# source dans le dépôt -> emplacement installé
+LINKS=(
+    "bin/material-you-gnome|$HOME/.local/bin/material-you-gnome"
+    "lib/post.py|$DATA/post.py"
+    "lib/build-shell-template.py|$DATA/build-shell-template.py"
+    "matugen/config.toml|$HOME/.config/matugen/config.toml"
+    "matugen/templates/gtk.css|$HOME/.config/matugen/templates/gtk.css"
+    "matugen/templates/gtk3.css|$HOME/.config/matugen/templates/gtk3.css"
+    "matugen/templates/palette.json|$HOME/.config/matugen/templates/palette.json"
+    "systemd/material-you-gnome.service|$HOME/.config/systemd/user/material-you-gnome.service"
+    "extension/$EXT_UUID|$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
+)
+
+link() {
+    local src="$REPO/$1" dst="$2"
+    mkdir -p "$(dirname "$dst")"
+    if [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]]; then
+        echo "  ok      $dst"
+        return
+    fi
+    if [[ -e "$dst" || -L "$dst" ]]; then
+        if diff -rq "$src" "$dst" >/dev/null 2>&1; then
+            rm -rf "$dst"                      # copie identique : inutile de la garder
+        else
+            mv "$dst" "$dst.bak-$STAMP"
+            echo "  sauvé   $dst.bak-$STAMP"
+        fi
+    fi
+    ln -s "$src" "$dst"
+    echo "  lien    $dst"
+}
+
+echo "Liens vers $REPO :"
+for pair in "${LINKS[@]}"; do
+    link "${pair%%|*}" "${pair#*|}"
+done
+
+# Réglages dont le thème a besoin (anciennes valeurs dans docs/settings-backup.txt)
+dconf write /org/gnome/shell/extensions/dash-to-dock/apply-custom-theme false
+gnome-extensions enable user-theme@gnome-shell-extensions.gcampax.github.com 2>/dev/null || true
+gnome-extensions enable "$EXT_UUID" 2>/dev/null || true
+
+# Service : relance avec les fichiers du dépôt
+systemctl --user daemon-reload
+systemctl --user enable material-you-gnome.service >/dev/null 2>&1
+systemctl --user restart material-you-gnome.service
+echo "Service material-you-gnome relancé."

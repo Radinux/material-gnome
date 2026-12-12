@@ -1,0 +1,18 @@
+# Material You pour GNOME (apps libadwaita + shell)
+[config]
+
+[templates.gtk4]
+input_path = '~/.config/matugen/templates/gtk.css'
+output_path = '~/.config/gtk-4.0/gtk.css'
+
+[templates.gnome_shell]
+input_path = '~/.config/matugen/templates/gnome-shell.css'
+output_path = '~/.themes/Material-You/gnome-shell/gnome-shell.css'
+
+[templates.gtk3]
+input_path = '~/.config/matugen/templates/gtk3.css'
+output_path = '~/.cache/material-you/gtk3-colors.css'
+
+[templates.palette]
+input_path = '~/.config/matugen/templates/palette.json'
+output_path = '~/.cache/material-you/palette.json'

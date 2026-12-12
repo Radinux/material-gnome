@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Material You dynamique pour GNOME, depuis le fond d'écran :
+# shell, apps GTK4/GTK3, accent GNOME (Flatpak), icônes Reversal, palette Ptyxis.
+# Sans argument : applique une fois. Avec --watch : réapplique quand le fond ou le style sombre change.
+set -u
+
+DATA="$HOME/.local/share/material-you-gnome"
+
+apply() {
+    local mode=light key=picture-uri uri path stamp ver out accent="" icons="" gtk3="" prof
+    if [[ "$(gsettings get org.gnome.desktop.interface color-scheme)" == "'prefer-dark'" ]]; then
+        mode=dark key=picture-uri-dark
+    fi
+    uri=$(gsettings get org.gnome.desktop.background "$key" | sed "s/^'//; s/'$//")
+    path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
+    [[ -f "$path" ]] || { echo "fond d'écran introuvable : $path" >&2; return 1; }
+
+    # Reconstruit le modèle du shell si la version de GNOME a changé
+    stamp="$DATA/gnome-version"
+    ver=$(gnome-shell --version)
+    if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" ]]; then
+        python3 -I "$DATA/build-shell-template.py" "$HOME/.config/matugen/templates/gnome-shell.css" && echo "$ver" > "$stamp"
+    fi
+
+    # Fond dynamique GNOME (.xml) : on prend la première image de la série
+    if [[ "$path" == *.xml ]]; then
+        path=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); print(next(e.text.strip() for e in r.iter() if e.tag in ("file","from") and e.text and e.text.strip()))' "$path") || return 1
+    fi
+
+    # Conversion en petit PNG : matugen plante sur les gros JPEG XL d'Adwaita, et c'est plus rapide
+    mkdir -p "$HOME/.cache/material-you"
+    local thumb="$HOME/.cache/material-you/wallpaper.png"
+    magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "impossible de lire $path" >&2; return 1; }
+    matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
+
+    # Accent, icônes, palette Ptyxis, thème GTK3 (calculés par post.py)
+    out=$(python3 -I "$DATA/post.py" "$mode") || return 1
+    while IFS='=' read -r k v; do
+        case "$k" in ACCENT) accent=$v ;; ICONS) icons=$v ;; GTK3) gtk3=$v ;; esac
+    done <<< "$out"
+
+    # Accent GNOME : libadwaita et Flatpak le suivent en direct
+    [[ -n "$accent" ]] && gsettings set org.gnome.desktop.interface accent-color "$accent"
+
+    # GTK3 : bascule entre deux copies du thème pour recharger les apps ouvertes
+    if [[ -n "$gtk3" ]]; then
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk3"
+        sed -i "s/^gtk-theme-name=.*/gtk-theme-name=$gtk3/; s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=$([[ $mode == dark ]] && echo 1 || echo 0)/" \
+            "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
+    fi
+
+    # Icônes Reversal teintées selon la palette
+    if [[ -n "$icons" && "$(gsettings get org.gnome.desktop.interface icon-theme)" != "'$icons'" ]]; then
+        gsettings set org.gnome.desktop.interface icon-theme "$icons"
+        sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/" "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
+    fi
+
+    # Ptyxis : palette Material You sur le profil par défaut (re-sélection pour la recharger)
+    prof=$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")
+    if [[ -n "$prof" ]]; then
+        dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Ayu'"
+        sleep 0.2
+        dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
+    fi
+
+    # Shell : User Themes relit le CSS quand le nom change
+    dconf write /org/gnome/shell/extensions/user-theme/name "''"
+    sleep 0.3
+    dconf write /org/gnome/shell/extensions/user-theme/name "'Material-You'"
+    echo "Material You ($mode, accent $accent, icônes ${icons:-inchangées}) appliqué depuis $(basename "$path")"
+}
+
+apply
+if [[ "${1:-}" == "--watch" ]]; then
+    {
+        gsettings monitor org.gnome.desktop.background &
+        gsettings monitor org.gnome.desktop.interface color-scheme
+    } | while read -r line; do
+        case "$line" in picture-uri*|color-scheme*) sleep 1; apply ;; esac
+    done
+fi
