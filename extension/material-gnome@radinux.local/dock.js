@@ -396,14 +396,20 @@ export class MaterialDock {
             },
             'changed::dock-show-running', () => this._redisplay(),
             'changed::dock-autohide', () => this._applyAutohide(),
-            'changed::dock-show-in-overview', () => this.updateVisibility(),
+            'changed::dock-show-in-overview', () => {
+                this._syncOverviewSpace();
+                this.updateVisibility();
+            },
             'changed::dock-previews', () => this.previews.close(), this);
         Main.overview.dash.showAppsButton.connectObject('notify::checked', () => this._syncLauncher(), this);
         Main.overview.connectObject(
             'item-drag-begin', () => this._onItemDragBegin(),
             'item-drag-end', () => this._onItemDragEnd(),
             'item-drag-cancelled', () => this._onItemDragEnd(), this);
-        this.actor.connect('notify::height', () => this._reposition());
+        this.actor.connect('notify::height', () => {
+            this._reposition();
+            this._syncOverviewSpace();
+        });
 
         this._redisplay();
         this._reposition();
@@ -450,11 +456,22 @@ export class MaterialDock {
                 Main.layoutManager.removeChrome(this._revealZone);
         }
         this._autohide = mode;
+        this._syncOverviewSpace();
         Main.layoutManager.addChrome(this.actor, {affectsStruts: struts});
         if (!struts)
             Main.layoutManager.addChrome(this._revealZone);
         this._reposition();
         this.updateVisibility();
+    }
+
+    // Dock visible dans la vue d'ensemble sans place réservée (masquage automatique) : la vue
+    // d'ensemble descendrait jusqu'en bas, sous le dock. On donne alors notre hauteur au dash de
+    // GNOME, caché mais toujours compté dans sa mise en page. Avec la place réservée, rien à faire.
+    _syncOverviewSpace() {
+        if (!this.actor)
+            return;
+        const reserve = this.settings.get_boolean('dock-show-in-overview') && this._autohide !== 'never';
+        Main.overview.dash.set_height(reserve ? Math.max(this.actor.height, 1) : 0);
     }
 
     // Tant qu'on se sert du dock, il reste là : pointeur dessus, menu ouvert, aperçus, glisser.

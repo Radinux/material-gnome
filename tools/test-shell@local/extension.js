@@ -119,6 +119,23 @@ async function testSettings(ext, move) {
     setMaximized(win, false);
     await wait(1200);
     lines.push(`fenêtre restaurée : dock revenu : ${dock.actor.visible}`);
+    // Dock visible dans la vue d'ensemble avec masquage automatique (pas de place réservée) :
+    // la vue d'ensemble doit s'arrêter au-dessus du dock
+    settings.set_boolean('dock-show-in-overview', true);
+    await wait(300);
+    Main.overview.show();
+    await wait(1500);
+    {
+        const ws = Main.overview._overview.controls._workspacesDisplay;
+        const [, wsY] = ws.get_transformed_position();
+        const [, dockY] = dock.bar.get_transformed_position();
+        lines.push(`vue d'ensemble + masquage : dock visible : ${dock.actor.visible}`);
+        lines.push(`vue d'ensemble + masquage : bureaux au-dessus du dock (bas ${Math.round(wsY + ws.height)} ≤ ${Math.round(dockY)}) : ${wsY + ws.height <= dockY}`);
+        await shoot('vue-ensemble-dock');
+    }
+    Main.overview.hide();
+    await wait(1500);
+    settings.set_boolean('dock-show-in-overview', false);
     settings.set_string('dock-autohide', 'never');
     await wait(800);
 
