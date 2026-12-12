@@ -27,6 +27,7 @@ LINKS=(
     "bin/material-you-gnome-gdm|$HOME/.local/bin/material-you-gnome-gdm"
     "lib/post.py|$DATA/post.py"
     "lib/cursors.py|$DATA/cursors.py"
+    "lib/idle_apps.py|$DATA/idle_apps.py"
     "lib/build-shell-template.py|$DATA/build-shell-template.py"
     "matugen/config.toml|$HOME/.config/matugen/config.toml"
     "matugen/templates/gtk.css|$HOME/.config/matugen/templates/gtk.css"

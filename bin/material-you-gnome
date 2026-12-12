@@ -32,6 +32,8 @@ apply() {
     mkdir -p "$HOME/.cache/material-you"
     local thumb="$HOME/.cache/material-you/wallpaper.png"
     magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "cannot read $path" >&2; return 1; }
+    local gtk4_before
+    gtk4_before=$(md5sum "$HOME/.config/gtk-4.0/gtk.css" 2>/dev/null)
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
 
     # Shell: the current style's variant also as gnome-shell.css (User Themes, older versions)
@@ -88,6 +90,14 @@ apply() {
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
         dconf write /org/gnome/shell/extensions/user-theme/name "''"
     fi
+    # GTK4 apps only read gtk.css at startup: those still running without a window (Files, Settings…)
+    # are closed so that they come back with the new palette (see idle_apps.py)
+    local closed=""
+    if [[ "$(md5sum "$HOME/.config/gtk-4.0/gtk.css" 2>/dev/null)" != "$gtk4_before" ]]; then
+        closed=$(python3 -I "$DATA/idle_apps.py" | tr '\n' ' ')
+        [[ -n "$closed" ]] && echo "closed without a window: $closed"
+    fi
+
     # Login screen (GDM), when "install.sh --gdm" was run
     "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}"
     echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}, cursor ${cursor:-unchanged}) applied from $(basename "$path")"

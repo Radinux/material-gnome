@@ -93,6 +93,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `bin/material-you-gnome` | `~/.local/bin/` | Wallpaper → matugen → post.py → reloads the shell and the apps. `--watch` follows changes. |
 | `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Builds the shell templates, light and dark, from GNOME's light and dark themes, plus the Material CSS (`EXTRA` block). |
 | `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, GTK3 theme in two a/b copies (live reload). |
+| `lib/idle_apps.py` | same | Quits the GTK4 apps left running without a window after a palette change. |
 | `lib/cursors.py` | same | Bibata cursors in the Material You colors (`Material-You-Bibata-<colors>`). |
 | `bin/material-you-gnome-gdm` | `~/.local/bin/` | Copies the theme, wallpaper and cursors for the login screen (after `install.sh --gdm`). |
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
@@ -118,8 +119,11 @@ content are cards laid in a plain frame, an idea taken from the Magnetic theme (
 
 Note: GTK loads this file with the "user" priority, which comes before libadwaita whatever the
 specificity. A broad rule also overrides Adwaita's special cases, which must be given again (see the
-linked buttons and spin buttons in the template). Apps that are already open keep the old style until
-they restart.
+linked buttons and spin buttons in the template). GTK only reads this file when an app starts: an open
+window keeps the previous palette until the app is reopened (the light/dark switch is live, both are in
+the file). After a palette change, `lib/idle_apps.py` quits the GTK4 apps that still run in the
+background without a window (Files, Settings, Ptyxis…: GApplication services), unless they are busy
+or writing files, so that they come back with the new colors.
 
 ## Shell theme
 
