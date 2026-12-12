@@ -83,19 +83,8 @@ def tela_icons():
     return base + ("-dark" if mode == "dark" else "")
 
 
-def reversal_icons():
-    """Repli si Tela n'est pas disponible : variante Reversal la plus proche de l'accent."""
-    variants = {"blue": "blue", "teal": "cyan", "green": "green", "yellow": "orange", "orange": "orange",
-                "red": "red", "pink": "pink", "purple": "purple", "slate": "grey"}
-    order = [accent] + sorted(ACCENTS, key=lambda k: hue_dist(sh, hsv(ACCENTS[k])[0])) + ["slate"]
-    for a in order:
-        name = "Reversal-" + variants[a] + ("-dark" if mode == "dark" else "")
-        if any(os.path.isdir(os.path.join(d, name)) for d in (ICONS_HOME, "/usr/share/icons")):
-            return name
-    return None
-
-
-icons = tela_icons() or reversal_icons()
+# Sans Tela (install.sh pas lancé, échec de l'installation) : on garde le thème d'icônes actuel
+icons = tela_icons()
 
 # 3. Palette Ptyxis (clair + sombre), couleurs ANSI harmonisées vers la teinte source
 BASE = {1: 0.0, 2: 120 / 360, 3: 48 / 360, 4: 215 / 360, 5: 300 / 360, 6: 185 / 360}

@@ -49,7 +49,7 @@ apply() {
             "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
     fi
 
-    # Icônes Reversal teintées selon la palette
+    # Icônes Tela-circle teintées avec la couleur primary (voir post.py)
     if [[ -n "$icons" && "$(gsettings get org.gnome.desktop.interface icon-theme)" != "'$icons'" ]]; then
         gsettings set org.gnome.desktop.interface icon-theme "$icons"
         sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=$icons/" "$HOME/.config/gtk-3.0/settings.ini" 2>/dev/null
