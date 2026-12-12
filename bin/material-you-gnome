@@ -18,7 +18,7 @@ apply() {
     # Reconstruit les modèles du shell (clair et sombre) si la version de GNOME a changé
     stamp="$DATA/gnome-version"
     ver=$(gnome-shell --version)
-    if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" || ! -f "$HOME/.config/matugen/templates/gnome-shell-light.css" ]]; then
+    if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" || ! -f "$HOME/.config/matugen/templates/gnome-shell-bms.css" ]]; then
         python3 -I "$DATA/build-shell-template.py" "$HOME/.config/matugen/templates/gnome-shell.css" && echo "$ver" > "$stamp"
     fi
 

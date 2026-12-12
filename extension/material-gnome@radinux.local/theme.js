@@ -6,6 +6,9 @@
 //   si le contenu de celle en place a vraiment changé : recharger le thème restyle tout le shell
 //   (matugen réécrit les deux variantes à chaque passage, souvent à l'identique).
 //   Sans variantes (ancienne installation), gnome-shell.css.
+// - Nos règles qui remplacent celles de Blur my Shell (gnome-shell-bms.css) sont chargées
+//   comme feuille d'extension : St fait passer celles-ci avant le thème, un !important de Blur my Shell
+//   battrait sinon toutes les nôtres (son voile sombre restait sur les menus clairs).
 // - Tant que l'extension est active, le thème est gardé si autre chose recharge celui du shell
 //   (User Themes qui repasse au thème par défaut, par exemple).
 // - Écran verrouillé : GNOME désactive les extensions, mais le thème reste (pas de clignotement).
@@ -26,6 +29,7 @@ export class MaterialTheme {
         this._dir = Gio.File.new_for_path(themeDir());
         this._reloadId = 0;
         this._loaded = null; // [chemin, contenu] de la feuille chargée
+        this._bms = null;    // [Gio.File, contenu] de la feuille Blur my Shell chargée
         this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._monitor.connect('changed', (_m, file) => {
             if (file.get_basename().endsWith('.css'))
@@ -37,9 +41,12 @@ export class MaterialTheme {
     }
 
     // Variante du style choisi, sinon le fichier unique d'une ancienne installation
+    get variant() {
+        return St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK ? 'dark' : 'light';
+    }
+
     get file() {
-        const dark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
-        const variant = this._dir.get_child(dark ? 'gnome-shell-dark.css' : 'gnome-shell-light.css');
+        const variant = this._dir.get_child(`gnome-shell-${this.variant}.css`);
         return variant.query_exists(null) ? variant : this._dir.get_child('gnome-shell.css');
     }
 
@@ -50,6 +57,7 @@ export class MaterialTheme {
     }
 
     _apply() {
+        this._applyBms();
         const file = this.file;
         let contents;
         try {
@@ -63,6 +71,36 @@ export class MaterialTheme {
         this._loaded = [file.get_path(), contents];
         Main.setThemeStylesheet(file.get_path());
         Main.loadTheme();
+    }
+
+    // Feuille d'extension (gardée par Main.loadTheme d'un thème à l'autre), rechargée si elle a changé.
+    // Elle a les deux styles : la classe material-light / material-dark de uiGroup choisit, sans
+    // recharger de feuille au changement de style.
+    _applyBms() {
+        for (const v of ['light', 'dark'])
+            Main.uiGroup[v === this.variant ? 'add_style_class_name' : 'remove_style_class_name'](`material-${v}`);
+        const file = this._dir.get_child('gnome-shell-bms.css');
+        let contents = null;
+        try {
+            contents = new TextDecoder().decode(file.load_contents(null)[1]);
+        } catch {}
+        if (this._bms?.[1] === contents)
+            return;
+        this._unloadBms();
+        if (contents === null)
+            return;
+        try {
+            St.ThemeContext.get_for_stage(global.stage).get_theme().load_stylesheet(file);
+            this._bms = [file, contents];
+        } catch (e) {
+            console.warn(`Material GNOME : ${file.get_path()} : ${e.message}`);
+        }
+    }
+
+    _unloadBms() {
+        if (this._bms)
+            St.ThemeContext.get_for_stage(global.stage).get_theme()?.unload_stylesheet(this._bms[0]);
+        this._bms = null;
     }
 
     // Quelqu'un a rechargé le thème du shell sans le nôtre : on le remet
@@ -89,6 +127,9 @@ export class MaterialTheme {
             GLib.source_remove(this._reloadId);
         this._reloadId = 0;
         this._loaded = null;
+        this._unloadBms();
+        Main.uiGroup.remove_style_class_name('material-light');
+        Main.uiGroup.remove_style_class_name('material-dark');
         // Verrouillage : l'extension revient au déverrouillage, le thème reste en attendant
         if (Main.sessionMode.isLocked)
             return;

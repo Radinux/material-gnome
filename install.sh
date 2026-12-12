@@ -44,6 +44,7 @@ GENERATED=(
     "$HOME/.config/matugen/templates/gnome-shell.css"
     "$HOME/.config/matugen/templates/gnome-shell-dark.css"
     "$HOME/.config/matugen/templates/gnome-shell-light.css"
+    "$HOME/.config/matugen/templates/gnome-shell-bms.css"
     "$HOME/.local/share/org.gnome.Ptyxis/palettes/Material-You.palette"
     "$HOME/.cache/material-you"
     "$WALLPAPER_XML"

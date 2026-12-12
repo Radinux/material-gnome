@@ -15,6 +15,11 @@ output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-dark.css'
 input_path = '~/.config/matugen/templates/gnome-shell-light.css'
 output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-light.css'
 
+# Nos règles qui priment sur Blur my Shell (chargées par l'extension comme feuille d'extension)
+[templates.gnome_shell_bms]
+input_path = '~/.config/matugen/templates/gnome-shell-bms.css'
+output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-bms.css'
+
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk3.css'
 output_path = '~/.cache/material-you/gtk3-colors.css'

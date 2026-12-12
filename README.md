@@ -47,7 +47,11 @@ fond est noté et remis à la désinstallation). Chacun donne sa palette : corai
 | `tools/` | — | Aperçus hors écran : thème GTK4 (galerie de widgets), shell et dock. |
 | `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Trois modules indépendants : `panel.js` (barre du haut), `dock.js` (dock), `switcher.js` (Alt+Tab) ; réglages en trois onglets (`prefs.js`). |
 
-Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell-{light,dark}.css`, `~/.themes/Material-You`,
+Avec Blur my Shell, nos couleurs de menus sont dans `gnome-shell-bms.css` (deux styles, choisis par la classe
+`material-light`/`material-dark` de `#uiGroup`) : l'extension la charge comme feuille d'extension, car St fait
+passer les `!important` des extensions avant ceux du thème (le voile sombre de Blur my Shell restait sinon).
+
+Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell-{light,dark,bms}.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
 
 ## Applis GTK4 / libadwaita

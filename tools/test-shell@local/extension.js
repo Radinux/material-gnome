@@ -137,6 +137,13 @@ async function testSettings(ext, move) {
             const c = heading.get_theme_node().get_background_color();
             lines.push(`jours de la semaine sans case (GNOME les marque « ${heading.get_style_pseudo_class()} ») : ${c.alpha === 0}`);
         }
+        // Avec Blur my Shell : le fond du menu est le nôtre (surface_container translucide), pas son voile
+        if (bms.length) {
+            const c = dm.menu.box.get_theme_node().get_background_color();
+            const light = St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK;
+            const lum = (c.red + c.green + c.blue) / 3;
+            lines.push(`menu de l'horloge sur le flou : rgba(${c.red},${c.green},${c.blue},${c.alpha}) ${light ? 'clair' : 'sombre'} : ${c.alpha > 100 && c.alpha < 255 && (light ? lum > 180 : lum < 80) && !(c.red === 30 && c.green === 30 && c.blue === 33)}`);
+        }
         lines.push(`menu de l'horloge ouvert : ${dm.menu.isOpen}`);
         dm.menu.close();
         await wait(500);

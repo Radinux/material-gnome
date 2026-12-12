@@ -2,7 +2,11 @@
 """Construit les modèles matugen du shell, clair et sombre, à partir des thèmes par défaut de GNOME
 installés : gnome-shell-dark.css (couleurs sombres de matugen) et gnome-shell-light.css (couleurs claires ;
 la vue d'ensemble reste sombre comme chez GNOME). L'argument est le chemin du modèle sans variante
-(…/gnome-shell.css) : les deux modèles sont écrits à côté, en -dark.css et -light.css."""
+(…/gnome-shell.css) : les deux modèles sont écrits à côté, en -dark.css et -light.css.
+Plus -bms.css : nos règles qui remplacent celles de Blur my Shell, claires et sombres (classe
+material-light / material-dark sur #uiGroup, mise par l'extension). St fait passer
+les feuilles des extensions avant celle du thème (un !important d'extension bat tout !important du
+thème) : l'extension Material GNOME charge celles-ci comme feuille d'extension, où la plus précise gagne."""
 import re, subprocess, sys
 dst = sys.argv[1]
 
@@ -224,7 +228,7 @@ EXTRA = """
 .bms-popup-surface-transparent .popup-menu-content,
 .bms-popup-background-dark .popup-menu-content,
 .bms-popup-background-light .popup-menu-content {
-  background: st-transparentize(@SC@, 0.4) !important;
+  background-color: st-transparentize(@SC@, 0.4) !important;
   border-color: st-transparentize(@OS@, 0.94);
 }
 .popup-menu { color: @OS@; }
@@ -291,7 +295,7 @@ EXTRA = """
 .bms-popup-surface-transparent StBoxLayout.workspace-switcher,
 .bms-popup-background-dark StBoxLayout.workspace-switcher,
 .bms-popup-background-light StBoxLayout.workspace-switcher {
-  background: st-transparentize(@SCHG@, 0.35) !important;
+  background-color: st-transparentize(@SCHG@, 0.35) !important;
   border-radius: 999px;
 }
 .osd-window { padding: 14px 22px; }
@@ -398,7 +402,7 @@ EXTRA = """
 .bms-popup-surface-transparent .popup-menu-content.datemenu-popover,
 .bms-popup-background-dark .popup-menu-content.datemenu-popover,
 .bms-popup-background-light .popup-menu-content.datemenu-popover {
-  background: st-transparentize(@SC@, 0.4) !important;
+  background-color: st-transparentize(@SC@, 0.4) !important;
   border-color: st-transparentize(@OS@, 0.94);
 }
 .message-list {
@@ -726,7 +730,7 @@ EXTRA = """
 .bms-popup-surface-transparent .popup-menu-content.quick-settings,
 .bms-popup-background-dark .popup-menu-content.quick-settings,
 .bms-popup-background-light .popup-menu-content.quick-settings {
-  background: st-transparentize(@SC@, 0.4) !important;
+  background-color: st-transparentize(@SC@, 0.4) !important;
   border-color: st-transparentize(@OS@, 0.94);
 }
 .quick-settings-grid {
@@ -814,7 +818,7 @@ EXTRA = """
 .bms-popup-surface-transparent .quick-settings .quick-toggle-menu,
 .bms-popup-background-dark .quick-settings .quick-toggle-menu,
 .bms-popup-background-light .quick-settings .quick-toggle-menu {
-  background: st-transparentize(@SCHG@, 0.25) !important;
+  background-color: st-transparentize(@SCHG@, 0.25) !important;
   border-color: transparent;
 }
 .quick-toggle-menu .header .icon { background-color: @SCH@; }
@@ -845,8 +849,32 @@ def build(variant):
     for key, role in ROLES.items():
         extra = extra.replace("@%s@" % key, color(role, variant))
     return ("/* Material You pour GNOME Shell (%s) — reconstruit depuis le thème par défaut de GNOME installé */\n"
-            % ("sombre" if variant == "dark" else "clair")) + css + extra
+            % ("sombre" if variant == "dark" else "clair")) + css + extra, bms_rules(extra, variant)
+
+
+def bms_rules(extra, variant):
+    """Règles de EXTRA visant Blur my Shell (sélecteurs avec .bms-), réduites à ces sélecteurs."""
+    out = []
+    text = re.sub(r"/\*.*?\*/", "", extra, flags=re.S)
+    text = re.sub(r"\{\{(.*?)\}\}", "\x00\\1\x01", text)  # les {{…}} de matugen gêneraient les accolades
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        keep = []
+        for sel in (s.strip() for s in selectors.split(",") if "bms-" in s):
+            # #uiGroup (là où Blur my Shell met ses classes de style) : un id bat toutes ses règles
+            # quel que soit l'ordre de chargement des extensions
+            root = "#uiGroup.material-%s" % variant
+            if sel.startswith((".bms-popup-surface-", ".bms-popup-background-")):
+                keep.append(root + sel)
+            keep.append(root + " " + sel)
+        if keep:
+            body = body.replace("\x00", "{{").replace("\x01", "}}")
+            out.append(",\n".join(keep) + " {" + body + "}")
+    return "\n/* ----- style %s ----- */\n" % ("sombre" if variant == "dark" else "clair") + "\n".join(out) + "\n"
 
 base = dst[:-len(".css")] if dst.endswith(".css") else dst
+bms = "/* Material GNOME : priorité sur Blur my Shell (chargée comme feuille d'extension) */\n"
 for variant in ("dark", "light"):
-    open("%s-%s.css" % (base, variant), "w").write(build(variant))
+    theme, rules = build(variant)
+    open("%s-%s.css" % (base, variant), "w").write(theme)
+    bms += rules
+open("%s-bms.css" % base, "w").write(bms)
