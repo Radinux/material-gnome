@@ -29,7 +29,10 @@ LINKS=(
     "matugen/templates/palette.json|$HOME/.config/matugen/templates/palette.json"
     "systemd/$SERVICE|$HOME/.config/systemd/user/$SERVICE"
     "extension/$EXT_UUID|$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
+    "wallpapers|$HOME/.local/share/backgrounds/material-gnome"
 )
+WALLPAPERS="$HOME/.local/share/backgrounds/material-gnome"
+WALLPAPER_XML="$HOME/.local/share/gnome-background-properties/material-gnome.xml"
 
 # Fichiers générés (thèmes, icônes, palette, cache) : retirés à la désinstallation
 GTK4_CSS="$HOME/.config/gtk-4.0/gtk.css"
@@ -41,6 +44,7 @@ GENERATED=(
     "$HOME/.config/matugen/templates/gnome-shell.css"
     "$HOME/.local/share/org.gnome.Ptyxis/palettes/Material-You.palette"
     "$HOME/.cache/material-you"
+    "$WALLPAPER_XML"
     "$DATA"
 )
 
@@ -149,6 +153,11 @@ install() {
     fi
     say ok "Tela-circle $(git -C "$tela_dir" rev-parse --short HEAD)"
 
+    # Fonds d'écran Material GNOME dans Paramètres > Apparence (clair/sombre par paire)
+    mkdir -p "$(dirname "$WALLPAPER_XML")"
+    sed "s|@DIR@|$WALLPAPERS|g" "$REPO/wallpapers/material-gnome.xml.in" > "$WALLPAPER_XML"
+    say ok "fonds d'écran ($(grep -c "<wallpaper " "$WALLPAPER_XML")) dans Paramètres > Apparence"
+
     # Thème du shell : chargé par l'extension Material GNOME (plus par User Themes)
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
         dconf write /org/gnome/shell/extensions/user-theme/name "''"
@@ -189,6 +198,15 @@ restore_settings() {
         done < <(settings_paths)
         say remis "réglages par défaut de GNOME (thème GTK3, icônes, accent, palette Ptyxis)"
     fi
+
+    # Fond d'écran : s'il est l'un des nôtres (retirés plus bas), retour au fond par défaut
+    local key
+    for key in picture-uri picture-uri-dark; do
+        if [[ "$(gsettings get org.gnome.desktop.background "$key")" == "'file://$WALLPAPERS/"* ]]; then
+            gsettings reset org.gnome.desktop.background "$key"
+            say remis "fond d'écran par défaut ($key)"
+        fi
+    done
 
     # GTK3 : settings.ini d'avant, sinon on y reporte le thème et les icônes remis
     if [[ -f "$STATE/gtk3-settings.ini" ]]; then
@@ -267,7 +285,7 @@ uninstall() {
     done
     # Dossiers devenus vides
     rmdir "$HOME/.config/matugen/templates" "$HOME/.config/matugen" "$HOME/.themes" \
-          "$HOME/.local/share/org.gnome.Ptyxis/palettes" 2>/dev/null || true
+          "$HOME/.local/share/org.gnome.Ptyxis/palettes" "$(dirname "$WALLPAPER_XML")" 2>/dev/null || true
 
     # Status Tray ne cherche ses icônes qu'au démarrage : relancé, il prend le thème d'icônes remis
     if gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then

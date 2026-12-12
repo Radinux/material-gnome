@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!-- Fonds d'écran Material GNOME : install.sh remplace @DIR@ et écrit le résultat dans
+     ~/.local/share/gnome-background-properties/ (Paramètres > Apparence). -->
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Verre — bouton</name>
+    <filename>@DIR@/glass-button-l.jxl</filename>
+    <filename-dark>@DIR@/glass-button-d.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#F5AC75</pcolor>
+    <scolor>#B65639</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Verre — pilule</name>
+    <filename>@DIR@/glass-pill-l.jxl</filename>
+    <filename-dark>@DIR@/glass-pill-d.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#BA9ED4</pcolor>
+    <scolor>#463C54</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Verre — formes</name>
+    <filename>@DIR@/glass-shapes-l.jxl</filename>
+    <filename-dark>@DIR@/glass-shapes-d.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#E6A699</pcolor>
+    <scolor>#623632</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Verre vert</name>
+    <filename>@DIR@/green-glass-l.jxl</filename>
+    <filename-dark>@DIR@/green-glass-d.jxl</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#9AD1BC</pcolor>
+    <scolor>#607970</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vague de verre 1</name>
+    <filename>@DIR@/glass-wave-1.jxl</filename>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#CC7793</pcolor>
+    <scolor>#CC7793</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vague de verre 2</name>
+    <filename>@DIR@/glass-wave-2.jxl</filename>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#8ABE7A</pcolor>
+    <scolor>#8ABE7A</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vague de verre 3</name>
+    <filename>@DIR@/glass-wave-3.jxl</filename>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#6D81D6</pcolor>
+    <scolor>#6D81D6</scolor>
+  </wallpaper>
+</wallpapers>
