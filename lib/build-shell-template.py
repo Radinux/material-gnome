@@ -23,7 +23,7 @@ EXTRA = """
 /* Îlots flottants : la barre est transparente, chaque boîte devient une pilule */
 #panel {
   margin: 6px 8px 0 8px;
-  height: 2.5em;
+  height: 2.9em;
   border-radius: 999px;
   background-color: transparent;
 }
@@ -57,6 +57,12 @@ EXTRA = """
   background-gradient-direction: none;
 }
 
+/* Boutons de la barre moins rembourrés sur les côtés (GNOME : 12 px) */
+#panel .panel-button {
+  -natural-hpadding: 8px;
+  -minimum-hpadding: 4px;
+}
+
 /* Calques d'état M3 : survol 8 %, appui 12 %, menu ouvert en secondary_container */
 #panel .panel-button:hover, #panel .panel-button:focus {
   box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
@@ -84,7 +90,7 @@ EXTRA = """
   background-color: @PC@;
   color: @OPC@;
   box-shadow: none;
-  margin: 3px 1px;
+  margin: 4px 1px;
   border-radius: 999px;
 }
 #panel .panel-button.clock-display:hover .clock, #panel .panel-button.clock-display:focus .clock {
@@ -96,12 +102,12 @@ EXTRA = """
 }
 
 /* Autres boutons de l'îlot central (météo…) en chips secondary_container,
-   avec le même retrait de 3 px que l'heure : les deux bouts de l'îlot sont symétriques.
+   avec le même retrait de 4 px que l'heure : les deux bouts de l'îlot sont symétriques.
    (Le fond du bouton de l'horloge est forcé à none par GNOME, il n'est donc pas touché.) */
 #panel #panelCenter .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 3px 1px 3px 3px;
+  margin: 4px 1px 4px 4px;
   border-radius: 999px;
   -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
@@ -122,12 +128,12 @@ EXTRA = """
   -minimum-hpadding: 0;
 }
 
-/* Îlot de gauche harmonisé : boutons en chips secondary_container (retrait 3 px),
+/* Îlot de gauche harmonisé : boutons en chips secondary_container (retrait 4 px),
    sauf ArcMenu (son icône ronde sert de chip) et Activités (points d'espaces). */
 #panel #panelLeft .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 3px 1px 3px 3px;
+  margin: 4px 1px 4px 4px;
   border-radius: 999px;
   -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
