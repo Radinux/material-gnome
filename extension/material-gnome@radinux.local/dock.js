@@ -650,10 +650,11 @@ export class MaterialDock {
                 Main.layoutManager.removeChrome(this._revealZone);
         }
         this._autohide = mode;
-        this._syncOverviewSpace();
         Main.layoutManager.addChrome(this.actor, {affectsStruts: struts});
         if (!struts)
             Main.layoutManager.addChrome(this._revealZone);
+        // Mesure du dock une fois à l'écran (hors de la scène, St n'a pas de style à lui donner)
+        this._syncOverviewSpace();
         this._reposition();
         this.updateVisibility();
     }
