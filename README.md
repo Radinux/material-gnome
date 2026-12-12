@@ -14,7 +14,7 @@ Le script remplace les fichiers installés par des liens symboliques vers ce dé
 le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
 
 Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, l'extension User Themes, `git`
-(install.sh télécharge Tela-circle, figé sur une version relue). Pas de Dash to Dock : Material Panel
+(install.sh télécharge Tela-circle, figé sur une version relue). Pas de Dash to Dock : Material GNOME
 fournit son propre dock, et les deux se marcheraient dessus.
 
 ## Contenu
@@ -57,7 +57,7 @@ Les applis déjà ouvertes gardent l'ancien style jusqu'à leur redémarrage.
 
 ## Dock
 
-Material Panel ajoute un dock façon étagère ChromeOS, mais flottant (`dock.js`) : lanceur en anneau à
+Material GNOME ajoute un dock façon étagère ChromeOS, mais flottant (`dock.js`) : lanceur en anneau à
 gauche (ouvre et ferme la grille d'applis), favoris puis applis ouvertes au centre, trait sous les applis
 ouvertes (plus long, en primary, pour l'appli active). Il réserve sa place : les fenêtres maximisées
 s'arrêtent au-dessus, et il se cache en plein écran. Le dash de la vue d'ensemble est masqué.

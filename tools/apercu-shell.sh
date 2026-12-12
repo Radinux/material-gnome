@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Aperçu du thème GNOME Shell et de Material Panel (barre, dock, aperçus de fenêtres) sans
+# Aperçu du thème GNOME Shell et de Material GNOME (barre, dock, aperçus de fenêtres) sans
 # toucher à la session : GNOME Shell sans écran, bus D-Bus privé, réglages dans un fichier
 # temporaire (GSETTINGS_BACKEND=keyfile). Captures dans le dossier donné ou
 # $XDG_RUNTIME_DIR/apercu-shell : bureau.png, apercus.png, nom.png, grille.png, glisser.png,

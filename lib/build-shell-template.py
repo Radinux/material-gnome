@@ -38,7 +38,7 @@ EXTRA = """
   transition-duration: 250ms;
 }
 
-/* Fenêtre maximisée (extension Material Panel) : les îlots fusionnent en une barre collée au bord */
+/* Fenêtre maximisée (extension Material GNOME) : les îlots fusionnent en une barre collée au bord */
 #panel.material-attached {
   margin: 0;
   border-radius: 0;
@@ -266,7 +266,7 @@ EXTRA = """
   spacing: 4px;
 }
 
-/* ===== Dock Material You (extension Material Panel) : étagère ChromeOS flottante ===== */
+/* ===== Dock Material You (extension Material GNOME) : étagère ChromeOS flottante ===== */
 /* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut.
    Tailles : icônes 48 px (icon-size plus bas), cases 60 px, barre 72 px. Tout se règle ici, sans
    relancer le shell. */

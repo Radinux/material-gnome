@@ -1,4 +1,4 @@
-// Material Panel — compagnon du thème Material You.
+// Material GNOME (extension) — compagnon du thème Material You.
 // 1. Ajoute « material-attached » à la barre du haut quand une fenêtre de l'espace actif
 //    est maximisée ou en plein écran sur l'écran principal (le thème colle alors la barre au bord).
 // 2. Ajoute « material-active » au point de l'espace de travail actif (le thème le colore en primary).
@@ -32,7 +32,7 @@ function findWorkspaceIndicators(actor) {
     return null;
 }
 
-export default class MaterialPanelExtension extends Extension {
+export default class MaterialGnomeExtension extends Extension {
     enable() {
         this._windowSignals = new Map();
         this._dotSignals = new Map();
