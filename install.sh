@@ -3,6 +3,7 @@
 #
 #   ./install.sh                  install or update (safe to run again)
 #   ./install.sh --uninstall      uninstall and restore GNOME as it was (-y: no confirmation)
+#   ./install.sh --gdm            also theme the login screen (GDM); asks for the administrator password
 #   ./install.sh --help
 #
 # Installed as symbolic links to this repository: editing a file of the repository directly changes
@@ -23,7 +24,9 @@ SERVICE="material-you-gnome.service"
 # source in the repository -> installed location
 LINKS=(
     "bin/material-you-gnome|$HOME/.local/bin/material-you-gnome"
+    "bin/material-you-gnome-gdm|$HOME/.local/bin/material-you-gnome-gdm"
     "lib/post.py|$DATA/post.py"
+    "lib/cursors.py|$DATA/cursors.py"
     "lib/build-shell-template.py|$DATA/build-shell-template.py"
     "matugen/config.toml|$HOME/.config/matugen/config.toml"
     "matugen/templates/gtk.css|$HOME/.config/matugen/templates/gtk.css"
@@ -62,18 +65,29 @@ ptyxis_palette() {
 settings_paths() {
     echo /org/gnome/desktop/interface/gtk-theme
     echo /org/gnome/desktop/interface/icon-theme
+    echo /org/gnome/desktop/interface/cursor-theme
     echo /org/gnome/desktop/interface/accent-color
     echo /org/gnome/shell/extensions/user-theme/name
     echo /org/gnome/desktop/background/picture-uri
     echo /org/gnome/desktop/background/picture-uri-dark
     ptyxis_palette
 }
+# Login screen (install.sh --gdm): system files, the only ones that need the administrator password.
+# GDM runs GNOME Shell as the gdm user, who cannot read the home folder: the theme is copied to GDM_DIR
+# (owned by the user, so the service updates it without root) and loaded by a small extension.
+GDM_EXT="material-gnome-gdm@radinux.local"
+GDM_EXT_DIR="/usr/share/gnome-shell/extensions/$GDM_EXT"
+GDM_DIR="/usr/local/share/material-gnome/gdm"
+GDM_PROFILE="/etc/dconf/profile/gdm"
+GDM_DB="/etc/dconf/db/gdm.d/90-material-gnome"
+GDM_CURSOR="/usr/share/icons/Material-You-Bibata"
+
 # Default wallpaper of the theme (light/dark pair), selected on the first install
 DEFAULT_WALLPAPER=glass-pill
 
 say() { printf '  %-8s %s\n' "$1" "$2"; }
 ours_gtk4_css() { head -1 "$1" 2>/dev/null | grep -q "Material You for libadwaita\|Material You pour libadwaita"; }
-usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ------------------------------------------------------------------ install
 
@@ -82,9 +96,10 @@ check_deps() {
     for cmd in matugen magick python3 git dconf gsettings gresource glib-compile-schemas gnome-extensions systemctl; do
         command -v "$cmd" >/dev/null || missing+=("$cmd")
     done
+    python3 -I -c 'import gi, cairo; gi.require_version("Rsvg", "2.0")' 2>/dev/null || missing+=("python-gobject python-cairo librsvg")
     if (( ${#missing[@]} )); then
         echo "Missing: ${missing[*]}" >&2
-        echo "(packages: matugen, imagemagick, python, git, glib2, gnome-shell)" >&2
+        echo "(packages: matugen, imagemagick, python, python-gobject, python-cairo, librsvg, git, glib2, gnome-shell)" >&2
         exit 1
     fi
     if [[ ! -d /usr/share/themes/adw-gtk3 && ! -d "$HOME/.local/share/themes/adw-gtk3" ]]; then
@@ -94,8 +109,21 @@ check_deps() {
 
 # Values before the first install (a value that is already Material You counts as "default")
 FIRST_INSTALL=false
+# A setting the theme changes that is not recorded yet (added by a newer version): recorded now
+record_value() {
+    local path="$1" value
+    value=$(dconf read "$path")
+    if [[ "$value" == "'Material-You"* || "$value" == *"/backgrounds/material-gnome/"* ]]; then value=""; fi
+    echo "$path=$value"
+}
 save_state() {
-    [[ -f "$STATE/settings" ]] && return
+    if [[ -f "$STATE/settings" ]]; then
+        local path
+        while read -r path; do
+            grep -q "^$path=" "$STATE/settings" || record_value "$path" >> "$STATE/settings"
+        done < <(settings_paths)
+        return
+    fi
     FIRST_INSTALL=true
     mkdir -p "$STATE"
     local installed=false path value
@@ -165,6 +193,19 @@ install() {
     fi
     say ok "Tela-circle $(git -C "$tela_dir" rev-parse --short HEAD)"
 
+    # Bibata cursors: SVG sources pinned to a reviewed commit, colored afterwards by cursors.py
+    local bibata_url="https://github.com/ful1e5/Bibata_Cursor.git"
+    local bibata_commit="ddb09273cde49faeb6a32282660ff4293f52d6e0"
+    local bibata_dir="$DATA/bibata"
+    if [[ "$(git -C "$bibata_dir" rev-parse HEAD 2>/dev/null)" != "$bibata_commit" ]]; then
+        echo "Downloading Bibata ($bibata_commit)…"
+        rm -rf "$bibata_dir"
+        git init -q "$bibata_dir"
+        git -C "$bibata_dir" fetch -q --depth 1 "$bibata_url" "$bibata_commit"
+        git -C "$bibata_dir" checkout -q FETCH_HEAD
+    fi
+    say ok "Bibata $(git -C "$bibata_dir" rev-parse --short HEAD)"
+
     # Material GNOME wallpapers in Settings > Appearance (light/dark pairs)
     mkdir -p "$(dirname "$WALLPAPER_XML")"
     sed "s|@DIR@|$WALLPAPERS|g" "$REPO/wallpapers/material-gnome.xml.in" > "$WALLPAPER_XML"
@@ -204,6 +245,55 @@ install() {
     echo "Installed."
     $was_enabled || echo "Log out and back in: GNOME Shell only loads a new extension at login."
     echo "To remove everything: $REPO/install.sh --uninstall"
+}
+
+install_gdm() {
+    echo "Login screen (GDM): the administrator password is needed for the system files"
+    if [[ -f "$GDM_PROFILE" ]] && ! grep -q "Material GNOME" "$GDM_PROFILE" && ! grep -q "^system-db:gdm$" "$GDM_PROFILE"; then
+        echo "$GDM_PROFILE already exists without a system-db:gdm line: add that line, then run again." >&2
+        exit 1
+    fi
+    sudo install -d -m 755 "$GDM_EXT_DIR"
+    sudo install -m 644 "$REPO/gdm/$GDM_EXT/metadata.json" "$REPO/gdm/$GDM_EXT/extension.js" "$GDM_EXT_DIR/"
+    say ok "extension $GDM_EXT_DIR"
+    sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "$GDM_DIR"
+    say ok "theme folder $GDM_DIR (yours: the service keeps it up to date)"
+    if [[ ! -L "$GDM_CURSOR" ]]; then
+        sudo ln -s "$GDM_DIR/cursor" "$GDM_CURSOR"
+        say link "$GDM_CURSOR"
+    fi
+    # dconf: GDM's profile plus a "gdm" database that enables the extension and the cursors
+    if [[ ! -f "$GDM_PROFILE" ]]; then
+        {
+            echo "# Material GNOME: GDM's default profile plus the gdm database (removed on uninstall)"
+            if [[ -f /usr/share/dconf/profile/gdm ]]; then
+                sed '/^user-db:/a system-db:gdm' /usr/share/dconf/profile/gdm
+            else
+                printf 'user-db:user\nsystem-db:gdm\nfile-db:/usr/share/gdm/greeter-dconf-defaults\n'
+            fi
+        } | sudo tee "$GDM_PROFILE" >/dev/null
+        say ok "$GDM_PROFILE"
+    fi
+    sudo install -d -m 755 "$(dirname "$GDM_DB")"
+    printf '%s\n' "# Material GNOME login screen" "[org/gnome/shell]" "enabled-extensions=['$GDM_EXT']" "" \
+        "[org/gnome/desktop/interface]" "cursor-theme='Material-You-Bibata'" | sudo tee "$GDM_DB" >/dev/null
+    sudo dconf update
+    say ok "$GDM_DB"
+    "$HOME/.local/bin/material-you-gnome-gdm"
+    echo "Login screen installed: it follows the wallpaper and the style of this session."
+}
+
+uninstall_gdm() {
+    [[ -e "$GDM_EXT_DIR" || -e "$GDM_DIR" || -L "$GDM_CURSOR" || -e "$GDM_DB" ]] || return 0
+    echo "Login screen (GDM): the administrator password is needed to remove the system files"
+    sudo rm -rf "$GDM_EXT_DIR" "$GDM_DIR" "$GDM_DB"
+    [[ -L "$GDM_CURSOR" ]] && sudo rm "$GDM_CURSOR"
+    if grep -q "Material GNOME" "$GDM_PROFILE" 2>/dev/null; then
+        sudo rm "$GDM_PROFILE"
+    fi
+    sudo rmdir "$(dirname "$GDM_DB")" "$(dirname "$GDM_DIR")" 2>/dev/null || true
+    sudo dconf update
+    say removed "login screen theme (GDM is back to its default theme)"
 }
 
 # ------------------------------------------------------------------ uninstall
@@ -272,7 +362,7 @@ uninstall() {
     local yes="${1:-}" answer
     if [[ "$yes" != "-y" ]]; then
         echo "Uninstall Material You for GNOME? The service, the Material GNOME extension and the generated"
-        echo "themes and icons are removed; GNOME gets its previous settings back (or the defaults)."
+        echo "themes, icons and cursors are removed; GNOME gets its previous settings back (or the defaults)."
         echo "The repository $REPO is not touched."
         read -r -p "Continue? [y/N] " answer
         [[ "$answer" == [yY]* ]] || { echo "Nothing was changed."; exit 0; }
@@ -288,8 +378,9 @@ uninstall() {
     dconf reset -f /org/gnome/shell/extensions/material-gnome/
     say removed "extension $EXT_UUID (and its settings)"
 
-    # 3. GNOME settings
+    # 3. GNOME settings, login screen
     restore_settings
+    uninstall_gdm
 
     # 4. Links to the repository (only if they really point into it), previous files restored
     local pair src dst
@@ -305,7 +396,7 @@ uninstall() {
 
     # 5. Generated files
     local path
-    for path in "${GENERATED[@]}" "$HOME"/.local/share/icons/Material-You-Tela-*; do
+    for path in "${GENERATED[@]}" "$HOME"/.local/share/icons/Material-You-Tela-* "$HOME"/.local/share/icons/Material-You-Bibata-*; do
         if [[ -e "$path" || -L "$path" ]]; then
             rm -rf "$path"
             say removed "$path"
@@ -330,6 +421,7 @@ uninstall() {
 case "${1:-}" in
     "")                           install ;;
     --uninstall)                  uninstall "${2:-}" ;;
+    --gdm)                        install; install_gdm ;;
     -h|--help)                    usage ;;
     *)                            usage >&2; exit 2 ;;
 esac

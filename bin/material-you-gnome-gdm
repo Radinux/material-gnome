@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Login screen (GDM) theme: copies the current Material You shell theme, wallpaper and cursors to a folder that
+# the gdm user can read, where the material-gnome-gdm extension loads them. Called by material-you-gnome
+# after each change; does nothing until "install.sh --gdm" has created the folder.
+# Usage: material-you-gnome-gdm [dark|light WALLPAPER [CURSOR_THEME]]   (default: the current ones)
+set -u
+dir=${MATERIAL_GNOME_GDM_DIR:-/usr/local/share/material-gnome/gdm}
+[[ -d "$dir" && -w "$dir" ]] || exit 0
+
+mode=${1:-} path=${2:-} cursor=${3:-}
+if [[ -z "$mode" ]]; then
+    mode=light key=picture-uri
+    if [[ "$(gsettings get org.gnome.desktop.interface color-scheme)" == "'prefer-dark'" ]]; then
+        mode=dark key=picture-uri-dark
+    fi
+    uri=$(gsettings get org.gnome.desktop.background "$key" | sed "s/^'//; s/'$//")
+    path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
+    if [[ "$path" == *.xml ]]; then
+        path=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); print(next(e.text.strip() for e in r.iter() if e.tag in ("file","from") and e.text and e.text.strip()))' "$path") || exit 1
+    fi
+    cursor=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'")
+fi
+css="$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css"
+[[ -f "$css" && -f "$path" ]] || { echo "GDM: missing $css or $path" >&2; exit 1; }
+
+# Wallpaper: blurred and slightly darkened, like GNOME's unlock screen, so the login dialog stays readable
+magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 25% -quality 88 "$dir/background.tmp.jpg" &&
+    mv -f "$dir/background.tmp.jpg" "$dir/background.jpg" || exit 1
+
+{
+    cat "$css"
+    cat <<CSS
+
+/* ----- Material GNOME login screen ----- */
+#lockDialogGroup {
+  background: #000 url("file://$dir/background.jpg");
+  background-size: cover;
+  background-position: center; }
+CSS
+} > "$dir/gnome-shell.tmp.css" && mv -f "$dir/gnome-shell.tmp.css" "$dir/gnome-shell.css"
+chmod a+r "$dir/gnome-shell.css" "$dir/background.jpg"
+
+# Cursors: GDM uses the theme named Material-You-Bibata, a link to $dir/cursor made by install.sh --gdm
+src="$HOME/.local/share/icons/$cursor"
+if [[ "$cursor" == Material-You-Bibata-* && -f "$src/index.theme" ]] &&
+   [[ "$(grep ^Comment= "$src/index.theme")" != "$(grep ^Comment= "$dir/cursor/index.theme" 2>/dev/null)" ]]; then
+    rm -rf "$dir/cursor.tmp"
+    cp -a "$src" "$dir/cursor.tmp" && sed -i "s/^Name=.*/Name=Material-You-Bibata/" "$dir/cursor.tmp/index.theme" &&
+        chmod -R a+rX "$dir/cursor.tmp" && rm -rf "$dir/cursor" && mv "$dir/cursor.tmp" "$dir/cursor"
+fi
+echo "GDM: login screen theme updated ($mode)"

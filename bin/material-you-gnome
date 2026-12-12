@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dynamic Material You for GNOME, from the wallpaper:
-# shell, GTK4/GTK3 apps, GNOME accent (Flatpak), tinted Tela-circle icons, Ptyxis palette.
+# shell, GTK4/GTK3 apps, GNOME accent (Flatpak), tinted Tela-circle icons, Bibata cursors, Ptyxis palette,
+# login screen.
 # No argument: apply once. With --watch: apply again whenever the wallpaper or the dark style changes.
 set -u
 
@@ -65,6 +66,14 @@ apply() {
         fi
     fi
 
+    # Bibata cursors in the Material You colors (see cursors.py); GNOME reloads them live
+    local cursor
+    cursor=$(MATERIAL_YOU_CURSOR_ACTIVE=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'") \
+             python3 -I "$DATA/cursors.py" "$mode")
+    if [[ -n "$cursor" && "$(gsettings get org.gnome.desktop.interface cursor-theme)" != "'$cursor'" ]]; then
+        gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
+    fi
+
     # Ptyxis: Material You palette on the default profile (selected again to reload it)
     prof=$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")
     if [[ -n "$prof" ]]; then
@@ -79,7 +88,9 @@ apply() {
     if [[ "$(dconf read /org/gnome/shell/extensions/user-theme/name)" == "'Material-You'" ]]; then
         dconf write /org/gnome/shell/extensions/user-theme/name "''"
     fi
-    echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}) applied from $(basename "$path")"
+    # Login screen (GDM), when "install.sh --gdm" was run
+    "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}"
+    echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}, cursor ${cursor:-unchanged}) applied from $(basename "$path")"
 }
 
 apply

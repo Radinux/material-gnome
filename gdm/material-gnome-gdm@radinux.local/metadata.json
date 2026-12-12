@@ -1,0 +1,9 @@
+{
+  "uuid": "material-gnome-gdm@radinux.local",
+  "name": "Material GNOME (login screen)",
+  "description": "Loads the Material You theme of Material GNOME on the GDM login screen.",
+  "shell-version": ["51"],
+  "session-modes": ["gdm"],
+  "version": 1,
+  "url": "https://github.com/Radinux/material-gnome"
+}

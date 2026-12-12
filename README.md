@@ -2,7 +2,8 @@
 
 Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the wallpaper by
 [matugen](https://github.com/InioX/matugen) and applied to the shell, to GTK4/libadwaita and GTK3 apps,
-to the Tela-circle icons (tinted with the primary color) and to the Ptyxis terminal. A companion GNOME
+to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis terminal and,
+optionally, to the login screen. A companion GNOME
 Shell extension adds floating top bar islands, a ChromeOS-style floating dock and an Alt+Tab switcher
 with large window previews.
 
@@ -35,23 +36,24 @@ git clone https://github.com/Radinux/material-gnome.git
 cd material-gnome
 ./install.sh                # install or update (safe to run again)
 ./install.sh --uninstall    # uninstall (-y: no confirmation)
+./install.sh --gdm          # install, plus the login screen theme (asks for the administrator password)
 ```
 
 Log out and back in after the first install: GNOME Shell only loads a new extension at login.
 
-Requirements: GNOME 51, `matugen`, `magick` (ImageMagick), `python3`, `git`, `adw-gtk3` (GTK3 apps),
-`msgfmt` (gettext, optional: translated extension settings). install.sh downloads Tela-circle, pinned
-to a reviewed commit. Do not use Dash to Dock at the same time: Material GNOME has its own dock.
+Requirements: GNOME 51, `matugen`, `magick` (ImageMagick), `python3` with PyGObject, pycairo and librsvg
+(cursors), `git`, `adw-gtk3` (GTK3 apps), `msgfmt` (gettext, optional: translated extension settings).
+install.sh downloads Tela-circle and Bibata, each pinned to a reviewed commit. Do not use Dash to Dock at the same time: Material GNOME has its own dock.
 
 The installer replaces the installed files with symbolic links to this repository: edit the repository,
 then run `material-you-gnome` again (or change the wallpaper). Before the first install it records the
-settings the theme changes (GTK3 theme, icons, accent, Ptyxis palette, wallpaper, `gtk-4.0/gtk.css`,
+settings the theme changes (GTK3 theme, icons, cursors, accent, Ptyxis palette, wallpaper, `gtk-4.0/gtk.css`,
 `gtk-3.0/settings.ini`) in `~/.local/state/material-you-gnome/`.
 
 Uninstalling stops the service, disables and removes the extension, puts those settings back as they
 were (or GNOME's defaults for an install made before they were recorded), restores the files kept as
-`.bak-<date>`, and removes the generated themes, tinted icons, palette and cache. The repository is not
-touched.
+`.bak-<date>`, removes the generated themes, tinted icons and cursors, palette and cache, and the login
+screen theme if it was installed. The repository is not touched.
 
 ## Wallpapers
 
@@ -62,6 +64,28 @@ Appearance (`~/.local/share/gnome-background-properties/material-gnome.xml`, fro
 wallpaper is recorded and restored on uninstall). Each one gives its own palette: coral (Button, Shapes),
 lavender (Pill), green (Wave 2), teal (Green Glass), pink (Wave 1), blue (Wave 3).
 
+## Cursors
+
+[Bibata Modern](https://github.com/ful1e5/Bibata_Cursor) in the Material You colors. Bibata's SVG sources
+use three placeholder colors (fill, outline, wait spinner), the ones bibata.live replaces for its custom
+colors: `lib/cursors.py` replaces them with the M3 container pair, renders every cursor at 24 to 96 px
+and writes an Xcursor theme (`~/.local/share/icons/Material-You-Bibata-<colors>`, about a second). As
+with the classic cursors, the light style gets a light cursor with a dark outline (primary_container /
+on_primary_container) and the dark style a dark cursor with a light outline. GNOME switches cursors
+live; the last four color sets are kept.
+
+## Login screen (GDM)
+
+`./install.sh --gdm` also themes the login screen: the Material shell theme of the current style and the
+wallpaper, blurred and darkened like the unlock screen, plus the cursors. GDM runs GNOME Shell as the
+`gdm` user, who cannot read the home folder, so the service copies the theme to
+`/usr/local/share/material-gnome/gdm` (owned by you: it follows the wallpaper without root), where a
+small system extension (`gdm/material-gnome-gdm@radinux.local`, enabled for GDM in
+`/etc/dconf/db/gdm.d/90-material-gnome`) loads it. System files: that extension in
+`/usr/share/gnome-shell/extensions/`, `/etc/dconf/profile/gdm` (GDM's profile plus the gdm database,
+only created if absent), the dconf database and `/usr/share/icons/Material-You-Bibata`, a link to the
+cursors. `./install.sh --uninstall` removes them (GDM is back to its default theme).
+
 ## Contents
 
 | Repository | Installed in | Role |
@@ -69,6 +93,9 @@ lavender (Pill), green (Wave 2), teal (Green Glass), pink (Wave 1), blue (Wave 3
 | `bin/material-you-gnome` | `~/.local/bin/` | Wallpaper → matugen → post.py → reloads the shell and the apps. `--watch` follows changes. |
 | `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Builds the shell templates, light and dark, from GNOME's light and dark themes, plus the Material CSS (`EXTRA` block). |
 | `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, GTK3 theme in two a/b copies (live reload). |
+| `lib/cursors.py` | same | Bibata cursors in the Material You colors (`Material-You-Bibata-<colors>`). |
+| `bin/material-you-gnome-gdm` | `~/.local/bin/` | Copies the theme, wallpaper and cursors for the login screen (after `install.sh --gdm`). |
+| `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
 | `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar), `dock.js` (dock), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
@@ -78,7 +105,7 @@ lavender (Pill), green (Wave 2), teal (Green Glass), pink (Wave 1), blue (Wave 3
 
 Generated files, outside the repository: `~/.config/matugen/templates/gnome-shell-{light,dark,bms}.css`,
 `~/.themes/Material-You`, `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`,
-`~/.local/share/icons/Material-You-Tela-*`, `~/.cache/material-you`.
+`~/.local/share/icons/Material-You-Tela-*`, `~/.local/share/icons/Material-You-Bibata-*`, `~/.cache/material-you`.
 
 ## GTK4 / libadwaita apps
 
@@ -164,6 +191,7 @@ tools/preview-gtk4.sh                 # → $XDG_RUNTIME_DIR/preview-gtk4/{widge
 tools/preview-shell.sh                # → $XDG_RUNTIME_DIR/preview-shell/*.png + *.txt (one ": true" per passed check)
 PREVIEW_SHELL_BLUR=1 tools/preview-shell.sh   # same with Blur my Shell and the session's settings
 PREVIEW_SHELL_LAMP=1 tools/preview-shell.sh   # same with Compiz alike magic lamp
+tools/preview-gdm.sh                  # login screen → $XDG_RUNTIME_DIR/preview-gdm/gdm.png (no user list: no GDM daemon)
 tools/screenshots.sh                  # README screenshots → docs/screenshots/*.webp
 ```
 
@@ -179,6 +207,8 @@ extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
 - Wallpapers: **Rutger Paulusse**. They are not covered by the MIT license; all rights remain with their
   author (see `wallpapers/README.md`).
 - Icons: [Tela-circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice (GPL-3.0),
+  downloaded by install.sh, not included here.
+- Cursors: [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (ful1e5) (GPL-3.0),
   downloaded by install.sh, not included here.
 - Ideas taken from [Dash to Panel](https://github.com/home-sweet-gnome/dash-to-panel) (quick settings in
   the dock), [Dash to Dock](https://github.com/micheleg/dash-to-dock) (icon geometry) and the Magnetic GTK
