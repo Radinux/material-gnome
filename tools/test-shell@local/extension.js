@@ -91,6 +91,28 @@ async function testSettings(ext, move) {
         return `${a.y}+${a.height}`;
     };
     const before = area();
+    // Menu des réglages rapides (dans la barre)
+    {
+        const qs = Main.panel.statusArea.quickSettings;
+        // Une fenêtre derrière le menu, pour voir le flou de Blur my Shell
+        const win = global.display.focus_window;
+        const rect = win?.get_frame_rect();
+        win?.move_frame(true, 1150, 60);
+        await wait(800);
+        qs.menu.open();
+        await wait(1500);
+        await shoot('reglages-rapides-menu');
+        const bms = [];
+        for (let a = qs.menu.box; a; a = a.get_parent())
+            bms.push(...(a.get_style_class_name?.() ?? '').split(' ').filter(c => c.startsWith('bms-')));
+        lines.push(`menu des réglages rapides ouvert : ${qs.menu.isOpen}`);
+        if (bms.length)
+            lines.push(`Blur my Shell sur le menu : ${bms.join(' ')}`);
+        if (rect)
+            win.move_frame(true, rect.x, rect.y);
+        qs.menu.close();
+        await wait(500);
+    }
     Main.overview.show();
     await wait(1500);
     lines.push(`vue d'ensemble : dock caché : ${!dock.actor.visible}`);

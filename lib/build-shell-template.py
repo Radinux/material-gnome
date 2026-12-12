@@ -475,6 +475,115 @@ EXTRA = """
   color: @OSEC@;
 }
 
+/* ===== Réglages rapides Material You (esprit Android 14-16) =====
+   Tuiles éteintes en pilule surface_container_highest, allumées en primary avec des coins moins
+   ronds (comme Android 16), curseurs épais en pilule, boutons du haut en cercles tonaux.
+   Avec Blur my Shell (flou des menus) : son flou est gardé, teinté par la surface Material au lieu
+   de son voile gris ; ses règles (2 classes, !important) sont battues par 3 classes. */
+.quick-settings {
+  padding: 16px;
+  border-radius: 24px;
+  background-color: @SC@;
+}
+.bms-popup-surface-dark .popup-menu-content.quick-settings,
+.bms-popup-surface-light .popup-menu-content.quick-settings,
+.bms-popup-surface-transparent .popup-menu-content.quick-settings,
+.bms-popup-background-dark .popup-menu-content.quick-settings,
+.bms-popup-background-light .popup-menu-content.quick-settings {
+  background: st-transparentize(@SC@, 0.4) !important;
+  border-color: st-transparentize(@OS@, 0.94);
+}
+.quick-settings-grid {
+  spacing-rows: 10px;
+  spacing-columns: 10px;
+}
+
+/* Tuiles */
+.quick-toggle, .quick-toggle-has-menu {
+  min-height: 3.6em;
+}
+.quick-toggle {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  color: @OS@ !important;
+  transition-duration: 150ms;
+}
+.quick-toggle:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
+.quick-toggle:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-toggle:checked {
+  background-color: @P@ !important;
+  color: @OP@ !important;
+  border-radius: 20px;
+}
+.quick-toggle:checked:hover { background-color: st-mix(@OP@, @P@, 8%) !important; }
+.quick-toggle:checked:active { background-color: st-mix(@OP@, @P@, 12%) !important; }
+.quick-toggle:focus, .quick-toggle-has-menu .quick-toggle-menu-button:focus {
+  box-shadow: inset 0 0 0 2px @OS@ !important;
+}
+.quick-toggle .quick-toggle-title { font-weight: 600; }
+.quick-toggle .quick-toggle-subtitle { color: @OSV@; }
+.quick-toggle:checked .quick-toggle-subtitle { color: st-transparentize(@OP@, 0.2); }
+.quick-toggle .quick-toggle-icon { icon-size: 1.2em; }
+
+/* Tuile avec menu : les deux moitiés suivent la forme de la tuile */
+.quick-toggle-has-menu .quick-toggle-menu-button {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  color: @OS@ !important;
+}
+.quick-toggle-has-menu .quick-toggle-menu-button:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
+.quick-toggle-has-menu .quick-toggle-menu-button:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-toggle-has-menu .quick-toggle-menu-button:checked {
+  background-color: @P@ !important;
+  color: @OP@ !important;
+}
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:hover { background-color: st-mix(@OP@, @P@, 8%) !important; }
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:active { background-color: st-mix(@OP@, @P@, 12%) !important; }
+.quick-toggle-has-menu:checked .quick-toggle:ltr { border-radius: 20px 0 0 20px; }
+.quick-toggle-has-menu:checked .quick-toggle:rtl { border-radius: 0 20px 20px 0; }
+.quick-toggle-has-menu:checked .quick-toggle:ltr:last-child,
+.quick-toggle-has-menu:checked .quick-toggle:rtl:last-child { border-radius: 20px; }
+.quick-toggle-has-menu:checked .quick-toggle-menu-button:ltr { border-radius: 0 20px 20px 0; }
+.quick-toggle-has-menu:checked .quick-toggle-menu-button:rtl { border-radius: 20px 0 0 20px; }
+.quick-toggle-has-menu .quick-toggle-separator { background-color: st-transparentize(@OS@, 0.88); }
+.quick-toggle-has-menu:checked .quick-toggle-separator { background-color: st-transparentize(@OP@, 0.75); }
+
+/* Curseurs : piste épaisse en pilule, la poignée termine la partie remplie */
+.quick-settings .slider {
+  -barlevel-height: 16px;
+  -slider-handle-radius: 8px;
+  -barlevel-background-color: st-transparentize(@SEC@, 0.15);
+  -barlevel-active-background-color: @P@;
+  color: @P@;
+}
+.quick-settings .slider:hover { color: @P@; }
+.quick-slider .icon-button { color: @OSV@; }
+
+/* Boutons du haut (batterie, capture, paramètres, verrou, éteindre) en cercles tonaux */
+.quick-settings-system-item .icon-button,
+.quick-settings-system-item .power-item {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  color: @OS@ !important;
+  border-radius: 999px;
+}
+.quick-settings-system-item .icon-button:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
+.quick-settings-system-item .icon-button:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-settings-system-item .power-item { padding-left: 14px; padding-right: 14px; }
+
+/* Sous-menus (Wi-Fi, Bluetooth…) */
+.quick-settings .quick-toggle-menu {
+  background-color: @SCHG@;
+  border-radius: 24px;
+}
+.bms-popup-surface-dark .quick-settings .quick-toggle-menu,
+.bms-popup-surface-light .quick-settings .quick-toggle-menu,
+.bms-popup-surface-transparent .quick-settings .quick-toggle-menu,
+.bms-popup-background-dark .quick-settings .quick-toggle-menu,
+.bms-popup-background-light .quick-settings .quick-toggle-menu {
+  background: st-transparentize(@SCHG@, 0.25) !important;
+  border-color: transparent;
+}
+.quick-toggle-menu .header .icon { background-color: @SCH@; }
+.quick-toggle-menu .header .icon.active { background-color: @P@; color: @OP@; }
+
 /* Info-bulle du nom de l'appli : tooltip M3 */
 .dash-label {
   background-color: @SCH@;

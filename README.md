@@ -77,6 +77,7 @@ icônes ; les favoris modifiés restent dans les réglages temporaires) :
 
 ```sh
 tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,glisser,vue-ensemble,revele,reglages…}.png + *.txt
+APERCU_SHELL_BLUR=1 tools/apercu-shell.sh   # pareil avec Blur my Shell et ses réglages de la session
 ```
 
 Réglages (appli Extensions → Material GNOME, ou `gnome-extensions prefs material-gnome@radinux.local`),
@@ -91,6 +92,12 @@ le cache). Super+S fait revenir le dock caché. Tout revient à sa place quand l
 La pastille suit la taille du dock (hauteur d'une case d'icône, icônes et texte à l'échelle).
 
 Apparence réglable : taille des icônes, marge autour de chaque icône, marge intérieure du dock, rayon des coins (60 = pilule).
+
+## Réglages rapides
+
+Style M3 façon Android 14-16 : tuiles éteintes en pilule surface_container_highest, allumées en primary
+avec des coins moins ronds, curseurs épais en pilule, boutons du haut en cercles tonaux. Avec Blur my
+Shell (flou des menus), son flou est gardé mais teinté par la surface Material au lieu de son voile gris.
 
 ## Alt+Tab
 
