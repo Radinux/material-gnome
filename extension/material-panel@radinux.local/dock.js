@@ -15,7 +15,6 @@ import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
-const ICON_SIZE = 36;
 const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
 const HOVER_DELAY = 300;   // ms avant d'ouvrir les aperçus
@@ -33,13 +32,19 @@ const DockIcon = GObject.registerClass(
 class MaterialDockIcon extends AppDisplay.AppIcon {
     _init(app, previews) {
         super._init(app, {
-            setSizeManually: true,
             showLabel: false,
             isDraggable: true,
             popupMenuSide: St.Side.BOTTOM,
         });
         this.add_style_class_name('material-dock-icon');
-        this.icon.setIconSize(ICON_SIZE);
+        // AppIcon impose une taille manuelle : on la prend dans le thème (icon-size), à chaque
+        // changement de style, pour la régler sans relancer le shell
+        this.icon.connect('style-changed', () => {
+            const [found, size] = this.icon.get_theme_node().lookup_length('icon-size', false);
+            const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
+            if (found && size / scaleFactor !== this.icon.iconSize)
+                this.icon.setIconSize(size / scaleFactor);
+        });
         this.connect('notify::hover', () => previews.sync());
         this.connect('menu-state-changed', (_icon, open) => {
             if (open)
@@ -50,7 +55,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
     // Glisser-déposer : l'icône garde sa taille (pas l'effet de la grille d'applis) et laisse
     // le dock décider où la poser
     getDragActor() {
-        return this.app.create_icon_texture(ICON_SIZE);
+        return this.app.create_icon_texture(this.icon.iconSize);
     }
 
     scaleAndFade() {

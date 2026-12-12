@@ -267,13 +267,15 @@ EXTRA = """
 }
 
 /* ===== Dock Material You (extension Material Panel) : étagère ChromeOS flottante ===== */
-/* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut */
+/* Le conteneur réserve la place ; la marge laisse flotter la barre comme les îlots du haut.
+   Tailles : icônes 48 px (icon-size plus bas), cases 60 px, barre 72 px. Tout se règle ici, sans
+   relancer le shell. */
 #materialDock {
   padding: 6px 8px 8px 8px;
 }
 .material-dock {
-  height: 56px;
-  padding: 0 8px;
+  height: 72px;
+  padding: 0 10px;
   background-color: @SC@;
   background-gradient-direction: vertical;
   background-gradient-start: @SC@;
@@ -281,12 +283,12 @@ EXTRA = """
   border-radius: 999px;
 }
 .material-dock-apps {
-  spacing: 4px;
+  spacing: 6px;
 }
 /* Lanceur : anneau dans un bouton rond, rempli quand la grille d'applis est ouverte */
 .material-dock-launcher {
-  width: 40px;
-  height: 40px;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
   transition-duration: 150ms;
 }
@@ -300,8 +302,8 @@ EXTRA = """
   background-color: @SEC@;
 }
 .material-dock-launcher-ring {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border: 2px solid @OS@;
   border-radius: 999px;
 }
@@ -310,7 +312,7 @@ EXTRA = """
 }
 /* Icônes d'applis : rondes, calques d'état M3 */
 .material-dock .material-dock-icon {
-  padding: 4px;
+  padding: 6px;
   margin: 0;
   border-radius: 999px;
   background-color: transparent;
@@ -328,26 +330,27 @@ EXTRA = """
   background-color: transparent;
 }
 .material-dock .material-dock-icon .overview-icon {
+  icon-size: 48px;
   padding: 0;
   background-color: transparent;
 }
 /* Appli ouverte : petit trait sous l'icône, plus long et en primary pour l'appli active */
 .material-dock .material-dock-icon .app-grid-running-dot {
-  width: 8px;
+  width: 10px;
   height: 3px;
   border-radius: 2px;
   background-color: @OSV@;
-  offset-y: 4px;
+  offset-y: 5px;
   transition-duration: 200ms;
 }
 .material-dock .material-dock-icon.focused .app-grid-running-dot {
-  width: 16px;
+  width: 20px;
   background-color: @P@;
 }
 /* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
 .material-dock-placeholder {
-  width: 44px;
-  height: 44px;
+  width: 60px;
+  height: 60px;
   border-radius: 999px;
   background-color: st-transparentize(@OS@, 0.88);
 }

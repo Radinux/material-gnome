@@ -78,6 +78,9 @@ icônes ; les favoris modifiés restent dans les réglages temporaires) :
 tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,nom,grille,glisser}.png + *.txt
 ```
 
+Les tailles (icônes 48 px, barre 72 px) sont dans le CSS du shell (`lib/build-shell-template.py`, bloc
+dock) : il suffit de reconstruire le thème, sans se déconnecter.
+
 GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de
 `extension/`, il faut se déconnecter puis se reconnecter.
 
