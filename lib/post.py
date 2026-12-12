@@ -49,6 +49,7 @@ else:
 ICONS_HOME = os.path.join(HOME, ".local/share/icons")
 TELA_SRC = os.path.join(HOME, ".local/share/material-you-gnome/tela-circle")
 TELA_NAME = "Material-You-Tela"
+KEEP_TINTS = 3  # teintes gardées sur le disque (~180 Mo chacune)
 
 
 def tela_color(theme):
@@ -70,15 +71,31 @@ def tela_icons():
                            cwd=TELA_SRC, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         except (OSError, subprocess.CalledProcessError):
             return None
-    # Ménage des anciennes teintes, sauf celle encore active (elle partira au prochain passage)
+    # Teinte utilisée maintenant : la plus récente (le ménage garde les plus récentes)
+    for d in (base, base + "-light", base + "-dark"):
+        try:
+            os.utime(os.path.join(ICONS_HOME, d))
+        except OSError:
+            pass
+    # Ménage : on garde les KEEP_TINTS dernières teintes (clair et sombre d'un même fond n'ont pas la même :
+    # basculer de style ne refabrique pas les icônes à chaque fois), plus celle encore active
     try:
         active = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"],
                                 capture_output=True, text=True).stdout.strip().strip("'")
     except OSError:
         active = ""
+    tints = {}
     for d in os.listdir(ICONS_HOME):
         c = tela_color(d)
-        if c and c != color and c != tela_color(active):
+        if c:
+            try:
+                tints[c] = max(tints.get(c, 0), os.path.getmtime(os.path.join(ICONS_HOME, d)))
+            except OSError:
+                pass
+    keep = set(sorted(tints, key=tints.get, reverse=True)[:KEEP_TINTS]) | {color, tela_color(active)}
+    for d in os.listdir(ICONS_HOME):
+        c = tela_color(d)
+        if c and c not in keep:
             shutil.rmtree(os.path.join(ICONS_HOME, d), ignore_errors=True)
     return base + ("-dark" if mode == "dark" else "")
 

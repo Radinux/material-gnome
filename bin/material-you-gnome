@@ -88,6 +88,11 @@ if [[ "${1:-}" == "--watch" ]]; then
         gsettings monitor org.gnome.desktop.background &
         gsettings monitor org.gnome.desktop.interface color-scheme
     } | while read -r line; do
-        case "$line" in picture-uri*|color-scheme*) sleep 1; apply ;; esac
+        # Un changement de fond écrit deux clés (clair et sombre) : un seul passage pour la rafale
+        case "$line" in picture-uri*|color-scheme*)
+            sleep 1
+            while read -r -t 0.2 _; do :; done
+            apply ;;
+        esac
     done
 fi

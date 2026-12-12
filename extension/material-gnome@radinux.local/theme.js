@@ -2,7 +2,9 @@
 // GNOME revient à la désactivation (comme le fait User Themes, sans passer par lui).
 // - matugen génère deux variantes (~/.themes/Material-You/gnome-shell/gnome-shell-{light,dark}.css) :
 //   celle du style choisi (clair/sombre) est chargée, et change dès que le style change, comme le
-//   thème de GNOME ; elles sont relues dès qu'elles changent (nouveau fond d'écran).
+//   thème de GNOME ; elles sont relues dès qu'elles changent (nouveau fond d'écran), mais seulement
+//   si le contenu de celle en place a vraiment changé : recharger le thème restyle tout le shell
+//   (matugen réécrit les deux variantes à chaque passage, souvent à l'identique).
 //   Sans variantes (ancienne installation), gnome-shell.css.
 // - Tant que l'extension est active, le thème est gardé si autre chose recharge celui du shell
 //   (User Themes qui repasse au thème par défaut, par exemple).
@@ -23,6 +25,7 @@ export class MaterialTheme {
     constructor() {
         this._dir = Gio.File.new_for_path(themeDir());
         this._reloadId = 0;
+        this._loaded = null; // [chemin, contenu] de la feuille chargée
         this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._monitor.connect('changed', (_m, file) => {
             if (file.get_basename().endsWith('.css'))
@@ -48,10 +51,16 @@ export class MaterialTheme {
 
     _apply() {
         const file = this.file;
-        if (!file.query_exists(null)) {
+        let contents;
+        try {
+            contents = new TextDecoder().decode(file.load_contents(null)[1]);
+        } catch {
             console.warn(`Material GNOME : thème introuvable (${file.get_path()})`);
             return;
         }
+        if (this.loaded && this._loaded?.[0] === file.get_path() && this._loaded[1] === contents)
+            return;
+        this._loaded = [file.get_path(), contents];
         Main.setThemeStylesheet(file.get_path());
         Main.loadTheme();
     }
@@ -79,6 +88,7 @@ export class MaterialTheme {
         if (this._reloadId)
             GLib.source_remove(this._reloadId);
         this._reloadId = 0;
+        this._loaded = null;
         // Verrouillage : l'extension revient au déverrouillage, le thème reste en attendant
         if (Main.sessionMode.isLocked)
             return;

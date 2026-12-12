@@ -2,6 +2,7 @@
 // ouvre deux applis, puis capture l'écran entier, puis les aperçus de fenêtres du dock.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import St from 'gi://St';
 import Meta from 'gi://Meta';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -413,8 +414,26 @@ async function testSettings(ext, move) {
             const c = Main.panel._leftBox.get_theme_node().get_background_color();
             return (c.red + c.green + c.blue) / 3;
         };
+        // Recharger le thème restyle tout le shell : une fois par changement de style, et pas du tout
+        // quand matugen réécrit les feuilles à l'identique
+        const ctx = St.ThemeContext.get_for_stage(global.stage);
+        let reloads = 0;
+        const counter = ctx.connect('changed', () => reloads++);
+        const dir = Gio.File.new_for_path(`${GLib.get_home_dir()}/.themes/Material-You/gnome-shell`);
+        for (const name of ['gnome-shell-light.css', 'gnome-shell-dark.css', 'gnome-shell.css']) {
+            const f = dir.get_child(name);
+            if (f.query_exists(null))
+                f.replace_contents(f.load_contents(null)[1], null, false, Gio.FileCreateFlags.NONE, null);
+        }
+        await wait(1500);
+        const rewriteReloads = reloads;
+        reloads = 0;
         iface.set_string('color-scheme', 'prefer-dark');
         await wait(1000);
+        const switchReloads = reloads;
+        ctx.disconnect(counter);
+        lines.push(`feuilles réécrites à l'identique : ${rewriteReloads} rechargement : ${rewriteReloads === 0}`);
+        lines.push(`changement de style : ${switchReloads} rechargement : ${switchReloads === 1}`);
         const darkSheet = sheet(), darkIsland = islandColor();
         await shoot('style-sombre');
         iface.set_string('color-scheme', 'default');
