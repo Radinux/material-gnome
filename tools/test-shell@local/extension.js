@@ -508,6 +508,100 @@ async function testSettings(ext, move) {
     await shoot('settings');
 }
 
+// PREVIEW_SHELL_SCREENSHOTS=1 (tools/screenshots.sh): clean scenes for the README instead of the checks,
+// named <dark|light>-<scene>.png. Notifications are cleared and the Wi-Fi name is replaced.
+async function screenshots(move) {
+    const dark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
+    const shot = name => shoot(`${dark ? 'dark' : 'light'}-${name}`);
+    const clearNotifications = () => Main.messageTray.getSources().forEach(source => source.destroy());
+    const ext = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj;
+    const dock = ext?._dock;
+
+    // Settings (Appearance, with the Material GNOME wallpapers) on the left, Calculator on the right
+    GLib.spawn_command_line_async('gnome-control-center background');
+    await wait(6000);
+    const windows = global.get_window_actors().map(a => a.meta_window);
+    const byApp = id => windows.find(w => Shell.WindowTracker.get_default().get_window_app(w)?.get_id() === id);
+    const settingsWin = byApp('org.gnome.Settings.desktop');
+    const calculator = byApp('org.gnome.Calculator.desktop');
+    const editor = byApp('org.gnome.TextEditor.desktop');
+    editor?.minimize();
+    settingsWin?.move_resize_frame(true, 150, 90, 880, 700);
+    calculator?.move_resize_frame(true, 1080, 230, 370, 520);
+    settingsWin?.activate(global.get_current_time());
+    move(800, 450);
+    await wait(2000);
+    clearNotifications();
+    await wait(4000);
+    await shot('desktop');
+
+    // Window previews over the Calculator icon
+    const icon = dock?.icons().find(i => i.app.get_id() === 'org.gnome.Calculator.desktop');
+    if (icon) {
+        dock.previews._open(icon);
+        await wait(1000);
+        await shot('previews');
+        dock.previews.close();
+        await wait(500);
+    }
+
+    // Quick settings, Wi-Fi name replaced
+    const qs = Main.panel.statusArea.quickSettings;
+    qs.menu.open();
+    await wait(800);
+    for (const tile of qs.menu._grid?.get_children() ?? []) {
+        const name = `${tile.constructor.name} ${tile.icon_name ?? ''}`;
+        if (tile.subtitle && /wireless|wifi|network/i.test(name))
+            tile.subtitle = 'Home';
+    }
+    await wait(300);
+    await shot('quick-settings');
+    qs.menu.close();
+    await wait(600);
+
+    // Clock menu
+    clearNotifications();
+    const dm = Main.panel.statusArea.dateMenu;
+    dm.menu.open();
+    await wait(1200);
+    await shot('calendar');
+    dm.menu.close();
+    await wait(600);
+
+    // Alt+Tab
+    editor?.unminimize();
+    editor?.move_resize_frame(true, 400, 160, 800, 560);
+    await wait(800);
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const key = (keyval, pressed) => keyboard.notify_keyval(GLib.get_monotonic_time(), keyval,
+        pressed ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+    key(Clutter.KEY_Alt_L, true);
+    await wait(100);
+    key(Clutter.KEY_Tab, true);
+    key(Clutter.KEY_Tab, false);
+    await wait(1000);
+    await shot('alttab');
+    key(Clutter.KEY_Escape, true);
+    key(Clutter.KEY_Escape, false);
+    key(Clutter.KEY_Alt_L, false);
+    await wait(800);
+
+    // Overview and app grid
+    Main.overview.show();
+    await wait(1500);
+    await shot('overview');
+    Main.overview.hide();
+    await wait(1200);
+    if (dock) {
+        dock._launcher.emit('clicked', 1);
+        await wait(1500);
+        await shot('grid');
+        dock._launcher.emit('clicked', 1);
+        await wait(1200);
+    }
+}
+
 async function run() {
     try {
         // Virtual pointer. Absolute motion gets lost without a screen, and large jumps off the
@@ -527,6 +621,11 @@ async function run() {
         for (const id of APPS)
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
+        if (GLib.getenv('PREVIEW_SHELL_SCREENSHOTS') === '1') {
+            await screenshots(move);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         await shoot('desktop');
         const dock = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj?._dock;
         const icon = dock?.icons().find(i => i.app.get_id() === APPS[0]);

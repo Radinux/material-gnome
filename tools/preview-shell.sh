@@ -3,7 +3,8 @@
 # touching the session: headless GNOME Shell, private D-Bus, settings in a temporary file
 # (GSETTINGS_BACKEND=keyfile). Screenshots (*.png) and check results (*.txt, one ": true" per passed
 # check) go to the given folder or $XDG_RUNTIME_DIR/preview-shell.
-# PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp.
+# PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp;
+# PREVIEW_SHELL_SCHEME=dark|light: force the style (default: the session's).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$XDG_RUNTIME_DIR/preview-shell}
@@ -17,6 +18,9 @@ ln -s "$repo/extension/material-gnome@radinux.local" "$tmp/data/gnome-shell/exte
 ln -s "$repo/tools/test-shell@local" "$tmp/data/gnome-shell/extensions/"
 ln -s "$HOME/.local/share/icons" "$tmp/data/icons"
 ln -s "$HOME/.local/share/applications" "$tmp/data/applications"
+for d in backgrounds gnome-background-properties; do
+  [[ -e "$HOME/.local/share/$d" ]] && ln -s "$HOME/.local/share/$d" "$tmp/data/$d"
+done
 cat > "$tmp/config/glib-2.0/settings/keyfile" <<KEYS
 [org/gnome/shell]
 enabled-extensions=['material-gnome@radinux.local', 'test-shell@local']
@@ -26,7 +30,7 @@ welcome-dialog-last-shown-version='999'
 [org/gnome/desktop/interface]
 icon-theme=$(gsettings get org.gnome.desktop.interface icon-theme)
 gtk-theme=$(gsettings get org.gnome.desktop.interface gtk-theme)
-color-scheme=$(gsettings get org.gnome.desktop.interface color-scheme)
+color-scheme=$(case ${PREVIEW_SHELL_SCHEME:-} in dark) echo "'prefer-dark'" ;; light) echo "'default'" ;; *) gsettings get org.gnome.desktop.interface color-scheme ;; esac)
 accent-color=$(gsettings get org.gnome.desktop.interface accent-color)
 enable-animations=false
 

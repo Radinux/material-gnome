@@ -6,6 +6,28 @@ to the Tela-circle icons (tinted with the primary color) and to the Ptyxis termi
 Shell extension adds floating top bar islands, a ChromeOS-style floating dock and an Alt+Tab switcher
 with large window previews.
 
+## Screenshots
+
+| Dark | Light |
+|---|---|
+| ![Desktop, dark](docs/screenshots/dark-desktop.webp) | ![Desktop, light](docs/screenshots/light-desktop.webp) |
+| ![Quick settings, dark](docs/screenshots/dark-quick-settings.webp) | ![Quick settings, light](docs/screenshots/light-quick-settings.webp) |
+| ![Clock menu, dark](docs/screenshots/dark-calendar.webp) | ![Clock menu, light](docs/screenshots/light-calendar.webp) |
+| ![Dock previews, dark](docs/screenshots/dark-previews.webp) | ![Dock previews, light](docs/screenshots/light-previews.webp) |
+| ![Alt+Tab, dark](docs/screenshots/dark-alttab.webp) | ![Alt+Tab, light](docs/screenshots/light-alttab.webp) |
+| ![Overview, dark](docs/screenshots/dark-overview.webp) | ![Overview, light](docs/screenshots/light-overview.webp) |
+| ![App grid, dark](docs/screenshots/dark-grid.webp) | ![App grid, light](docs/screenshots/light-grid.webp) |
+
+GTK4 / libadwaita apps:
+
+| Dark | Light |
+|---|---|
+| ![GTK4 widgets, dark](docs/screenshots/gtk4-widgets-dark.webp) | ![GTK4 widgets, light](docs/screenshots/gtk4-widgets-light.webp) |
+| ![GTK4 split view, dark](docs/screenshots/gtk4-panes-dark.webp) | ![GTK4 split view, light](docs/screenshots/gtk4-panes-light.webp) |
+
+Wallpaper: Glass Pill. Shot with Blur my Shell; `tools/screenshots.sh` takes them again in a headless
+GNOME Shell.
+
 ## Install
 
 ```sh
@@ -142,6 +164,7 @@ tools/preview-gtk4.sh                 # → $XDG_RUNTIME_DIR/preview-gtk4/{widge
 tools/preview-shell.sh                # → $XDG_RUNTIME_DIR/preview-shell/*.png + *.txt (one ": true" per passed check)
 PREVIEW_SHELL_BLUR=1 tools/preview-shell.sh   # same with Blur my Shell and the session's settings
 PREVIEW_SHELL_LAMP=1 tools/preview-shell.sh   # same with Compiz alike magic lamp
+tools/screenshots.sh                  # README screenshots → docs/screenshots/*.webp
 ```
 
 `tools/test-shell@local` opens two apps, then with a virtual pointer and keyboard exercises the dock
