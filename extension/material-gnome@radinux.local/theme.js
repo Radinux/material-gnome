@@ -1,7 +1,9 @@
 // Thème du shell Material You, lié à l'extension : chargé à l'activation, le thème par défaut de
 // GNOME revient à la désactivation (comme le fait User Themes, sans passer par lui).
-// - Le CSS est celui que matugen génère (~/.themes/Material-You/gnome-shell/gnome-shell.css) :
-//   il est relu dès qu'il change (nouveau fond d'écran, mode clair/sombre).
+// - matugen génère deux variantes (~/.themes/Material-You/gnome-shell/gnome-shell-{light,dark}.css) :
+//   celle du style choisi (clair/sombre) est chargée, et change dès que le style change, comme le
+//   thème de GNOME ; elles sont relues dès qu'elles changent (nouveau fond d'écran).
+//   Sans variantes (ancienne installation), gnome-shell.css.
 // - Tant que l'extension est active, le thème est gardé si autre chose recharge celui du shell
 //   (User Themes qui repasse au thème par défaut, par exemple).
 // - Écran verrouillé : GNOME désactive les extensions, mais le thème reste (pas de clignotement).
@@ -11,39 +13,52 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const RELOAD_DELAY = 300; // ms : matugen écrit le fichier en plusieurs fois
+const RELOAD_DELAY = 300; // ms : matugen écrit les fichiers en plusieurs fois
 
-export function stylesheetPath() {
-    return GLib.build_filenamev([GLib.get_home_dir(), '.themes', 'Material-You', 'gnome-shell', 'gnome-shell.css']);
+export function themeDir() {
+    return GLib.build_filenamev([GLib.get_home_dir(), '.themes', 'Material-You', 'gnome-shell']);
 }
 
 export class MaterialTheme {
     constructor() {
-        this._file = Gio.File.new_for_path(stylesheetPath());
+        this._dir = Gio.File.new_for_path(themeDir());
         this._reloadId = 0;
-        this._monitor = this._file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
-        this._monitor.connect('changed', () => this._queueReload());
+        this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+        this._monitor.connect('changed', (_m, file) => {
+            if (file.get_basename().endsWith('.css'))
+                this._queueReload();
+        });
+        St.Settings.get().connectObject('notify::color-scheme', () => this._apply(), this);
         St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => this._keep(), this);
         this._apply();
     }
 
-    get active() {
+    // Variante du style choisi, sinon le fichier unique d'une ancienne installation
+    get file() {
+        const dark = St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_DARK;
+        const variant = this._dir.get_child(dark ? 'gnome-shell-dark.css' : 'gnome-shell-light.css');
+        return variant.query_exists(null) ? variant : this._dir.get_child('gnome-shell.css');
+    }
+
+    // Une de nos feuilles est chargée (quelle que soit la variante)
+    get loaded() {
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-        return theme?.application_stylesheet?.get_path() === this._file.get_path();
+        return theme?.application_stylesheet?.get_parent()?.equal(this._dir) ?? false;
     }
 
     _apply() {
-        if (!this._file.query_exists(null)) {
-            console.warn(`Material GNOME : thème introuvable (${this._file.get_path()})`);
+        const file = this.file;
+        if (!file.query_exists(null)) {
+            console.warn(`Material GNOME : thème introuvable (${file.get_path()})`);
             return;
         }
-        Main.setThemeStylesheet(this._file.get_path());
+        Main.setThemeStylesheet(file.get_path());
         Main.loadTheme();
     }
 
     // Quelqu'un a rechargé le thème du shell sans le nôtre : on le remet
     _keep() {
-        if (!this.active && this._file.query_exists(null))
+        if (!this.loaded && this.file.query_exists(null))
             this._queueReload();
     }
 
@@ -58,6 +73,7 @@ export class MaterialTheme {
     }
 
     destroy() {
+        St.Settings.get().disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._monitor.cancel();
         if (this._reloadId)
@@ -66,7 +82,7 @@ export class MaterialTheme {
         // Verrouillage : l'extension revient au déverrouillage, le thème reste en attendant
         if (Main.sessionMode.isLocked)
             return;
-        if (this.active) {
+        if (this.loaded) {
             Main.setThemeStylesheet(null);
             Main.loadTheme();
         }

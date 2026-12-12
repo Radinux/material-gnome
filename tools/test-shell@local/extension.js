@@ -404,8 +404,27 @@ async function testSettings(ext, move) {
     {
         const St = (await import('gi://St')).default;
         const sheet = () => St.ThemeContext.get_for_stage(global.stage).get_theme()?.application_stylesheet?.get_path() ?? null;
-        const material = p => Boolean(p?.endsWith('/Material-You/gnome-shell/gnome-shell.css'));
+        const material = p => Boolean(p?.includes('/Material-You/gnome-shell/gnome-shell'));
         lines.push(`thème Material You chargé par l'extension : ${material(sheet())}`);
+        // Variante claire ou sombre selon le style, changée tout de suite comme le thème de GNOME
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const scheme = iface.get_string('color-scheme');
+        const islandColor = () => {
+            const c = Main.panel._leftBox.get_theme_node().get_background_color();
+            return (c.red + c.green + c.blue) / 3;
+        };
+        iface.set_string('color-scheme', 'prefer-dark');
+        await wait(1000);
+        const darkSheet = sheet(), darkIsland = islandColor();
+        await shoot('style-sombre');
+        iface.set_string('color-scheme', 'default');
+        await wait(1000);
+        const lightSheet = sheet(), lightIsland = islandColor();
+        await shoot('style-clair');
+        iface.set_string('color-scheme', scheme);
+        await wait(1000);
+        lines.push(`style sombre : ${darkSheet?.split('/').pop()}, îlots foncés (${Math.round(darkIsland)}) : ${Boolean(darkSheet?.endsWith('-dark.css')) && darkIsland < 80}`);
+        lines.push(`style clair : ${lightSheet?.split('/').pop()}, îlots clairs (${Math.round(lightIsland)}) : ${Boolean(lightSheet?.endsWith('-light.css')) && lightIsland > 180}`);
         Main.setThemeStylesheet(null);
         Main.loadTheme();
         await wait(1000);

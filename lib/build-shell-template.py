@@ -1,22 +1,42 @@
 #!/usr/bin/env python3
-"""Construit le modèle matugen du shell à partir du thème sombre par défaut de GNOME installé."""
+"""Construit les modèles matugen du shell, clair et sombre, à partir des thèmes par défaut de GNOME
+installés : gnome-shell-dark.css (couleurs sombres de matugen) et gnome-shell-light.css (couleurs claires ;
+la vue d'ensemble reste sombre comme chez GNOME). L'argument est le chemin du modèle sans variante
+(…/gnome-shell.css) : les deux modèles sont écrits à côté, en -dark.css et -light.css."""
 import re, subprocess, sys
 dst = sys.argv[1]
-css = subprocess.run(["gresource", "extract", "/usr/share/gnome-shell/gnome-shell-theme.gresource",
-                      "/org/gnome/shell/theme/gnome-shell-dark.css"], capture_output=True, text=True, check=True).stdout
-c = lambda role: "{{colors.%s.dark.hex}}" % role
-css = css.replace("-st-accent-fg-color", c("on_primary")).replace("-st-accent-color", c("primary"))
-mapping = {
-    "#ffffff": "on_surface", "#fafafb": "on_surface",
-    "#222226": "surface", "#2e2e33": "surface_container", "#36363a": "surface_container_high",
-    "#38383b": "surface_container_high", "#47474c": "surface_container_highest", "#424247": "surface_container_highest",
-    "#4a4a4f": "surface_container_highest", "#333333": "surface_container_highest",
-    "#56565c": "outline_variant", "#4d4d4d": "outline_variant",
-    "#b2b2b4": "on_surface_variant", "#9b9b9d": "on_surface_variant", "#c01c28": "error",
+
+def extract(variant):
+    return subprocess.run(["gresource", "extract", "/usr/share/gnome-shell/gnome-shell-theme.gresource",
+                           "/org/gnome/shell/theme/gnome-shell-%s.css" % variant],
+                          capture_output=True, text=True, check=True).stdout
+
+def color(role, variant):
+    return "{{colors.%s.%s.hex}}" % (role, variant)
+
+# Couleurs du thème de GNOME → rôles Material You : (rôle, variante de couleurs)
+MAPPINGS = {
+    "dark": {
+        "#ffffff": "on_surface", "#fafafb": "on_surface",
+        "#222226": "surface", "#2e2e33": "surface_container", "#36363a": "surface_container_high",
+        "#38383b": "surface_container_high", "#47474c": "surface_container_highest", "#424247": "surface_container_highest",
+        "#4a4a4f": "surface_container_highest", "#333333": "surface_container_highest",
+        "#56565c": "outline_variant", "#4d4d4d": "outline_variant",
+        "#b2b2b4": "on_surface_variant", "#9b9b9d": "on_surface_variant", "#c01c28": "error",
+    },
+    # Clair : fond et texte inversés ; #ffffff reste (texte blanc de la vue d'ensemble sombre) ;
+    # les gris foncés de la vue d'ensemble (dash, recherche, dossiers) prennent les couleurs sombres
+    "light": {
+        "#fafafb": "surface_container", "#222226": "on_surface",
+        "#ececf0": "surface_container_highest", "#e0e0e1": "surface_container_highest",
+        "#e1e1e7": "surface_container_highest", "#e9e9ea": "surface_container_high",
+        "#cacad4": "outline_variant", "#6b6b6e": "on_surface_variant", "#78787b": "on_surface_variant",
+        "#c01c28": "error",
+        "#2e2e33": ("surface_container", "dark"), "#38383b": ("surface_container_high", "dark"),
+        "#303030": ("surface_container_high", "dark"), "#4d4d4d": ("outline_variant", "dark"),
+    },
 }
-for hexa, role in mapping.items():
-    css = re.sub(re.escape(hexa) + r"\b", c(role), css, flags=re.I)
-css = re.sub(r"(#panel \{\s*background-color: )#000000;", r"\g<1>" + c("surface") + ";", css)
+
 EXTRA = """
 /* ===== Barre du haut Material 3 ===== */
 
@@ -813,7 +833,20 @@ EXTRA = """
 ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
          "PC": "primary_container", "OPC": "on_primary_container",
          "SEC": "secondary_container", "OSEC": "on_secondary_container", "ERR": "error"}
-for key, role in ROLES.items():
-    EXTRA = EXTRA.replace("@%s@" % key, c(role))
-css += EXTRA
-open(dst, "w").write("/* Material You pour GNOME Shell — reconstruit depuis le thème par défaut de GNOME installé */\n" + css)
+
+def build(variant):
+    css = extract(variant)
+    css = css.replace("-st-accent-fg-color", color("on_primary", variant)).replace("-st-accent-color", color("primary", variant))
+    for hexa, role in MAPPINGS[variant].items():
+        role, colors = role if isinstance(role, tuple) else (role, variant)
+        css = re.sub(re.escape(hexa) + r"\b", color(role, colors), css, flags=re.I)
+    css = re.sub(r"(#panel \{\s*background-color: )#000000;", r"\g<1>" + color("surface", variant) + ";", css)
+    extra = EXTRA
+    for key, role in ROLES.items():
+        extra = extra.replace("@%s@" % key, color(role, variant))
+    return ("/* Material You pour GNOME Shell (%s) — reconstruit depuis le thème par défaut de GNOME installé */\n"
+            % ("sombre" if variant == "dark" else "clair")) + css + extra
+
+base = dst[:-len(".css")] if dst.endswith(".css") else dst
+for variant in ("dark", "light"):
+    open("%s-%s.css" % (base, variant), "w").write(build(variant))

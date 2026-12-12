@@ -40,14 +40,14 @@ fond est noté et remis à la désinstallation). Chacun donne sa palette : corai
 | Dépôt | Installé dans | Rôle |
 |---|---|---|
 | `bin/material-you-gnome` | `~/.local/bin/` | Fond d'écran → matugen → post.py → recharge le shell et les applis. `--watch` suit les changements. |
-| `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Construit le modèle du shell depuis le thème sombre de GNOME, plus le CSS Material maison (bloc `EXTRA`). |
+| `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Construit les modèles du shell, clair et sombre, depuis les thèmes clair et sombre de GNOME, plus le CSS Material maison (bloc `EXTRA`). L'extension charge la variante du style choisi et en change dès qu'on change de style. |
 | `lib/post.py` | idem | Accent GNOME, icônes Tela-circle teintées (`Material-You-Tela-<hex>`), palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
 | `tools/` | — | Aperçus hors écran : thème GTK4 (galerie de widgets), shell et dock. |
 | `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | Trois modules indépendants : `panel.js` (barre du haut), `dock.js` (dock), `switcher.js` (Alt+Tab) ; réglages en trois onglets (`prefs.js`). |
 
-Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css`, `~/.themes/Material-You`,
+Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell-{light,dark}.css`, `~/.themes/Material-You`,
 `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`, `~/.cache/material-you`.
 
 ## Applis GTK4 / libadwaita

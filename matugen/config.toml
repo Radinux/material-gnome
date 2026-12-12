@@ -5,9 +5,15 @@
 input_path = '~/.config/matugen/templates/gtk.css'
 output_path = '~/.config/gtk-4.0/gtk.css'
 
-[templates.gnome_shell]
-input_path = '~/.config/matugen/templates/gnome-shell.css'
-output_path = '~/.themes/Material-You/gnome-shell/gnome-shell.css'
+# Shell : variantes claire et sombre (l'extension Material GNOME prend celle du style choisi) ;
+# material-you-gnome copie celle du style courant en gnome-shell.css (User Themes, anciennes versions)
+[templates.gnome_shell_dark]
+input_path = '~/.config/matugen/templates/gnome-shell-dark.css'
+output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-dark.css'
+
+[templates.gnome_shell_light]
+input_path = '~/.config/matugen/templates/gnome-shell-light.css'
+output_path = '~/.themes/Material-You/gnome-shell/gnome-shell-light.css'
 
 [templates.gtk3]
 input_path = '~/.config/matugen/templates/gtk3.css'

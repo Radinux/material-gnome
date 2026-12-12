@@ -15,10 +15,10 @@ apply() {
     path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
     [[ -f "$path" ]] || { echo "fond d'écran introuvable : $path" >&2; return 1; }
 
-    # Reconstruit le modèle du shell si la version de GNOME a changé
+    # Reconstruit les modèles du shell (clair et sombre) si la version de GNOME a changé
     stamp="$DATA/gnome-version"
     ver=$(gnome-shell --version)
-    if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" ]]; then
+    if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" || ! -f "$HOME/.config/matugen/templates/gnome-shell-light.css" ]]; then
         python3 -I "$DATA/build-shell-template.py" "$HOME/.config/matugen/templates/gnome-shell.css" && echo "$ver" > "$stamp"
     fi
 
@@ -32,6 +32,9 @@ apply() {
     local thumb="$HOME/.cache/material-you/wallpaper.png"
     magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "impossible de lire $path" >&2; return 1; }
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
+
+    # Shell : la variante du style courant aussi en gnome-shell.css (User Themes, anciennes versions)
+    cp "$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css" "$HOME/.themes/Material-You/gnome-shell/gnome-shell.css"
 
     # Accent, icônes, palette Ptyxis, thème GTK3 (calculés par post.py)
     out=$(python3 -I "$DATA/post.py" "$mode") || return 1
