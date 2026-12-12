@@ -2,7 +2,7 @@
 # Aperçu du thème GTK4 sans toucher au bureau : compile le modèle matugen avec le fond d'écran
 # actuel, puis rend une galerie de widgets dans un mutter sans écran (--headless), lancé dans
 # sa propre session D-Bus pour ne rien partager avec la session GNOME en cours.
-# Produit widgets-{light,dark}.png et dialogue-{light,dark}.png.
+# Produit {widgets,dialogue,volets}-{light,dark}.png.
 # Usage : tools/apercu-gtk4.sh [dossier de sortie]   (par défaut : $XDG_RUNTIME_DIR/apercu-gtk4)
 set -euo pipefail
 
@@ -36,7 +36,7 @@ done
 [[ -S "$XDG_RUNTIME_DIR/$SOCK" ]] || { echo "mutter n'a pas démarré (voir $OUT/mutter.log)"; exit 1; }  # stderr part dans session.log
 
 status=0
-for scene in widgets dialogue; do
+for scene in widgets dialogue volets; do
     for scheme in light dark; do
         name="$scene-$scheme"
         if WAYLAND_DISPLAY="$SOCK" GDK_BACKEND=wayland GDK_DEBUG=no-portals XDG_CONFIG_HOME="$OUT/config" \

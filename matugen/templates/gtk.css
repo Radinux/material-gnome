@@ -429,8 +429,8 @@ popover > contents {
 floating-sheet > sheet, dialog-host > dialog sheet {
   --md-gap-color: var(--dialog-bg-color);
 }
-.sidebar-pane, .navigation-sidebar {
-  --md-gap-color: var(--sidebar-bg-color);
+.sidebar-pane, .content-pane {
+  --md-gap-color: var(--md-pane-color);
 }
 
 
@@ -682,4 +682,57 @@ toast button.text-button:active {
 calendar > grid > label.day-number:selected,
 calendar > grid > label.day-number:checked {
   border-radius: 9999px;
+}
+
+
+/* ===================================================================
+   Volets (idée reprise du thème Magnetic) : dans les vues partagées
+   (Fichiers, Paramètres…), la fenêtre devient un cadre uni
+   surface_container où se fondent les barres de titre, et la barre
+   latérale comme le contenu deviennent des cartes arrondies posées
+   dedans : la mise en page « liste-détail » de Material 3.
+   =================================================================== */
+.sidebar-pane, .content-pane {
+  --md-pane-color: var(--md-surface-container-lowest);
+  /* les vues (listes, grilles d'icônes) laissent voir la carte : GTK ne sait pas rogner
+     un enfant aux coins arrondis en CSS, un fond plein ferait des coins carrés */
+  --view-bg-color: transparent;
+  background-color: var(--md-surface-container);
+  color: var(--md-on-surface);
+  box-shadow: none;
+}
+.sidebar-pane:backdrop, .content-pane:backdrop {
+  background-color: var(--md-surface-container);
+}
+/* Volets imbriqués (vues à trois colonnes) : un seul cadre */
+.sidebar-pane .sidebar-pane, .sidebar-pane .content-pane,
+.content-pane .sidebar-pane, .content-pane .content-pane {
+  background-color: transparent;
+}
+
+/* Barres de titre et barres du bas fondues dans le cadre */
+.sidebar-pane toolbarview > revealer.top-bar, .sidebar-pane toolbarview > revealer.bottom-bar,
+.content-pane toolbarview > revealer.top-bar, .content-pane toolbarview > revealer.bottom-bar,
+.sidebar-pane headerbar, .content-pane headerbar {
+  background: none;
+  box-shadow: none;
+}
+
+/* Les cartes : le contenu de chaque AdwToolbarView du volet */
+.sidebar-pane toolbarview > :not(revealer),
+.content-pane toolbarview > :not(revealer) {
+  margin: 0 8px 8px;
+  border-radius: 16px;
+  background-color: var(--md-pane-color);
+}
+/* Un AdwToolbarView dans une carte ne refait pas de carte */
+.sidebar-pane toolbarview toolbarview > :not(revealer),
+.content-pane toolbarview toolbarview > :not(revealer) {
+  margin: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+/* La barre latérale ne peint pas de fond par-dessus sa carte */
+.sidebar-pane .navigation-sidebar {
+  background-color: transparent;
 }

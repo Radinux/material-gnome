@@ -7,6 +7,7 @@ Affiche des affectations shell (ACCENT=…, ICONS=…, GTK3=…) que le script p
 import colorsys
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -43,17 +44,58 @@ if ss < 0.22:
 else:
     accent = min(ACCENTS, key=lambda k: hue_dist(sh, hsv(ACCENTS[k])[0]))
 
-# 2. Variante Reversal correspondante (repli sur la plus proche installée)
-REVERSAL = {"blue": "blue", "teal": "cyan", "green": "green", "yellow": "orange", "orange": "orange",
-            "red": "red", "pink": "pink", "purple": "purple", "slate": "grey"}
-ICON_DIRS = [os.path.expanduser("~/.local/share/icons"), "/usr/share/icons"]
-order = [accent] + sorted(ACCENTS, key=lambda k: hue_dist(sh, hsv(ACCENTS[k])[0])) + ["slate"]
-icons = None
-for a in order:
-    name = "Reversal-" + REVERSAL[a] + ("-dark" if mode == "dark" else "")
-    if any(os.path.isdir(os.path.join(d, name)) for d in ICON_DIRS):
-        icons = name
-        break
+# 2. Icônes Tela-circle teintées avec la couleur primary M3 (installées par install.sh du dépôt)
+#    Chaque teinte est un thème « Material-You-Tela-<hex> » ; changer de nom recharge les icônes en direct.
+ICONS_HOME = os.path.join(HOME, ".local/share/icons")
+TELA_SRC = os.path.join(HOME, ".local/share/material-you-gnome/tela-circle")
+TELA_NAME = "Material-You-Tela"
+
+
+def tela_color(theme):
+    """Teinte hexadécimale d'un thème Material-You-Tela-<hex>[-light|-dark], sinon None."""
+    if not theme.startswith(TELA_NAME + "-"):
+        return None
+    return theme[len(TELA_NAME) + 1:][:6]
+
+
+def tela_icons():
+    if not os.path.isfile(os.path.join(TELA_SRC, "install.sh")):
+        return None
+    color = pal["light"]["primary"].lstrip("#").lower()  # ton 40 : assez saturé pour les dossiers
+    base = "%s-%s" % (TELA_NAME, color)
+    # Le script de Tela installe la base, puis -light, puis -dark : -dark présent = installation complète
+    if not os.path.isdir(os.path.join(ICONS_HOME, base + "-dark")):
+        try:
+            subprocess.run(["bash", os.path.join(TELA_SRC, "install.sh"), "-n", TELA_NAME, "-d", ICONS_HOME, color],
+                           cwd=TELA_SRC, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        except (OSError, subprocess.CalledProcessError):
+            return None
+    # Ménage des anciennes teintes, sauf celle encore active (elle partira au prochain passage)
+    try:
+        active = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"],
+                                capture_output=True, text=True).stdout.strip().strip("'")
+    except OSError:
+        active = ""
+    for d in os.listdir(ICONS_HOME):
+        c = tela_color(d)
+        if c and c != color and c != tela_color(active):
+            shutil.rmtree(os.path.join(ICONS_HOME, d), ignore_errors=True)
+    return base + ("-dark" if mode == "dark" else "")
+
+
+def reversal_icons():
+    """Repli si Tela n'est pas disponible : variante Reversal la plus proche de l'accent."""
+    variants = {"blue": "blue", "teal": "cyan", "green": "green", "yellow": "orange", "orange": "orange",
+                "red": "red", "pink": "pink", "purple": "purple", "slate": "grey"}
+    order = [accent] + sorted(ACCENTS, key=lambda k: hue_dist(sh, hsv(ACCENTS[k])[0])) + ["slate"]
+    for a in order:
+        name = "Reversal-" + variants[a] + ("-dark" if mode == "dark" else "")
+        if any(os.path.isdir(os.path.join(d, name)) for d in (ICONS_HOME, "/usr/share/icons")):
+            return name
+    return None
+
+
+icons = tela_icons() or reversal_icons()
 
 # 3. Palette Ptyxis (clair + sombre), couleurs ANSI harmonisées vers la teinte source
 BASE = {1: 0.0, 2: 120 / 360, 3: 48 / 360, 4: 215 / 360, 5: 300 / 360, 6: 185 / 360}

@@ -2,7 +2,7 @@
 
 Thème Material You (Material 3) dynamique pour GNOME 51 : les couleurs sont tirées du fond d'écran par
 [matugen](https://github.com/InioX/matugen) et appliquées au shell, aux applis GTK4/libadwaita et GTK3,
-aux icônes Reversal et au terminal Ptyxis.
+aux icônes Tela-circle (teintées avec la couleur primary) et au terminal Ptyxis.
 
 ## Installation
 
@@ -14,7 +14,7 @@ Le script remplace les fichiers installés par des liens symboliques vers ce dé
 le dépôt, puis de relancer `material-you-gnome` (ou de changer de fond d'écran).
 
 Dépendances : `matugen`, `magick` (ImageMagick), `python3`, `adw-gtk3`, les extensions User Themes et
-Dash to Dock, et les icônes Reversal (facultatives).
+Dash to Dock, `git` (install.sh télécharge Tela-circle, figé sur une version relue).
 
 ## Contenu
 
@@ -22,7 +22,7 @@ Dash to Dock, et les icônes Reversal (facultatives).
 |---|---|---|
 | `bin/material-you-gnome` | `~/.local/bin/` | Fond d'écran → matugen → post.py → recharge le shell et les applis. `--watch` suit les changements. |
 | `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Construit le modèle du shell depuis le thème sombre de GNOME, plus le CSS Material maison (bloc `EXTRA`). |
-| `lib/post.py` | idem | Accent GNOME, variante d'icônes, palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
+| `lib/post.py` | idem | Accent GNOME, icônes Tela-circle teintées (`Material-You-Tela-<hex>`), palette Ptyxis, thème GTK3 en deux copies a/b (recharge à chaud). |
 | `matugen/` | `~/.config/matugen/` | Configuration et modèles matugen (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Lance `material-you-gnome --watch` avec la session. |
 | `tools/` | — | Aperçu hors écran du thème GTK4 (galerie de widgets). |
@@ -37,7 +37,9 @@ Fichiers générés, hors dépôt : `~/.config/matugen/templates/gnome-shell.css
 pour le clair et le sombre, les branche sur les variables de libadwaita, puis redessine les composants :
 boutons en pilule, bascules en secondary_container, interrupteurs M3, cases 18 px, curseurs à poignée en
 barre, champs remplis, listes de préférences en segments séparés, barre latérale et onglets à indicateur
-pilule, dialogues à coins de 28 px, info-bulles et toasts sur inverse_surface.
+pilule, dialogues à coins de 28 px, info-bulles et toasts sur inverse_surface. Dans les vues partagées
+(Fichiers, Paramètres…), la barre latérale et le contenu sont des cartes posées dans un cadre uni,
+idée reprise du thème Magnetic (mise en page « liste-détail » M3).
 
 Attention : GTK charge ce fichier avec la priorité « utilisateur », qui passe avant libadwaita quelle que
 soit la spécificité. Une règle large écrase aussi les cas particuliers d'Adwaita, qu'il faut redonner
@@ -46,7 +48,7 @@ soit la spécificité. Une règle large écrase aussi les cas particuliers d'Adw
 Aperçu sans toucher au bureau (mutter sans écran, dans une session D-Bus à part) :
 
 ```sh
-tools/apercu-gtk4.sh            # → $XDG_RUNTIME_DIR/apercu-gtk4/{widgets,dialogue}-{light,dark}.png
+tools/apercu-gtk4.sh            # → $XDG_RUNTIME_DIR/apercu-gtk4/{widgets,dialogue,volets}-{light,dark}.png
 material-you-gnome              # puis appliquer pour de vrai
 ```
 

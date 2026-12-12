@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Galerie de widgets libadwaita rendue hors écran dans un PNG.
 
-Usage : galerie-gtk4.py <light|dark> <sortie.png> [widgets|dialogue]
+Usage : galerie-gtk4.py <light|dark> <sortie.png> [widgets|dialogue|volets]
 Lancé par apercu-gtk4.sh (backend broadway, gtk.css de test via XDG_CONFIG_HOME).
 """
 import sys
@@ -198,13 +198,52 @@ def render(widget, paintable):
     tex.save_to_png(OUT)
 
 
+def build_panes():
+    """Vue partagée façon Fichiers : barre latérale + contenu, chacun dans un AdwToolbarView."""
+    def toolbar(child, title):
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar(title_widget=Adw.WindowTitle(title=title))
+        tv.add_top_bar(hb)
+        tv.set_content(child)
+        return tv
+
+    sidebar = Gtk.ListBox()
+    sidebar.add_css_class("navigation-sidebar")
+    for icon, lbl in (("document-open-recent-symbolic", "Récents"), ("starred-symbolic", "Favoris"),
+                      ("user-home-symbolic", "Dossier personnel"), ("folder-documents-symbolic", "Documents"),
+                      ("folder-download-symbolic", "Téléchargements"), ("folder-music-symbolic", "Musique"),
+                      ("user-trash-symbolic", "Corbeille")):
+        sidebar.append(Gtk.ListBoxRow(child=hbox(Gtk.Image(icon_name=icon), Gtk.Label(label=lbl))))
+    sidebar.select_row(sidebar.get_row_at_index(2))
+
+    page = Adw.PreferencesPage()
+    group = Adw.PreferencesGroup(title="Comptes", description="Services en ligne connectés")
+    for t, sub in (("Nextcloud", "nuage.exemple.fr"), ("Courriel", "IMAP et SMTP"), ("Agenda", "CalDAV")):
+        group.add(Adw.ActionRow(title=t, subtitle=sub, activatable=True))
+    page.add(group)
+    group2 = Adw.PreferencesGroup(title="Options")
+    group2.add(Adw.SwitchRow(title="Synchroniser", active=True))
+    scale_row = Adw.ActionRow(title="Volume")
+    sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+    sc.set_value(60)
+    sc.set_size_request(200, -1)
+    scale_row.add_suffix(sc)
+    group2.add(scale_row)
+    page.add(group2)
+
+    split = Adw.OverlaySplitView(sidebar=toolbar(Gtk.ScrolledWindow(child=sidebar), "Fichiers"),
+                                 content=toolbar(page, "Comptes en ligne"))
+    split.set_min_sidebar_width(240)
+    return split
+
+
 def on_activate(app):
     # Hors écran, les animations (ouverture des dialogues, toasts) ne progressent pas
     Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
     Adw.StyleManager.get_default().set_color_scheme(
         Adw.ColorScheme.FORCE_DARK if SCHEME == "dark" else Adw.ColorScheme.FORCE_LIGHT)
     win = Adw.ApplicationWindow(application=app, default_width=960, default_height=840)
-    content = build()
+    content = build_panes() if SCENE == "volets" else build()
     if SCENE == "dialogue":
         # Dialogues et toasts sont dessinés dans la fenêtre : on rend tout l'intérieur
         overlay = Adw.ToastOverlay(child=content)

@@ -47,6 +47,19 @@ for pair in "${LINKS[@]}"; do
     link "${pair%%|*}" "${pair#*|}"
 done
 
+# Icônes Tela-circle : sources figées sur une version relue, teintées ensuite par post.py
+TELA_URL="https://github.com/vinceliuice/Tela-circle-icon-theme.git"
+TELA_COMMIT="ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69"
+TELA_DIR="$DATA/tela-circle"
+if [[ "$(git -C "$TELA_DIR" rev-parse HEAD 2>/dev/null)" != "$TELA_COMMIT" ]]; then
+    echo "Téléchargement de Tela-circle ($TELA_COMMIT)…"
+    rm -rf "$TELA_DIR"
+    git init -q "$TELA_DIR"
+    git -C "$TELA_DIR" fetch -q --depth 1 "$TELA_URL" "$TELA_COMMIT"
+    git -C "$TELA_DIR" checkout -q FETCH_HEAD
+fi
+echo "  ok      Tela-circle $(git -C "$TELA_DIR" rev-parse --short HEAD)"
+
 # Réglages dont le thème a besoin (anciennes valeurs dans docs/settings-backup.txt)
 dconf write /org/gnome/shell/extensions/dash-to-dock/apply-custom-theme false
 gnome-extensions enable user-theme@gnome-shell-extensions.gcampax.github.com 2>/dev/null || true

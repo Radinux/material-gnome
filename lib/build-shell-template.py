@@ -57,18 +57,6 @@ EXTRA = """
   background-gradient-direction: none;
 }
 
-/* Boutons de la barre moins rembourrés sur les côtés (GNOME : 12 px) */
-#panel .panel-button {
-  -natural-hpadding: 8px;
-  -minimum-hpadding: 4px;
-}
-/* Status Tray (icônes épinglées) : garder ses 2 px, sinon la règle au-dessus, plus spécifique
-   que sa feuille de style, élargit ses boutons et ses icônes disparaissent */
-#panel .panel-button.status-tray-button {
-  -natural-hpadding: 2px;
-  -minimum-hpadding: 2px;
-}
-
 /* Calques d'état M3 : survol 8 %, appui 12 %, menu ouvert en secondary_container */
 #panel .panel-button:hover, #panel .panel-button:focus {
   box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
@@ -115,7 +103,7 @@ EXTRA = """
   color: @OSEC@;
   margin: 4px 1px 4px 4px;
   border-radius: 999px;
-  -natural-hpadding: 8px;
+  -natural-hpadding: 10px;
   -minimum-hpadding: 6px;
 }
 #panel #panelCenter .panel-button:hover, #panel #panelCenter .panel-button:focus {
@@ -141,7 +129,7 @@ EXTRA = """
   color: @OSEC@;
   margin: 4px 1px 4px 4px;
   border-radius: 999px;
-  -natural-hpadding: 8px;
+  -natural-hpadding: 10px;
   -minimum-hpadding: 6px;
 }
 #panel #panelLeft .panel-button:hover, #panel #panelLeft .panel-button:focus {
