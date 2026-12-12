@@ -344,6 +344,13 @@ EXTRA = """
   width: 16px;
   background-color: @P@;
 }
+/* Glisser-déposer : emplacement où l'icône tombera, de la taille d'une icône */
+.material-dock-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background-color: st-transparentize(@OS@, 0.88);
+}
 /* Aperçus des fenêtres au survol */
 .material-dock-preview {
   background-color: @SCHG@;

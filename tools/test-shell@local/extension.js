@@ -17,6 +17,60 @@ async function shoot(name) {
     stream.close(null);
 }
 
+// Glisse une icône du dock jusqu'à x (en petits pas, comme une vraie souris), puis lâche
+async function drag(icon, toX, move, pointer, shotName = null) {
+    const [ix, iy] = icon.get_transformed_position();
+    const y = iy + icon.height / 2;
+    move(ix + icon.width / 2, y);
+    await wait(300);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(100);
+    const fromX = ix + icon.width / 2;
+    const steps = 20;
+    for (let i = 1; i <= steps; i++) {
+        move(fromX + (toX - fromX) * i / steps, y - 4);
+        await wait(40);
+    }
+    await wait(400);
+    if (shotName)
+        await shoot(shotName);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(800);
+}
+
+async function testDrag(dock, move, pointer) {
+    const favs = () => global.settings.get_strv('favorite-apps');
+    const before = favs();
+    const lines = [`favoris avant : ${before.slice(0, 5).join(' ')} …`];
+
+    // 1. Premier favori déposé entre le 3e et le 4e
+    const first = dock.icons().find(i => i.app.get_id() === before[0]);
+    const third = dock.icons().find(i => i.app.get_id() === before[2]);
+    const fourth = dock.icons().find(i => i.app.get_id() === before[3]);
+    const [x3] = third.get_transformed_position();
+    const [x4] = fourth.get_transformed_position();
+    await drag(first, (x3 + third.width / 2 + x4 + fourth.width / 2) / 2, move, pointer, 'glisser');
+    const after1 = favs();
+    const expected1 = [before[1], before[2], before[0], ...before.slice(3)];
+    lines.push(`favoris après : ${after1.slice(0, 5).join(' ')} …`);
+    lines.push(`1er favori déplacé après le 3e : ${JSON.stringify(after1) === JSON.stringify(expected1)}`);
+
+    // 2. Appli ouverte non épinglée déposée tout à gauche : épinglée en tête
+    const loose = dock.icons().find(i => !after1.includes(i.app.get_id()));
+    if (loose) {
+        const [x0] = dock.icons()[0].get_transformed_position();
+        await drag(loose, x0 - 10, move, pointer);
+        const after2 = favs();
+        lines.push(`${loose.app.get_id()} épinglée en tête : ${after2[0] === loose.app.get_id() && after2.length === after1.length + 1}`);
+    }
+    lines.push(`icônes toutes visibles après : ${dock.icons().every(i => i.visible)}`);
+    lines.push(`emplacement vide retiré : ${dock._placeholder === null}`);
+    const order = dock._box.get_children().map(c => c.app?.get_id()).filter(Boolean);
+    lines.push(`ordre du dock = favoris : ${JSON.stringify(order.slice(0, favs().length)) === JSON.stringify(favs())}`);
+    GLib.file_set_contents(`${OUT}/glisser.txt`, lines.join('\n') + '\n');
+    await shoot('apres-glisser');
+}
+
 async function run() {
     try {
         // Pointeur virtuel. Le mouvement absolu se perd sans écran, et les grands sauts hors de
@@ -76,6 +130,8 @@ async function run() {
             GLib.file_set_contents(`${OUT}/lanceur.txt`,
                 `grille ouverte par le lanceur : ${apps}\nrefermée au 2e clic : ${!Main.overview.visible}\n`);
         }
+        if (dock)
+            await testDrag(dock, move, pointer);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }

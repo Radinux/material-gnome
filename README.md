@@ -67,12 +67,15 @@ s'arrêtent au-dessus, et il se cache en plein écran. Le dash de la vue d'ensem
 - Clic : lance l'appli, ou passe à sa fenêtre ; sur l'appli au premier plan, réduit sa fenêtre (ou passe
   à la suivante s'il y en a plusieurs). Ctrl+clic ou clic du milieu : nouvelle fenêtre.
 - Clic droit : menu de l'appli (épingler/retirer des favoris, fenêtres, actions).
+- Glisser-déposer : réordonne les favoris (un emplacement vide montre où l'icône tombera). Une appli
+  ouverte non épinglée, ou une appli glissée depuis la grille, est épinglée là où on la lâche.
 
 Aperçu sans toucher au bureau (GNOME Shell sans écran, D-Bus et réglages à part ; l'extension
-`tools/test-shell@local` ouvre deux applis, survole une icône avec un pointeur virtuel et clique le lanceur) :
+`tools/test-shell@local` ouvre deux applis, puis avec un pointeur virtuel survole une icône, clique le lanceur et glisse des
+icônes ; les favoris modifiés restent dans les réglages temporaires) :
 
 ```sh
-tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,nom,grille}.png
+tools/apercu-shell.sh           # → $XDG_RUNTIME_DIR/apercu-shell/{bureau,apercus,nom,grille,glisser}.png + *.txt
 ```
 
 GNOME Shell ne recharge pas le code d'une extension déjà chargée : après une modification de

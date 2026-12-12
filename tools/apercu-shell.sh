@@ -2,7 +2,8 @@
 # Aperçu du thème GNOME Shell et de Material Panel (barre, dock, aperçus de fenêtres) sans
 # toucher à la session : GNOME Shell sans écran, bus D-Bus privé, réglages dans un fichier
 # temporaire (GSETTINGS_BACKEND=keyfile). Captures dans le dossier donné ou
-# $XDG_RUNTIME_DIR/apercu-shell : bureau.png, apercus.png, nom.png, grille.png.
+# $XDG_RUNTIME_DIR/apercu-shell : bureau.png, apercus.png, nom.png, grille.png, glisser.png,
+# apres-glisser.png, et les résultats des tests de survol, du lanceur et du glisser-déposer (*.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$XDG_RUNTIME_DIR/apercu-shell}
@@ -42,7 +43,7 @@ unset WAYLAND_DISPLAY DISPLAY
 dbus-run-session -- bash -c '
   gnome-shell --headless --no-x11 --wayland-display=apercu-shell-$$ --virtual-monitor 1600x900 >"'"$out"'/journal.txt" 2>&1 &
   pid=$!
-  for _ in $(seq 60); do [[ -e "'"$out"'/fini" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 90); do [[ -e "'"$out"'/fini" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
   kill $pid 2>/dev/null; wait $pid 2>/dev/null || true'
 ls "$out"
 grep -i "material\|test-shell\|JS ERROR\|error" "$out/journal.txt" | grep -v "^$" | head -20 || true

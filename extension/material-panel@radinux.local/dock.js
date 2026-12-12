@@ -1,9 +1,11 @@
 // Dock Material You façon étagère ChromeOS, mais flottant : bouton lanceur à gauche,
-// applis (favoris puis applis ouvertes) centrées, aperçus des fenêtres au survol.
+// applis (favoris puis applis ouvertes) centrées, aperçus des fenêtres au survol,
+// glisser-déposer pour réordonner les favoris (ou épingler une appli venue de la grille).
 // Il réserve sa place en bas de l'écran : les fenêtres maximisées s'arrêtent au-dessus.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -11,6 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 
 const ICON_SIZE = 36;
 const PREVIEW_WIDTH = 224;
@@ -32,7 +35,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         super._init(app, {
             setSizeManually: true,
             showLabel: false,
-            isDraggable: false,
+            isDraggable: true,
             popupMenuSide: St.Side.BOTTOM,
         });
         this.add_style_class_name('material-dock-icon');
@@ -42,6 +45,26 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
             if (open)
                 previews.close();
         });
+    }
+
+    // Glisser-déposer : l'icône garde sa taille (pas l'effet de la grille d'applis) et laisse
+    // le dock décider où la poser
+    getDragActor() {
+        return this.app.create_icon_texture(ICON_SIZE);
+    }
+
+    scaleAndFade() {
+    }
+
+    undoScaleAndFade() {
+    }
+
+    handleDragOver() {
+        return DND.DragMotionResult.CONTINUE;
+    }
+
+    acceptDrop() {
+        return false;
     }
 
     // Comme l'étagère ChromeOS : un clic sur l'appli au premier plan la réduit
@@ -300,6 +323,14 @@ export class MaterialDock {
 
         this.previews = new Previews(this);
 
+        // Glisser-déposer : le dock entier est la cible ; un emplacement vide montre où l'icône
+        // tombera, et l'icône déplacée disparaît de sa place d'origine pendant le glissement
+        this.bar._delegate = this;
+        this._placeholder = null;
+        this._dragSource = null;
+        this._dropPos = -1;
+        this._dragMonitor = {dragMotion: event => this._onDragMotion(event)};
+
         Main.layoutManager.addChrome(this.actor, {affectsStruts: true, trackFullscreen: true});
 
         // Le dash de la vue d'ensemble ferait doublon
@@ -321,6 +352,10 @@ export class MaterialDock {
             },
             'hidden', () => this._syncLauncher(), this);
         Main.overview.dash.showAppsButton.connectObject('notify::checked', () => this._syncLauncher(), this);
+        Main.overview.connectObject(
+            'item-drag-begin', () => this._onItemDragBegin(),
+            'item-drag-end', () => this._onItemDragEnd(),
+            'item-drag-cancelled', () => this._onItemDragEnd(), this);
         this.actor.connect('notify::height', () => this._reposition());
 
         this._redisplay();
@@ -331,7 +366,109 @@ export class MaterialDock {
         return [...this._icons.values()];
     }
 
+    _onItemDragBegin() {
+        this.previews.close();
+        DND.addDragMonitor(this._dragMonitor);
+    }
+
+    _onItemDragEnd() {
+        DND.removeDragMonitor(this._dragMonitor);
+        this._clearPlaceholder();
+    }
+
+    // Le pointeur a quitté le dock : on referme l'emplacement et on rend l'icône à sa place
+    _onDragMotion(event) {
+        if (this._placeholder && !this.bar.contains(event.targetActor))
+            this._clearPlaceholder();
+        return DND.DragMotionResult.CONTINUE;
+    }
+
+    _clearPlaceholder() {
+        this._placeholder?.destroy();
+        this._placeholder = null;
+        this._dropPos = -1;
+        if (this._dragSource && !this._dragSource._destroyed)
+            this._dragSource.show();
+        this._dragSource = null;
+    }
+
+    _canPin(app) {
+        return app && !app.is_window_backed() && global.settings.is_writable('favorite-apps');
+    }
+
+    handleDragOver(source, _actor, x, _y, _time) {
+        const app = source?.app;
+        if (!this._canPin(app))
+            return DND.DragMotionResult.NO_DROP;
+
+        // L'icône glissée, si elle vient du dock, laisse sa place à l'emplacement vide
+        const ownIcon = this._icons.get(app.get_id());
+        if (ownIcon && ownIcon === source && this._dragSource !== source) {
+            this._dragSource = source;
+            source.hide();
+        }
+
+        // Position parmi les favoris (sans l'appli glissée) : nombre de favoris dont le centre
+        // est à gauche du pointeur. Les applis ouvertes non épinglées restent après.
+        const favorites = AppFavorites.getAppFavorites().getFavorites().filter(a => a !== app);
+        const favIcons = favorites.map(a => this._icons.get(a.get_id())).filter(Boolean);
+        const [barX] = this.bar.get_transformed_position();
+        const pointerX = barX + x;
+        let pos = 0;
+        for (const icon of favIcons) {
+            const [iconX] = icon.get_transformed_position();
+            if (iconX + icon.width / 2 < pointerX)
+                pos++;
+        }
+
+        if (pos !== this._dropPos || !this._placeholder) {
+            this._dropPos = pos;
+            const animate = !this._placeholder;
+            if (!this._placeholder) {
+                this._placeholder = new St.Widget({style_class: 'material-dock-placeholder'});
+                this._box.add_child(this._placeholder);
+            }
+            // Avant le favori qui suivra, sinon avant la première appli non épinglée
+            const after = favIcons[pos] ?? this._box.get_children().find(c =>
+                c !== this._placeholder && c.visible && !favorites.includes(c.app));
+            this._box.remove_child(this._placeholder);
+            const index = after ? this._box.get_children().indexOf(after) : this._box.get_n_children();
+            this._box.insert_child_at_index(this._placeholder, index);
+            if (animate) {
+                this._placeholder.scale_x = 0;
+                this._placeholder.ease({scale_x: 1, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            }
+        }
+        return ownIcon && AppFavorites.getAppFavorites().isFavorite(app.get_id())
+            ? DND.DragMotionResult.MOVE_DROP
+            : DND.DragMotionResult.COPY_DROP;
+    }
+
+    acceptDrop(source, _actor, _x, _y, _time) {
+        const app = source?.app;
+        if (!this._canPin(app) || this._dropPos < 0)
+            return false;
+        const id = app.get_id();
+        const pos = this._dropPos;
+        const appFavorites = AppFavorites.getAppFavorites();
+        this._clearPlaceholder();
+        global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            if (appFavorites.isFavorite(id))
+                appFavorites.moveFavoriteToPos(id, pos);
+            else
+                appFavorites.addFavoriteAtPos(id, pos);
+            return GLib.SOURCE_REMOVE;
+        });
+        return true;
+    }
+
     _redisplay() {
+        // Un emplacement de dépôt fausserait les positions ; il revient au mouvement suivant
+        if (this._placeholder) {
+            this._placeholder.destroy();
+            this._placeholder = null;
+            this._dropPos = -1;
+        }
         const favorites = AppFavorites.getAppFavorites().getFavorites();
         const apps = [...favorites];
         for (const app of Shell.AppSystem.get_default().get_running()) {
@@ -344,6 +481,7 @@ export class MaterialDock {
             if (!ids.includes(id)) {
                 if (this.previews._icon === icon)
                     this.previews.close();
+                icon._destroyed = true;
                 icon.destroy();
                 this._icons.delete(id);
             }
@@ -389,6 +527,8 @@ export class MaterialDock {
     }
 
     destroy() {
+        DND.removeDragMonitor(this._dragMonitor);
+        this._clearPlaceholder();
         Shell.AppSystem.get_default().disconnectObject(this);
         AppFavorites.getAppFavorites().disconnectObject(this);
         Shell.WindowTracker.get_default().disconnectObject(this);
