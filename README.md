@@ -108,6 +108,9 @@ calques d'état, sous-menus tonaux. OSD (volume, luminosité) et sélecteur d'es
 surface_container_high, jauge épaisse primary ; le dock les remonte au-dessus de lui (translation, pour
 ne pas écraser le rayon que Blur my Shell écrit dans leur style).
 
+Le dock donne à chaque fenêtre la position de son icône (icon geometry de Mutter, comme Dash to Dock) :
+la réduction de GNOME et Compiz alike magic lamp plongent dans la bonne icône, même dock masqué.
+
 ## Alt+Tab
 
 Material GNOME reprend Alt+Tab et Super+Tab (et la bascule entre fenêtres) : sélecteur de fenêtres à

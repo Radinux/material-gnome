@@ -206,6 +206,22 @@ async function testSettings(ext, move) {
         lines.push(`marge des icônes 6 → 2 : case ${w6} → ${w2} px : ${w6 === 60 && w2 === 52}`);
     }
 
+    // Position de l'icône de chaque fenêtre (icon geometry) = son icône du dock :
+    // c'est là que plongent la réduction de GNOME et Compiz alike magic lamp
+    const geometryMatches = () => dock.icons().filter(i => i.app.get_windows().length).every(i => {
+        const [x, y] = i.get_transformed_position();
+        const [w, h] = i.get_transformed_size();
+        return i.app.get_windows().every(win => {
+            const [ok, r] = win.get_icon_geometry();
+            return ok && Math.abs(r.x - x) <= 1 && Math.abs(r.y - (y - dock.bar.translation_y)) <= 1 &&
+                Math.abs(r.width - w) <= 1 && Math.abs(r.height - h) <= 1;
+        });
+    });
+    {
+        const [ok, r] = global.display.focus_window.get_icon_geometry();
+        lines.push(`réduction vers l'icône du dock (${ok ? `${r.x},${r.y} ${r.width}×${r.height}` : 'aucune'}) : ${ok && geometryMatches()}`);
+    }
+
     move(800, 300);
     settings.set_string('dock-autohide', 'intellihide');
     await wait(800);
@@ -214,6 +230,7 @@ async function testSettings(ext, move) {
     setMaximized(win, true);
     await wait(1500);
     lines.push(`fenêtre maximisée : dock caché : ${!dock.actor.visible}`);
+    lines.push(`dock caché : la réduction vise toujours l'icône (dock sorti) : ${geometryMatches()}`);
     await shoot('masque');
     move(800, global.stage.height - 1);
     await wait(800);

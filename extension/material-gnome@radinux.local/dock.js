@@ -7,6 +7,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Mtk from 'gi://Mtk';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -42,6 +43,8 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         this.add_style_class_name('material-dock-icon');
         this._dock = dock;
         this.icon.setIconSize(dock.iconSize);
+        // L'icône bouge (ajout, retrait, glisser-déposer, taille) : les fenêtres doivent le savoir
+        this.connect('notify::allocation', () => dock.queueIconGeometry());
         this.syncPadding();
         this.connect('notify::hover', () => dock.previews.sync());
         this.connect('menu-state-changed', (_icon, open) => {
@@ -302,6 +305,7 @@ export class MaterialDock {
         this._overlap = false;     // une fenêtre chevauche le dock (masquage « intelligent »)
         this._hideTimeoutId = 0;
         this._overlapLaterId = 0;
+        this._geometryLaterId = 0;
         this._windowSignals = new Map();
         this._shown = true;
 
@@ -384,7 +388,9 @@ export class MaterialDock {
             'installed-changed', () => this._redisplay(),
             'app-state-changed', () => this._redisplay(), this);
         AppFavorites.getAppFavorites().connectObject('changed', () => this._redisplay(), this);
-        Shell.WindowTracker.get_default().connectObject('notify::focus-app', () => this._syncFocus(), this);
+        Shell.WindowTracker.get_default().connectObject(
+            'notify::focus-app', () => this._syncFocus(),
+            'tracked-windows-changed', () => this.queueIconGeometry(), this);
         global.workspace_manager.connectObject('active-workspace-changed', () => this.previews.close(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this._reposition(), this);
         Main.overview.connectObject(
@@ -925,6 +931,37 @@ export class MaterialDock {
             }
         });
         this._syncFocus();
+        this.queueIconGeometry();
+    }
+
+    // Position de l'icône de chaque fenêtre (icon geometry de Mutter) : la réduction y plonge.
+    // Utilisée par l'animation de GNOME, par Compiz alike magic lamp, comme avec Dash to Dock.
+    // Calculée dock sorti (sans la translation du masquage automatique).
+    queueIconGeometry() {
+        if (this._geometryLaterId)
+            return;
+        this._geometryLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._geometryLaterId = 0;
+            this._syncIconGeometry();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _syncIconGeometry() {
+        for (const icon of this._icons.values()) {
+            if (!icon.get_stage())
+                continue;
+            const [x, y] = icon.get_transformed_position();
+            const [width, height] = icon.get_transformed_size();
+            const rect = new Mtk.Rectangle({
+                x: Math.round(x),
+                y: Math.round(y - this.bar.translation_y),
+                width: Math.round(width),
+                height: Math.round(height),
+            });
+            for (const win of icon.app.get_windows())
+                win.set_icon_geometry(rect);
+        }
     }
 
     _syncFocus() {
@@ -989,6 +1026,10 @@ export class MaterialDock {
             GLib.source_remove(this._hideTimeoutId);
         if (this._overlapLaterId)
             global.compositor.get_laters().remove(this._overlapLaterId);
+        if (this._geometryLaterId)
+            global.compositor.get_laters().remove(this._geometryLaterId);
+        for (const actor of global.get_window_actors())
+            actor.meta_window.set_icon_geometry(null);
         for (const win of [...this._windowSignals.keys()])
             this._unwatchWindow(win);
         this.settings.disconnectObject(this);
