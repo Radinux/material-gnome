@@ -436,7 +436,16 @@ export class MaterialDock {
         this.actor.connect('notify::height', () => {
             this._reposition();
             this._syncOverviewSpace();
+            this._liftPopups();
         });
+        // OSD et sélecteur d'espaces de travail : créés à la demande dans uiGroup
+        Main.uiGroup.connectObject('child-added', (_group, actor) => {
+            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                this._liftPopup(actor);
+                return GLib.SOURCE_REMOVE;
+            });
+        }, this);
+        this._liftPopups();
 
         this._syncShape();
         this._redisplay();
@@ -936,6 +945,28 @@ export class MaterialDock {
             this._launcher.remove_style_pseudo_class('checked');
     }
 
+    // GNOME place l'OSD (volume, luminosité…) et le sélecteur d'espaces de travail à 4em du bas de
+    // l'écran, sans compter le dock : on les remonte au-dessus de lui. Par translation, pas par le
+    // style : Blur my Shell écrit son rayon dans le style en ligne de ces fenêtres.
+    _popupParts(actor) {
+        if (actor._hbox?.has_style_class_name?.('osd-window'))
+            return [[actor, actor._hbox]];
+        return actor.get_children().filter(c => c._list?.has_style_class_name?.('workspace-switcher'))
+            .map(c => [c, c._list]);
+    }
+
+    _liftPopup(actor, restore = false) {
+        for (const [part, box] of this._popupParts(actor)) {
+            const margin = box.get_theme_node().get_margin(St.Side.BOTTOM);
+            part.translation_y = restore ? 0 : -Math.max(0, Math.round(this.actor.height + 12 - margin));
+        }
+    }
+
+    _liftPopups(restore = false) {
+        for (const actor of Main.uiGroup.get_children())
+            this._liftPopup(actor, restore);
+    }
+
     _reposition() {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
@@ -969,6 +1000,8 @@ export class MaterialDock {
         Main.layoutManager.disconnectObject(this);
         Main.overview.disconnectObject(this);
         Main.overview.dash.showAppsButton.disconnectObject(this);
+        Main.uiGroup.disconnectObject(this);
+        this._liftPopups(true);
 
         this.previews.destroy();
         Main.layoutManager.removeChrome(this.actor);

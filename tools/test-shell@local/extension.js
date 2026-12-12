@@ -139,6 +139,36 @@ async function testSettings(ext, move) {
         lines.push(`menu de l'horloge ouvert : ${dm.menu.isOpen}`);
         dm.menu.close();
         await wait(500);
+        // Menu contextuel d'une appli du dock
+        const appIcon = dock.icons()[0];
+        appIcon.popupMenu();
+        await wait(1000);
+        await shoot('menu');
+        const menuBox = appIcon._menu?.box;
+        const mc = menuBox?.get_theme_node().get_background_color();
+        lines.push(`menu contextuel ouvert, fond translucide teinté : ${Boolean(appIcon._menu?.isOpen) && mc?.alpha < 255}`);
+        appIcon._menu?.close();
+        await wait(500);
+        // OSD du volume, puis sélecteur d'espaces de travail
+        Main.osdWindowManager.showAll(new Gio.ThemedIcon({name: 'audio-volume-medium-symbolic'}), null, 0.6, 1);
+        await wait(800);
+        await shoot('osd');
+        const osd = Main.osdWindowManager._osdWindows?.[0]?._hbox;
+        lines.push(`OSD en pilule (rayon ${osd?.get_theme_node().get_border_radius(0)} px) : ${osd?.get_theme_node().get_border_radius(0) >= osd?.height / 2 - 1}`);
+        const [, osdY] = osd.get_transformed_position();
+        const [, dockY] = dock.bar.get_transformed_position();
+        lines.push(`OSD au-dessus du dock (bas ${Math.round(osdY + osd.height)}, dock ${Math.round(dockY)}) : ${osdY + osd.height <= dockY}`);
+        await wait(2500);
+        const ws = new (await import('resource:///org/gnome/shell/ui/workspaceSwitcherPopup.js')).WorkspaceSwitcherPopup();
+        ws.display(0);
+        await wait(250);
+        await shoot('espaces');
+        const wsBox = ws.get_first_child()?._list;
+        if (wsBox) {
+            const [, wsY] = wsBox.get_transformed_position();
+            lines.push(`sélecteur d'espaces au-dessus du dock : ${wsY + wsBox.height <= dockY}`);
+        }
+        ws.destroy();
     }
     Main.overview.show();
     await wait(1500);

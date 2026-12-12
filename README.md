@@ -93,7 +93,7 @@ La pastille suit la taille du dock (hauteur d'une case d'icône, icônes et text
 
 Apparence réglable : taille des icônes, marge autour de chaque icône, marge intérieure du dock, rayon des coins (60 = pilule).
 
-## Réglages rapides, calendrier et notifications
+## Réglages rapides, calendrier, notifications, menus et OSD
 
 Style M3 façon Android 14-16 : tuiles éteintes en pilule surface_container_highest, allumées en primary
 avec des coins moins ronds, curseurs épais en pilule, boutons du haut en cercles tonaux. Avec Blur my
@@ -102,6 +102,11 @@ Shell (flou des menus), son flou est gardé mais teinté par la surface Material
 Même famille pour le menu de l'horloge et les notifications : surface teintée sur le flou, cartes
 Aujourd'hui / Horloges / Météo et notifications en surface_container_highest arrondies, bouton Effacer
 tonal, bannières de notification translucides assorties.
+
+Menus (menus des applis, de la barre, clic droit du dock) : même surface teintée, éléments arrondis avec
+calques d'état, sous-menus tonaux. OSD (volume, luminosité) et sélecteur d'espaces de travail en pilule
+surface_container_high, jauge épaisse primary ; le dock les remonte au-dessus de lui (translation, pour
+ne pas écraser le rayon que Blur my Shell écrit dans leur style).
 
 ## Alt+Tab
 

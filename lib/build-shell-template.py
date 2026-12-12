@@ -187,6 +187,106 @@ EXTRA = """
   background-color: @OSEC@;
 }
 
+/* ===== Menus et OSD Material You (même famille que les réglages rapides) =====
+   Menus : surface surface_container (teinte translucide sur le flou de Blur my Shell), coins à
+   20 px comme le rayon des menus de Blur my Shell, éléments arrondis avec calques d'état M3,
+   sous-menus en surface_container_highest. Placé avant les autres blocs : réglages rapides et menu
+   de l'horloge, plus précis, gardent leur propre style. */
+.popup-menu-content {
+  padding: 8px;
+  background-color: @SC@;
+  border-radius: 20px;
+  border-color: st-transparentize(@OS@, 0.94);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.bms-popup-surface-dark .popup-menu-content,
+.bms-popup-surface-light .popup-menu-content,
+.bms-popup-surface-transparent .popup-menu-content,
+.bms-popup-background-dark .popup-menu-content,
+.bms-popup-background-light .popup-menu-content {
+  background: st-transparentize(@SC@, 0.4) !important;
+  border-color: st-transparentize(@OS@, 0.94);
+}
+.popup-menu { color: @OS@; }
+.popup-menu-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: @OS@;
+  transition-duration: 120ms;
+}
+.popup-menu-item:hover, .popup-menu-item:selected, .popup-menu-item:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+  color: @OS@;
+}
+.popup-menu-item:active, .popup-menu-item:active:hover, .popup-menu-item:active:focus {
+  background-color: st-transparentize(@OS@, 0.88);
+}
+/* Élément dont le sous-menu est ouvert : en-tête tonal, collé au sous-menu */
+.popup-menu-item:checked, .popup-menu-item:checked:hover {
+  background-color: @SEC@;
+  color: @OSEC@;
+}
+.popup-menu-item:insensitive { color: st-transparentize(@OS@, 0.62); }
+.popup-menu-ornament, .popup-menu-item .popup-menu-ornament { color: @P@; }
+.popup-inactive-menu-item { color: @OS@; }
+.popup-inactive-menu-item:insensitive { color: @OSV@; }
+.popup-separator-menu-item .popup-separator-menu-item-separator {
+  background-color: st-transparentize(@OS@, 0.88);
+}
+.popup-sub-menu {
+  background-color: st-transparentize(@SCH@, 0.1);
+  border-radius: 0 0 12px 12px;
+}
+.bms-popup-surface-dark .popup-sub-menu > StBoxLayout,
+.bms-popup-surface-light .popup-sub-menu > StBoxLayout,
+.bms-popup-surface-transparent .popup-sub-menu > StBoxLayout,
+.bms-popup-background-dark .popup-sub-menu > StBoxLayout,
+.bms-popup-background-light .popup-sub-menu > StBoxLayout {
+  background-color: st-transparentize(@SCH@, 0.1) !important;
+  border-radius: 0 0 12px 12px;
+}
+.popup-sub-menu .popup-menu-item:hover, .popup-sub-menu .popup-menu-item:selected,
+.popup-sub-menu .popup-menu-item:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.popup-sub-menu .popup-menu-item:active { background-color: st-transparentize(@OS@, 0.88); }
+
+/* OSD (volume, luminosité…) et sélecteur d'espaces de travail : pilule surface_container_high,
+   jauge épaisse primary sur secondary_container. Avec Blur my Shell, teinte translucide ; son rayon
+   imposé de 18 px (2 classes) est battu en ajoutant le type de l'acteur. */
+.osd-window, .workspace-switcher, .resize-popup {
+  background-color: @SCHG@;
+  color: @OS@;
+  border-color: st-transparentize(@OS@, 0.94);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.bms-popup-surface-dark StBoxLayout.osd-window,
+.bms-popup-surface-light StBoxLayout.osd-window,
+.bms-popup-surface-transparent StBoxLayout.osd-window,
+.bms-popup-background-dark StBoxLayout.osd-window,
+.bms-popup-background-light StBoxLayout.osd-window,
+.bms-popup-surface-dark StBoxLayout.workspace-switcher,
+.bms-popup-surface-light StBoxLayout.workspace-switcher,
+.bms-popup-surface-transparent StBoxLayout.workspace-switcher,
+.bms-popup-background-dark StBoxLayout.workspace-switcher,
+.bms-popup-background-light StBoxLayout.workspace-switcher {
+  background: st-transparentize(@SCHG@, 0.35) !important;
+  border-radius: 999px;
+}
+.osd-window { padding: 14px 22px; }
+.osd-window StIcon { color: @OS@; icon-size: 28px; }
+.osd-window StLabel { font-weight: 600; }
+.osd-window .level, .bms-popup-surface-dark .osd-window .level, .bms-popup-surface-light .osd-window .level, .bms-popup-surface-transparent .osd-window .level, .bms-popup-background-dark .osd-window .level, .bms-popup-background-light .osd-window .level {
+  -barlevel-height: 10px;
+  -barlevel-background-color: st-transparentize(@SEC@, 0.1);
+  -barlevel-active-background-color: @P@;
+  -barlevel-overdrive-color: @ERR@;
+  -barlevel-overdrive-separator-width: 3px;
+}
+.ws-switcher-indicator { background-color: st-transparentize(@OS@, 0.6); }
+.ws-switcher-indicator:active { background-color: @P@; }
+
 /* ===== Menu de l'horloge plus compact ===== */
 /* Colonne des notifications moins large */
 .message-list {
@@ -712,7 +812,7 @@ EXTRA = """
 """
 ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
          "PC": "primary_container", "OPC": "on_primary_container",
-         "SEC": "secondary_container", "OSEC": "on_secondary_container"}
+         "SEC": "secondary_container", "OSEC": "on_secondary_container", "ERR": "error"}
 for key, role in ROLES.items():
     EXTRA = EXTRA.replace("@%s@" % key, c(role))
 css += EXTRA
