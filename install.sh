@@ -58,11 +58,13 @@ GENERATED=(
     "$DATA"
 )
 
-# ArcMenu opens from the dock launcher: Chromebook layout, its own panel button hidden
+# ArcMenu's button goes into the dock (in place of the launcher): Chromebook layout, hidden from the
+# top bar, menu placed above its button
 ARCMENU_UUID="arcmenu@arcmenu.com"
 ARCMENU_SETTINGS=(
     "/org/gnome/shell/extensions/arcmenu/menu-layout='chromebook'"
     "/org/gnome/shell/extensions/arcmenu/menu-button-appearance='None'"
+    "/org/gnome/shell/extensions/arcmenu/force-menu-location='Off'"
 )
 
 # Settings the theme changes (dconf paths); their previous value is recorded in $STATE
@@ -469,7 +471,7 @@ install_arcmenu() {
     for setting in "${ARCMENU_SETTINGS[@]}"; do
         dconf write "${setting%%=*}" "${setting#*=}"
     done
-    say ok "ArcMenu: Chromebook layout, opened by the dock launcher (its panel button hidden)"
+    say ok "ArcMenu: Chromebook layout, its button in the dock"
 }
 uninstall_arcmenu() {
     [[ -f "$STATE/arcmenu" ]] || return 0  # there before us: kept

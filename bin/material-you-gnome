@@ -30,9 +30,9 @@ apply() {
     path=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
     [[ -f "$path" ]] || { echo "wallpaper not found: $path" >&2; return 1; }
 
-    # Rebuild the shell templates (light and dark) when the GNOME version changed
+    # Rebuild the shell templates (light and dark) when the GNOME version or the builder changed
     stamp="$DATA/gnome-version"
-    ver=$(gnome-shell --version)
+    ver="$(gnome-shell --version) $(cksum < "$DATA/build-shell-template.py")"
     if [[ "$(cat "$stamp" 2>/dev/null)" != "$ver" || ! -f "$HOME/.config/matugen/templates/gnome-shell-bms.css" ]]; then
         python3 -I "$DATA/build-shell-template.py" "$HOME/.config/matugen/templates/gnome-shell.css" && echo "$ver" > "$stamp"
     fi

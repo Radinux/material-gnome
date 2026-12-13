@@ -16,6 +16,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 const PREVIEW_WIDTH = 224;
 const PREVIEW_HEIGHT = 140;
@@ -26,6 +27,8 @@ const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
 const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
 const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
 const SLIDE_TIME = 200;    // ms of the show and hide animation
+const ARCMENU_UUID = 'arcmenu@arcmenu.com';
+const ARCMENU_BUTTON_KEYS = ['menu-button', 'position-in-panel', 'multi-monitor', 'dash-to-panel-standalone'];
 
 // Windows of an app on the active workspace, most recent first
 function windowsOf(app) {
@@ -331,8 +334,8 @@ export class MaterialDock {
         });
         this.actor.add_child(this.bar);
 
-        // Launcher: a ring, like ChromeOS; opens/closes ArcMenu when it is enabled (its own button can
-        // be hidden: install.sh sets the Chromebook layout), otherwise the app grid
+        // Launcher: a ring, like ChromeOS; opens/closes the app grid. When ArcMenu is enabled, its own
+        // button takes this place with the same look (see _syncArcMenu)
         this._launcher = new St.Button({
             style_class: 'material-dock-launcher',
             accessible_name: 'Applications',
@@ -447,6 +450,14 @@ export class MaterialDock {
             },
             'changed::dock-previews', () => this.previews.close(), this);
         Main.overview.dash.showAppsButton.connectObject('notify::checked', () => this._syncLauncher(), this);
+        this._arc = null;
+        this._arcSettings = null;
+        this._arcSyncId = 0;
+        Main.extensionManager.connectObject('extension-state-changed', (_manager, extension) => {
+            if (extension.uuid === ARCMENU_UUID)
+                this._queueArcMenuSync();
+        }, this);
+        this._queueArcMenuSync();
         Main.overview.connectObject(
             'item-drag-begin', () => this._onItemDragBegin(),
             'item-drag-end', () => this._onItemDragEnd(),
@@ -692,7 +703,8 @@ export class MaterialDock {
 
     _inUse() {
         return this.actor.hover || this._revealZone.hover || this._dragging || this._qsMenuOpen() ||
-            this.previews.actor.visible || this.icons().some(icon => icon._menu?.isOpen);
+            this.previews.actor.visible || this.icons().some(icon => icon._menu?.isOpen) ||
+            Boolean(this._arc?.button.arcMenu?.isOpen || this._arc?.button.arcMenuContextMenu?.isOpen);
     }
 
     updateVisibility() {
@@ -999,6 +1011,129 @@ export class MaterialDock {
             this._launcher.remove_style_pseudo_class('checked');
     }
 
+    // ArcMenu: its own panel button (hidden by its "None" appearance) moves into the dock in place of
+    // the launcher and takes its look; ArcMenu then opens, closes and places its menu above it.
+    // Checked again whenever ArcMenu is enabled, disabled or changes a setting (it may rebuild its
+    // button or put it back in the top bar).
+    _queueArcMenuSync() {
+        if (this._arcSyncId)
+            return;
+        this._arcSyncId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._arcSyncId = 0;
+            this._syncArcMenu();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _syncArcMenu() {
+        if (!this.actor)
+            return;
+        const extension = Main.extensionManager.lookup(ARCMENU_UUID);
+        const active = extension?.state === ExtensionState.ACTIVE;
+        const settings = active ? extension.stateObj?.settings ?? null : null;
+        if (settings !== this._arcSettings) {
+            this._arcSettings?.disconnectObject(this);
+            this._arcSettings = settings;
+            settings?.connectObject('changed', (_settings, key) => {
+                // The settings about its button: applied again after ArcMenu's own handler
+                if (!ARCMENU_BUTTON_KEYS.some(prefix => key.startsWith(prefix)))
+                    return;
+                this._releaseArcMenu();
+                this._queueArcMenuSync();
+            }, this);
+        }
+        const button = active ? Main.panel.statusArea.ArcMenu ?? null : null;
+        if (this._arc && (this._arc.button !== button || button.container.get_parent() !== this.bar))
+            this._releaseArcMenu();
+        if (!this._arc && button?.arcMenu && button.menuButtonWidget)
+            this._adoptArcMenu(button);
+    }
+
+    _adoptArcMenu(button) {
+        const {container, menuButtonWidget: widget} = button;
+        const parent = container.get_parent();
+        const ring = new St.Widget({
+            style_class: 'material-dock-launcher-ring',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const face = new St.Bin({style_class: 'material-dock-launcher-face', child: ring});
+        this._arc = {
+            button, parent, face,
+            index: parent ? parent.get_children().indexOf(container) : -1,
+            width: container.natural_width_set ? container.width : -1,
+            height: container.natural_height_set ? container.height : -1,
+            align: [container.x_expand, container.x_align, container.y_align],
+            widgetVisible: widget.visible,
+            panelButton: button.has_style_class_name('panel-button'),
+        };
+        // The button draws its first child only: the ring goes first, ArcMenu's icon is hidden
+        widget.hide();
+        button.insert_child_at_index(face, 0);
+        button.remove_style_class_name('panel-button');
+        button.add_style_class_name('material-dock-launcher');
+        parent?.remove_child(container);
+        container.set_size(-1, -1);
+        container.set({
+            x_expand: true,
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this.bar.add_child(container);
+        this._launcher.hide();
+
+        const sync = () => {
+            const open = button.arcMenu.isOpen;
+            if (open)
+                button.add_style_pseudo_class('checked');
+            else
+                button.remove_style_pseudo_class('checked');
+            this.updateVisibility();
+        };
+        button.arcMenu.connectObject('open-state-changed', sync, this);
+        button.arcMenuContextMenu?.connectObject('open-state-changed', () => this.updateVisibility(), this);
+        container.connectObject('parent-set', () => this._queueArcMenuSync(), this);
+        // ArcMenu disabled: its button goes with it, the launcher comes back
+        button.connectObject('destroy', () => {
+            this._arc = null;
+            this._launcher?.show();
+            this.updateVisibility();
+        }, this);
+        sync();
+    }
+
+    // Gives ArcMenu its button back as it was (in the top bar, if it is still in the dock)
+    _releaseArcMenu() {
+        const arc = this._arc;
+        if (!arc)
+            return;
+        this._arc = null;
+        const {button, face} = arc;
+        const {container} = button;
+        button.disconnectObject(this);
+        button.arcMenu?.disconnectObject(this);
+        button.arcMenuContextMenu?.disconnectObject(this);
+        container.disconnectObject(this);
+
+        face.destroy();
+        button.menuButtonWidget?.set({visible: arc.widgetVisible});
+        button.remove_style_class_name('material-dock-launcher');
+        button.remove_style_pseudo_class('checked');
+        if (arc.panelButton)
+            button.add_style_class_name('panel-button');
+        if (container.get_parent() === this.bar) {
+            this.bar.remove_child(container);
+            if (arc.parent) {
+                const index = Math.min(Math.max(arc.index, 0), arc.parent.get_n_children());
+                arc.parent.insert_child_at_index(container, index);
+            }
+            const [xExpand, xAlign, yAlign] = arc.align;
+            container.set({x_expand: xExpand, x_align: xAlign, y_align: yAlign});
+            container.set_size(arc.width, arc.height);
+        }
+        this._launcher?.show();
+    }
+
     // Compiz alike magic lamp aims at the bottom edge of the screen (meant for a dock attached to
     // the edge): with our floating dock, the window kept going behind it down to the edge. Its effect
     // was just added to the window (its handler runs after ours): move its finish line up to the
@@ -1059,9 +1194,15 @@ export class MaterialDock {
     }
 
     destroy() {
-        // First give the quick settings back to the bar: they would leave with the dock
+        // First give the quick settings and ArcMenu's button back to the bar: they would leave with the dock
         if (this._qsMoved)
             this._restoreQuickSettings();
+        if (this._arcSyncId)
+            GLib.source_remove(this._arcSyncId);
+        Main.extensionManager.disconnectObject(this);
+        this._arcSettings?.disconnectObject(this);
+        this._arcSettings = null;
+        this._releaseArcMenu();
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
         if (this._hideTimeoutId)

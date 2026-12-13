@@ -199,15 +199,18 @@ extensions precedence over the theme's.
 
 ## Dock
 
-A floating ChromeOS-like shelf (`dock.js`): ring launcher on the left (opens and closes ArcMenu, or the
-app grid when ArcMenu is off),
+A floating ChromeOS-like shelf (`dock.js`): ring launcher on the left (opens and closes the app grid, or
+ArcMenu),
 favorites then running apps in the center, a line under running apps (longer, in primary, for the active
 app). Without auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen
 and, by default, in the overview. The overview dash is hidden.
 
-`install.sh` installs ArcMenu if it is missing (from extensions.gnome.org, through GNOME's confirmation
-dialog), enables it, picks its Chromebook layout and hides its own panel button: the dock launcher is its
-button. An ArcMenu installed this way is removed on uninstall; one that was already there is kept.
+When ArcMenu is enabled, its own button leaves the top bar for the dock, in place of the launcher and
+with its look: ArcMenu opens, closes and places its menu above it, and the button is filled while the
+menu is open. It goes back to the top bar when the dock is disabled. `install.sh` installs ArcMenu if it
+is missing (from extensions.gnome.org, through GNOME's confirmation dialog), enables it, picks its
+Chromebook layout, hides its button from the top bar and lets the menu follow its button. An ArcMenu
+installed this way is removed on uninstall; one that was already there is kept.
 
 - Hover an icon: previews of the windows of the active workspace (click to go there, cross to close), or
   the app name if it has none.
