@@ -146,8 +146,34 @@ base = "adw-gtk3-dark" if mode == "dark" else "adw-gtk3"
 colors = open(os.path.join(CACHE, "gtk3-colors.css")).read()
 tdir = os.path.join(HOME, ".local/share/themes", gtk3, "gtk-3.0")
 os.makedirs(tdir, exist_ok=True)
+# adw-gtk3 copied next to our colors: Flatpak apps cannot read /usr/share/themes, but they can read
+# ~/.local/share/themes (install.sh shares it read-only), so the theme must not point outside it.
+# Copied again only when the mode or the installed adw-gtk3 changes.
+src = None
+for d in ("/usr/share/themes", os.path.join(HOME, ".local/share/themes")):
+    if os.path.isfile(os.path.join(d, base, "gtk-3.0/gtk.css")):
+        src = os.path.join(d, base, "gtk-3.0")
+        break
+imported = "file:///usr/share/themes/%s/gtk-3.0/gtk.css" % base
+if src:
+    st = os.stat(os.path.join(src, "gtk.css"))
+    stamp = "%s %d %d\n" % (src, st.st_mtime_ns, st.st_size)
+    bdir = os.path.join(tdir, "base")
+    try:
+        same = open(os.path.join(bdir, ".source")).read() == stamp
+    except OSError:
+        same = False
+    if not same:
+        shutil.rmtree(bdir, ignore_errors=True)
+        os.makedirs(bdir)
+        shutil.copy(os.path.join(src, "gtk.css"), bdir)
+        if os.path.isdir(os.path.join(src, "assets")):
+            shutil.copytree(os.path.join(src, "assets"), os.path.join(bdir, "assets"))
+        with open(os.path.join(bdir, ".source"), "w") as f:
+            f.write(stamp)
+    imported = "base/gtk.css"
 with open(os.path.join(tdir, "gtk.css"), "w") as f:
-    f.write('@import url("file:///usr/share/themes/%s/gtk-3.0/gtk.css");\n\n%s' % (base, colors))
+    f.write('@import url("%s");\n\n%s' % (imported, colors))
 with open(os.path.join(HOME, ".local/share/themes", gtk3, "index.theme"), "w") as f:
     f.write("[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\n\n[X-GNOME-Metatheme]\nGtkTheme=%s\n" % (gtk3, gtk3))
 

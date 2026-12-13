@@ -237,6 +237,8 @@ install() {
     if gnome-extensions info "$EXT_UUID" 2>/dev/null | grep -q "ACTIVE"; then was_enabled=true; fi
     gnome-extensions enable "$EXT_UUID" 2>/dev/null || true
 
+    flatpak_share
+
     # Service: applies the theme and follows it (wallpaper, dark style)
     systemctl --user daemon-reload
     systemctl --user enable "$SERVICE" >/dev/null 2>&1
@@ -303,6 +305,55 @@ uninstall_gdm() {
 }
 
 # ------------------------------------------------------------------ uninstall
+
+# Flatpak apps: read-only access to what the theme generates (GTK4 colors, GTK3 theme, icons and cursors),
+# given in the user's global override. Only the entries added here are recorded, and removed on uninstall.
+FLATPAK_FS=(xdg-config/gtk-4.0:ro xdg-data/themes:ro xdg-data/icons:ro)
+FLATPAK_OVERRIDE="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides/global"
+flatpak_filesystems() {
+    sed -n '/^\[Context\]/,/^\[/{s/^filesystems=//p}' "$FLATPAK_OVERRIDE" 2>/dev/null | tr ';' '\n' | sed '/^$/d'
+}
+flatpak_share() {
+    command -v flatpak >/dev/null || return 0
+    local entry name current added=()
+    current=$(flatpak_filesystems)
+    for entry in "${FLATPAK_FS[@]}"; do
+        name=${entry%:ro}
+        if grep -qxE "!$name(:.*)?" <<< "$current"; then
+            say note "Flatpak: $name is denied in your override, left as is"
+        elif ! grep -qxE "$name(:.*)?" <<< "$current"; then
+            flatpak override --user --filesystem="$entry"
+            added+=("$entry")
+        fi
+    done
+    if (( ${#added[@]} )); then
+        mkdir -p "$STATE"
+        printf '%s\n' "${added[@]}" >> "$STATE/flatpak"
+        say ok "Flatpak apps can read ${added[*]} (restart the open ones)"
+    else
+        say ok "Flatpak apps: theme, icons and cursors already shared"
+    fi
+}
+flatpak_unshare() {
+    [[ -s "$STATE/flatpak" && -f "$FLATPAK_OVERRIDE" ]] || return 0
+    # Only our entries leave the filesystems= line; the rest of the override stays as it is
+    python3 -I - "$FLATPAK_OVERRIDE" "$STATE/flatpak" <<'EOF'
+import sys
+path, ours = sys.argv[1], set(open(sys.argv[2]).read().split())
+lines, section = [], None
+for line in open(path).read().splitlines():
+    if line.startswith("["):
+        section = line
+    elif section == "[Context]" and line.startswith("filesystems="):
+        kept = [e for e in line[len("filesystems="):].split(";") if e and e not in ours]
+        if not kept:
+            continue
+        line = "filesystems=" + ";".join(kept) + ";"
+    lines.append(line)
+open(path, "w").write("\n".join(lines) + "\n")
+EOF
+    say restored "Flatpak override ($(tr '\n' ' ' < "$STATE/flatpak"| sed 's/ $//') removed)"
+}
 
 restore_settings() {
     local line path value
@@ -387,6 +438,7 @@ uninstall() {
     # 3. GNOME settings, login screen
     restore_settings
     uninstall_gdm
+    flatpak_unshare
 
     # 4. Links to the repository (only if they really point into it), previous files restored
     local pair src dst

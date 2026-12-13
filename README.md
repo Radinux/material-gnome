@@ -52,8 +52,20 @@ settings the theme changes (GTK3 theme, icons, cursors, accent, Ptyxis palette, 
 
 Uninstalling stops the service, disables and removes the extension, puts those settings back as they
 were (or GNOME's defaults for an install made before they were recorded), restores the files kept as
-`.bak-<date>`, removes the generated themes, tinted icons and cursors, palette and cache, and the login
-screen theme if it was installed. The repository is not touched.
+`.bak-<date>`, removes the generated themes, tinted icons and cursors, palette and cache, the Flatpak
+access it added, and the login screen theme if it was installed. The repository is not touched.
+
+## Flatpak apps
+
+Flatpak apps do not see the theme files by default. The installer adds read-only access to them in your
+global Flatpak override (`flatpak override --user`), only for the entries that are not there yet:
+`xdg-config/gtk-4.0` (GTK4 colors), `xdg-data/themes` (GTK3 theme) and `xdg-data/icons` (tinted icons and
+cursors). The entries it added are recorded and removed on uninstall; an entry you denied (`!…`) is left
+alone. Flatpak apps already open pick these up at their next start.
+
+Flatpak apps cannot read `/usr/share/themes`, so the GTK3 theme carries its own copy of adw-gtk3 (about
+0.5 MB, copied again only when the mode or the adw-gtk3 package changes). Apps with their own toolkit
+(Electron, Qt) keep their own colors.
 
 ## Wallpapers
 

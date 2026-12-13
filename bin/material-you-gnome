@@ -62,8 +62,10 @@ apply() {
 
     # Nothing to switch (same style and palette, settings already ours: a session start, the same
     # wallpaper picked again): no crossfade, no GTK3 or Ptyxis reload
-    local applied="$DATA/applied" signature
-    signature="$mode $(cat "$STAGE"/*.css "$HOME/.cache/material-you/gtk3-colors.css" 2>/dev/null | md5sum | cut -c1-32)"
+    # FORMAT: raised when the generated files change shape, so that an update switches once
+    # (2: GTK3 theme self-contained for Flatpak apps)
+    local applied="$DATA/applied" signature FORMAT=2
+    signature="$mode $FORMAT $(cat "$STAGE"/*.css "$HOME/.cache/material-you/gtk3-colors.css" 2>/dev/null | md5sum | cut -c1-32)"
     if [[ "$signature" == "$(cat "$applied" 2>/dev/null)" &&
           "$(gsettings get org.gnome.desktop.interface accent-color)" == "'${accent:-}'" &&
           ( -z "$icons" || "$(gsettings get org.gnome.desktop.interface icon-theme)" == "'$icons'" ) &&
