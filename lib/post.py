@@ -215,6 +215,34 @@ else:
 with open(os.path.join(tdir, "index.theme"), "w") as f:
     f.write("[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\n\n[X-GNOME-Metatheme]\nGtkTheme=%s\n" % (gtk3, gtk3))
 
+# ArcMenu: its own theme ("override menu theme") in the palette, applied live by ArcMenu. Only the
+# colors: its corner radius, border width and font size stay as set. Hover and keyboard selection on
+# secondary_container, pressed with a 12 % state layer on top.
+ARCMENU_DCONF = "/org/gnome/shell/extensions/arcmenu/"
+if any(os.path.isdir(os.path.join(d, "gnome-shell/extensions/arcmenu@arcmenu.com"))
+       for d in (os.path.join(HOME, ".local/share"), "/usr/share")):
+    c = pal[mode]
+
+    def css_rgb(h):
+        return "'rgb(%d,%d,%d)'" % tuple(round(x * 255) for x in rgb(h))
+
+    def mix(top, bottom, amount):
+        return hexa(*(t * amount + b * (1 - amount) for t, b in zip(rgb(top), rgb(bottom))))
+
+    arcmenu = {
+        "menu-background-color": css_rgb(c["surface_container"]),
+        "menu-foreground-color": css_rgb(c["on_surface"]),
+        "menu-border-color": css_rgb(c["outline_variant"]),
+        "menu-separator-color": css_rgb(c["outline_variant"]),
+        "menu-item-hover-bg-color": css_rgb(c["secondary_container"]),
+        "menu-item-hover-fg-color": css_rgb(c["on_secondary_container"]),
+        "menu-item-active-bg-color": css_rgb(mix(c["on_secondary_container"], c["secondary_container"], 0.12)),
+        "menu-item-active-fg-color": css_rgb(c["on_secondary_container"]),
+        "override-menu-theme": "true",
+    }
+    for key, value in arcmenu.items():
+        subprocess.run(["dconf", "write", ARCMENU_DCONF + key, value], check=False)
+
 print("ACCENT=%s" % accent)
 print("ICONS=%s" % (icons or ""))
 print("GTK3=%s" % gtk3)

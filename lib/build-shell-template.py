@@ -524,11 +524,8 @@ EXTRA = """
   spacing: 6px;
 }
 /* Launcher: ring in a round button, filled when the app grid (or ArcMenu) is open. ArcMenu's own
-   button takes the launcher's place and classes; its "face" carries the size (a panel button sizes
-   itself from its content) */
+   button takes the launcher's place and classes. Sizes are set by dock.js (an app icon's size) */
 .material-dock-launcher {
-  width: 52px;
-  height: 52px;
   border-radius: 999px;
   transition-duration: 150ms;
 }
@@ -540,10 +537,6 @@ EXTRA = """
 }
 .material-dock-launcher:checked {
   background-color: @SEC@;
-}
-.material-dock-launcher-face {
-  width: 52px;
-  height: 52px;
 }
 .material-dock-launcher-ring {
   width: 18px;

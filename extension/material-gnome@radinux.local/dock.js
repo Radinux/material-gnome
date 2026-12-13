@@ -345,6 +345,7 @@ export class MaterialDock {
             y_align: Clutter.ActorAlign.CENTER,
             child: new St.Widget({style_class: 'material-dock-launcher-ring'}),
         });
+        this._syncLauncherSize();
         this._launcher.connect('clicked', () => {
             // ArcMenu's entry point for other extensions (deleted when ArcMenu is disabled)
             if (typeof global.toggleArcMenu === 'function') {
@@ -433,6 +434,7 @@ export class MaterialDock {
                 for (const icon of this._icons.values())
                     icon.icon.setIconSize(this.iconSize);
                 this._sizeQuickSettings();
+                this._syncLauncherSize();
             },
             'changed::dock-show-running', () => this._redisplay(),
             'changed::dock-quick-settings', () => this._syncQuickSettings(),
@@ -441,6 +443,7 @@ export class MaterialDock {
                 for (const icon of this._icons.values())
                     icon.syncPadding();
                 this._sizeQuickSettings();
+                this._syncLauncherSize();
             },
             'changed::dock-padding', () => this._syncShape(),
             'changed::dock-autohide', () => this._applyAutohide(),
@@ -1011,6 +1014,20 @@ export class MaterialDock {
             this._launcher.remove_style_pseudo_class('checked');
     }
 
+    // The launcher is as big as an app icon (icon and its padding), the ring in proportion
+    _sizeLauncher(face, ring) {
+        const size = this.iconSize + 2 * this.iconPadding;
+        const ringSize = Math.round(size * 0.35);
+        face.set_style(`width: ${size}px; height: ${size}px;`);
+        ring.set_style(`width: ${ringSize}px; height: ${ringSize}px;`);
+    }
+
+    _syncLauncherSize() {
+        this._sizeLauncher(this._launcher, this._launcher.child);
+        if (this._arc)
+            this._sizeLauncher(this._arc.face, this._arc.face.child);
+    }
+
     // ArcMenu: its own panel button (hidden by its "None" appearance) moves into the dock in place of
     // the launcher and takes its look; ArcMenu then opens, closes and places its menu above it.
     // Checked again whenever ArcMenu is enabled, disabled or changes a setting (it may rebuild its
@@ -1058,6 +1075,7 @@ export class MaterialDock {
             y_align: Clutter.ActorAlign.CENTER,
         });
         const face = new St.Bin({style_class: 'material-dock-launcher-face', child: ring});
+        this._sizeLauncher(face, ring);
         this._arc = {
             button, parent, face,
             index: parent ? parent.get_children().indexOf(container) : -1,

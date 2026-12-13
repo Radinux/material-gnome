@@ -66,6 +66,10 @@ ARCMENU_SETTINGS=(
     "/org/gnome/shell/extensions/arcmenu/menu-button-appearance='None'"
     "/org/gnome/shell/extensions/arcmenu/force-menu-location='Off'"
 )
+# Written by lib/post.py with each palette (ArcMenu's menu theme): recorded, restored on uninstall
+ARCMENU_PALETTE_KEYS=(override-menu-theme menu-background-color menu-foreground-color menu-border-color
+    menu-separator-color menu-item-hover-bg-color menu-item-hover-fg-color menu-item-active-bg-color
+    menu-item-active-fg-color)
 
 # Settings the theme changes (dconf paths); their previous value is recorded in $STATE
 ptyxis_palette() {
@@ -83,6 +87,7 @@ settings_paths() {
     echo /org/gnome/desktop/background/picture-uri-dark
     local setting
     for setting in "${ARCMENU_SETTINGS[@]}"; do echo "${setting%%=*}"; done
+    for setting in "${ARCMENU_PALETTE_KEYS[@]}"; do echo "/org/gnome/shell/extensions/arcmenu/$setting"; done
     ptyxis_palette
 }
 # Login screen (install.sh --gdm): system files, the only ones that need the administrator password.

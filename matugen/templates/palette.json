@@ -13,6 +13,8 @@
     "surface_container_highest": "{{colors.surface_container_highest.dark.hex}}",
     "on_surface": "{{colors.on_surface.dark.hex}}",
     "on_surface_variant": "{{colors.on_surface_variant.dark.hex}}",
+    "secondary_container": "{{colors.secondary_container.dark.hex}}",
+    "on_secondary_container": "{{colors.on_secondary_container.dark.hex}}",
     "outline": "{{colors.outline.dark.hex}}",
     "outline_variant": "{{colors.outline_variant.dark.hex}}",
     "error": "{{colors.error.dark.hex}}"
@@ -30,6 +32,8 @@
     "surface_container_highest": "{{colors.surface_container_highest.light.hex}}",
     "on_surface": "{{colors.on_surface.light.hex}}",
     "on_surface_variant": "{{colors.on_surface_variant.light.hex}}",
+    "secondary_container": "{{colors.secondary_container.light.hex}}",
+    "on_secondary_container": "{{colors.on_secondary_container.light.hex}}",
     "outline": "{{colors.outline.light.hex}}",
     "outline_variant": "{{colors.outline_variant.light.hex}}",
     "error": "{{colors.error.light.hex}}"

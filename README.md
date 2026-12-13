@@ -207,7 +207,10 @@ and, by default, in the overview. The overview dash is hidden.
 
 When ArcMenu is enabled, its own button leaves the top bar for the dock, in place of the launcher and
 with its look: ArcMenu opens, closes and places its menu above it, and the button is filled while the
-menu is open. It goes back to the top bar when the dock is disabled. `install.sh` installs ArcMenu if it
+menu is open. It goes back to the top bar when the dock is disabled. The launcher, or ArcMenu's button,
+is as big as an app icon. ArcMenu's menu takes the palette (`lib/post.py` writes its own theme colors:
+surface_container background, secondary_container on hover), live; its corners, border and font stay
+as set. `install.sh` installs ArcMenu if it
 is missing (from extensions.gnome.org, through GNOME's confirmation dialog), enables it, picks its
 Chromebook layout, hides its button from the top bar and lets the menu follow its button. An ArcMenu
 installed this way is removed on uninstall; one that was already there is kept.
