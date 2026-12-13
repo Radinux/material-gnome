@@ -4,13 +4,14 @@
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
 //   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
-// - battery: a simple bar in the right island (hidden without a battery).
+// - battery: a simple bar and the percentage in the right island (hidden without a battery).
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import UPower from 'gi://UPowerGlib';
+import Gettext from 'gettext';
 
 import {loadInterfaceXML} from 'resource:///org/gnome/shell/misc/fileUtils.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
@@ -22,31 +23,28 @@ const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
 const DIM_LIGHT = 0.35; // lightening in the light style
 const BATTERY_ROLE = 'materialBattery';
+const shellGettext = Gettext.domain('gnome-shell').gettext;
 const BATTERY_LOW = 15;  // %, discharging: the bar turns to the error color
 // The battery as GNOME's quick settings read it (status/system.js)
 const PowerProxy = Gio.DBusProxy.makeProxyWrapper(loadInterfaceXML('org.freedesktop.UPower.Device'));
 
-// Battery level as a bar: a track and its fill (on_surface, primary while charging, error when low)
+// Battery level as a bar, then the percentage. The bar is drawn (a pill track, the level cut
+// inside it, so a low level stays a slice of the pill): its colors come from the theme, `color`
+// for the level (on_surface, primary while charging, error when low) and -track-color.
 const BatteryBar = GObject.registerClass(
 class MaterialBatteryBar extends PanelMenu.Button {
     _init() {
         super._init(0.5, 'Battery', true);
         this.set({reactive: false, can_focus: false, track_hover: false});
         this.add_style_class_name('material-battery');
-        this._track = new St.Widget({
-            style_class: 'material-battery-track',
-            layout_manager: new Clutter.BinLayout(),
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._fill = new St.Widget({
-            style_class: 'material-battery-fill',
-            x_align: Clutter.ActorAlign.START,
-            y_expand: true,
-        });
-        this._track.add_child(this._fill);
-        this.add_child(this._track);
-        // The bar's width comes from the theme: known once styled
-        this._track.connect('style-changed', () => this._sync());
+        this._level = 0;
+        const box = new St.BoxLayout({style_class: 'material-battery-box', y_align: Clutter.ActorAlign.CENTER});
+        this._bar = new St.DrawingArea({style_class: 'material-battery-bar', y_align: Clutter.ActorAlign.CENTER});
+        this._bar.connect('repaint', area => this._draw(area));
+        this._label = new St.Label({style_class: 'material-battery-label', y_align: Clutter.ActorAlign.CENTER});
+        box.add_child(this._bar);
+        box.add_child(this._label);
+        this.add_child(box);
         this.hide();
 
         this._proxy = null;
@@ -71,29 +69,53 @@ class MaterialBatteryBar extends PanelMenu.Button {
 
     _sync() {
         const proxy = this._proxy;
-        // No battery (desktop computer): no bar
+        // No battery (desktop computer): nothing shown
         if (!proxy?.IsPresent) {
             this.hide();
             return;
         }
         this.show();
-        const level = Math.clamp(proxy.Percentage, 0, 100);
+        this._level = Math.clamp(Math.round(proxy.Percentage), 0, 100);
         const charging = [UPower.DeviceState.CHARGING, UPower.DeviceState.PENDING_CHARGE,
             UPower.DeviceState.FULLY_CHARGED].includes(proxy.State);
-        const low = !charging && level <= BATTERY_LOW;
+        const low = !charging && this._level <= BATTERY_LOW;
         for (const [name, on] of [['charging', charging], ['low', low]]) {
             if (on)
-                this._fill.add_style_class_name(name);
+                this._bar.add_style_class_name(name);
             else
-                this._fill.remove_style_class_name(name);
+                this._bar.remove_style_class_name(name);
         }
-        this.accessible_name = `Battery ${Math.round(level)} %`;
-        if (!this._track.get_stage())
-            return;
-        const width = this._track.get_theme_node().get_width();
-        const height = this._track.get_theme_node().get_height();
-        // Never thinner than round: a nearly empty battery stays a dot
-        this._fill.width = level > 0 ? Math.max(height, Math.round(width * level / 100)) : 0;
+        // As in GNOME's quick settings (its translation: "83 %" in French)
+        this._label.text = shellGettext('%d\u2009%%').format(this._level);
+        this.accessible_name = this._label.text;
+        this._bar.queue_repaint();
+    }
+
+    _draw(area) {
+        const node = area.get_theme_node();
+        const [width, height] = area.get_surface_size();
+        const cr = area.get_context();
+        const radius = height / 2;
+        const pill = () => {
+            cr.newSubPath();
+            cr.arc(radius, radius, radius, Math.PI / 2, 3 * Math.PI / 2);
+            cr.arc(width - radius, radius, radius, -Math.PI / 2, Math.PI / 2);
+            cr.closePath();
+        };
+        // (Clutter.cairo_set_source_color is gone in GNOME 51)
+        const source = c => cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, c.alpha / 255);
+        const [hasTrack, track] = node.lookup_color('-track-color', false);
+        if (hasTrack) {
+            source(track);
+            pill();
+            cr.fill();
+        }
+        pill();
+        cr.clip();
+        source(node.get_foreground_color());
+        cr.rectangle(0, 0, width * this._level / 100, height);
+        cr.fill();
+        cr.$dispose();
     }
 });
 

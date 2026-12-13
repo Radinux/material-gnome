@@ -211,23 +211,26 @@ EXTRA = """
   background-color: @OSEC@;
 }
 
-/* Battery (panel.js): a simple bar as tall as the workspace dots; the fill in on_surface,
-   primary while charging, error when low */
-.material-battery-track {
-  width: 32px;
-  height: 8px;
-  border-radius: 999px;
-  background-color: st-transparentize(@OS@, 0.8);
+/* Battery (panel.js): a bar drawn by the extension (`color` = level, -track-color) and the
+   percentage on its right; level in on_surface, primary while charging, error when low */
+.material-battery-box {
+  spacing: 6px;
 }
-.material-battery-fill {
-  border-radius: 999px;
-  background-color: @OS@;
+.material-battery-bar {
+  width: 40px;
+  height: 12px;
+  color: @OS@;
+  -track-color: st-transparentize(@OS@, 0.8);
 }
-.material-battery-fill.charging {
-  background-color: @P@;
+.material-battery-bar.charging {
+  color: @P@;
 }
-.material-battery-fill.low {
-  background-color: @ERR@;
+.material-battery-bar.low {
+  color: @ERR@;
+}
+.material-battery-label {
+  font-weight: 600;
+  font-feature-settings: "tnum";
 }
 
 /* ===== Material You menus and OSD (same family as the quick settings) =====
