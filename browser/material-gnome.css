@@ -28,17 +28,29 @@
   --mg-hover: color-mix(in srgb, -moz-dialogtext 8%, transparent);
   --mg-pressed: color-mix(in srgb, -moz-dialogtext 12%, transparent);
 
-  /* Light or dark like the GTK3 theme, whatever the browser's own theme setting says */
-  color-scheme: light !important;
   --toolbar-color-scheme: light !important;
   --tab-selected-color-scheme: light !important;
 }
 @media (-moz-system-dark-theme) {
   :root {
     --mg-secondary-container: color-mix(in srgb, SelectedItem 20%, Menu);
-    color-scheme: dark !important;
     --toolbar-color-scheme: dark !important;
     --tab-selected-color-scheme: dark !important;
+  }
+}
+
+/* Light or dark like the GTK3 theme, on every element of the window, web pages included. The system
+   colors above depend on it: under another scheme Firefox resolves them from a stand-in theme
+   (Adwaita), not from Material You. Zen sets its own scheme on parts of the window (its "Appearance"
+   setting, and on the whole #browser area from the brightness of the workspace gradient): this wins. */
+:root,
+:root * {
+  color-scheme: light !important;
+}
+@media (-moz-system-dark-theme) {
+  :root,
+  :root * {
+    color-scheme: dark !important;
   }
 }
 
@@ -200,26 +212,6 @@ zen-workspace,
 }
 .zen-browser-generic-background .zen-browser-grain {
   display: none !important;
-}
-/* Zen sets its light/dark choice ("Appearance") on these elements too, web pages included: the GTK3
-   theme decides, so pages switch with the desktop instead of by hand */
-panel,
-menupopup,
-.zen-browser-generic-background,
-#urlbar[breakout-extend],
-#tabbrowser-tabpanels browser[type="content"],
-#zen-toast-container {
-  color-scheme: light !important;
-}
-@media (-moz-system-dark-theme) {
-  panel,
-  menupopup,
-  .zen-browser-generic-background,
-  #urlbar[breakout-extend],
-  #tabbrowser-tabpanels browser[type="content"],
-  #zen-toast-container {
-    color-scheme: dark !important;
-  }
 }
 :root[zen-private-window="true"] {
   --zen-main-browser-background: var(--mg-surface) !important;

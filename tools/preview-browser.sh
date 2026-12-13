@@ -6,7 +6,7 @@
 # then takes live-dark.png and checks that the colors followed without a restart (live.txt).
 # PREVIEW_BROWSER_FROM=dark: the other way round (dark.png, live-light.png).
 # PREVIEW_BROWSER_PREFS=FILE: user_pref lines added to the profile (to try a profile's own settings).
-# PREVIEW_BROWSER_JS=FILE: chrome script run after the switch, its result in extra.txt.
+# PREVIEW_BROWSER_JS=FILE: chrome script run after the switch, its result in extra.txt, then extra.png.
 # Usage: tools/preview-browser.sh [firefox|zen] [output folder]   (default: $XDG_RUNTIME_DIR/preview-browser)
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -35,14 +35,14 @@ if [[ -z "${PREVIEW_PRIVATE_SESSION:-}" ]]; then
     mkdir -p "$theme"; cp -r "/usr/share/themes/$base/gtk-3.0" "$theme/base"
     { echo '@import url("base/gtk.css");'; cat "$tmp/gtk3-$mode.css"; } > "$theme/gtk.css"
   done
-  mkdir -p "$tmp/config/glib-2.0/settings" "$tmp/profile/chrome"
+  mkdir -p "$tmp/config/glib-2.0/settings" "$tmp/Preview profile (release)/chrome"
   printf "[org/gnome/desktop/interface]\ngtk-theme='Preview-%s'\ncolor-scheme='prefer-%s'\n" "$from" "$from" \
     > "$tmp/config/glib-2.0/settings/keyfile"
-  ln -s "$repo/browser/material-gnome.css" "$tmp/profile/chrome/"
+  ln -s "$repo/browser/material-gnome.css" "$tmp/Preview profile (release)/chrome/"
   # The stripes of a remotely driven browser would hide the address bar
   printf '@import "material-gnome.css";\n#urlbar-background, .urlbar-background { background-image: none !important; }\n' \
-    > "$tmp/profile/chrome/userChrome.css"
-  cat > "$tmp/profile/user.js" <<'PREFS'
+    > "$tmp/Preview profile (release)/chrome/userChrome.css"
+  cat > "$tmp/Preview profile (release)/user.js" <<'PREFS'
 user_pref("marionette.port", 2931);
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("browser.shell.checkDefaultBrowser", false);
@@ -51,7 +51,7 @@ user_pref("browser.aboutwelcome.enabled", false);
 user_pref("datareporting.policy.dataSubmissionEnabled", false);
 user_pref("zen.welcome-screen.seen", true);
 PREFS
-  [[ -n "${PREVIEW_BROWSER_PREFS:-}" ]] && cat "$PREVIEW_BROWSER_PREFS" >> "$tmp/profile/user.js"
+  [[ -n "${PREVIEW_BROWSER_PREFS:-}" ]] && cat "$PREVIEW_BROWSER_PREFS" >> "$tmp/Preview profile (release)/user.js"
   # Everything below (portals included) reads the temporary settings and themes
   XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" GSETTINGS_BACKEND=keyfile PREVIEW_PRIVATE_SESSION=1 \
     PREVIEW_TMP="$tmp" dbus-run-session -- "$0" "$browser" "$out" 2>"$out/session.log" | grep -v '^GNOME_KEYRING' || true
@@ -67,7 +67,7 @@ mutter=$!
 trap 'kill $mutter 2>/dev/null' EXIT
 for _ in $(seq 50); do [[ -S "$XDG_RUNTIME_DIR/$sock" ]] && break; sleep 0.1; done
 WAYLAND_DISPLAY=$sock MOZ_ENABLE_WAYLAND=1 MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 \
-  "$bin" -profile "$tmp/profile" --no-remote --marionette ${url:+"$url"} >"$out/browser.log" 2>&1 &
+  "$bin" -profile "$tmp/Preview profile (release)" --no-remote --marionette ${url:+"$url"} >"$out/browser.log" 2>&1 &
 br=$!
 trap 'kill $br $mutter 2>/dev/null' EXIT  # also when Marionette fails
 cat > "$tmp/tabs.js" <<'JS'
@@ -86,10 +86,9 @@ JS
 python3 -I "$(dirname "$0")/marionette.py" 2931 jsf="$tmp/tabs.js" sleep=2 shot="$out/$from.png" \
   jsf="$tmp/colors.js" \
   "sh=gsettings set org.gnome.desktop.interface color-scheme prefer-$to; gsettings set org.gnome.desktop.interface gtk-theme Preview-$to" \
-  sleep=2 shot="$out/live-$to.png" jsf="$tmp/colors.js" > "$out/colors.txt"
-if [[ -n "${PREVIEW_BROWSER_JS:-}" ]]; then
-  python3 -I "$(dirname "$0")/marionette.py" 2931 jsf="$PREVIEW_BROWSER_JS" > "$out/extra.txt"
-fi
+  sleep=2 shot="$out/live-$to.png" jsf="$tmp/colors.js" ${PREVIEW_BROWSER_JS:+jsf="$PREVIEW_BROWSER_JS"} \
+  ${PREVIEW_BROWSER_JS:+sleep=1.5} ${PREVIEW_BROWSER_JS:+shot="$out/extra.png"} > "$out/colors.txt"
+sed -n '3,$p' "$out/colors.txt" > "$out/extra.txt"
 {
   echo "$from:      $(sed -n 1p "$out/colors.txt")"
   echo "live $to: $(sed -n 2p "$out/colors.txt")"
