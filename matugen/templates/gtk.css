@@ -600,10 +600,12 @@ list.content > row.expander:last-child list.nested > row:last-child {
 
 /* ===================================================================
    Sidebars: active indicator as a secondary_container pill
-   (M3 navigation drawer)
+   (M3 navigation drawer: 28 px corners, a full pill up to 56 px tall).
+   Not 9999px: on a tall row (Resources draws a graph in each one) GTK
+   shrinks every corner to half the height and the row became an oval
    =================================================================== */
 .navigation-sidebar > row {
-  border-radius: 9999px;
+  border-radius: 28px;
 }
 .navigation-sidebar > row:selected {
   background-color: var(--md-secondary-container);
