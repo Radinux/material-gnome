@@ -58,6 +58,13 @@ GENERATED=(
     "$DATA"
 )
 
+# ArcMenu opens from the dock launcher: Chromebook layout, its own panel button hidden
+ARCMENU_UUID="arcmenu@arcmenu.com"
+ARCMENU_SETTINGS=(
+    "/org/gnome/shell/extensions/arcmenu/menu-layout='chromebook'"
+    "/org/gnome/shell/extensions/arcmenu/menu-button-appearance='None'"
+)
+
 # Settings the theme changes (dconf paths); their previous value is recorded in $STATE
 ptyxis_palette() {
     local prof
@@ -72,6 +79,8 @@ settings_paths() {
     echo /org/gnome/shell/extensions/user-theme/name
     echo /org/gnome/desktop/background/picture-uri
     echo /org/gnome/desktop/background/picture-uri-dark
+    local setting
+    for setting in "${ARCMENU_SETTINGS[@]}"; do echo "${setting%%=*}"; done
     ptyxis_palette
 }
 # Login screen (install.sh --gdm): system files, the only ones that need the administrator password.
@@ -239,6 +248,8 @@ install() {
     gnome-extensions enable "$EXT_UUID" 2>/dev/null || true
 
     flatpak_share
+
+    install_arcmenu
 
     # Service: applies the theme and follows it (wallpaper, dark style)
     systemctl --user daemon-reload
@@ -437,6 +448,35 @@ uninstall_browser() {
     done < "$STATE/browser"
 }
 
+# ArcMenu, if missing: installed through GNOME Shell from extensions.gnome.org (GNOME asks for
+# confirmation, and picks the version for this GNOME). Recorded in $STATE/arcmenu: removed on uninstall.
+install_arcmenu() {
+    local answer setting
+    if ! gnome-extensions info "$ARCMENU_UUID" >/dev/null 2>&1; then
+        echo "ArcMenu (the dock launcher's menu): confirm its installation in the GNOME dialog…"
+        answer=$(gdbus call --session --dest org.gnome.Shell.Extensions --object-path /org/gnome/Shell/Extensions \
+            --method org.gnome.Shell.Extensions.InstallRemoteExtension "$ARCMENU_UUID" 2>/dev/null || true)
+        if [[ "$answer" == *successful* ]]; then
+            mkdir -p "$STATE"
+            echo installed > "$STATE/arcmenu"
+            say ok "ArcMenu installed"
+        else
+            say note "ArcMenu not installed: the dock launcher opens the app grid"
+            return 0
+        fi
+    fi
+    gnome-extensions enable "$ARCMENU_UUID" 2>/dev/null || true
+    for setting in "${ARCMENU_SETTINGS[@]}"; do
+        dconf write "${setting%%=*}" "${setting#*=}"
+    done
+    say ok "ArcMenu: Chromebook layout, opened by the dock launcher (its panel button hidden)"
+}
+uninstall_arcmenu() {
+    [[ -f "$STATE/arcmenu" ]] || return 0  # there before us: kept
+    gnome-extensions uninstall "$ARCMENU_UUID" 2>/dev/null || true
+    say removed "ArcMenu (installed by Material GNOME)"
+}
+
 restore_settings() {
     local line path value
     if [[ -f "$STATE/settings" ]]; then
@@ -521,6 +561,7 @@ uninstall() {
     restore_settings
     uninstall_gdm
     uninstall_browser
+    uninstall_arcmenu
     flatpak_unshare
 
     # 4. Links to the repository (only if they really point into it), previous files restored

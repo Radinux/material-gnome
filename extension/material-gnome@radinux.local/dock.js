@@ -331,7 +331,8 @@ export class MaterialDock {
         });
         this.actor.add_child(this.bar);
 
-        // Launcher: a ring, like ChromeOS; opens/closes the app grid
+        // Launcher: a ring, like ChromeOS; opens/closes ArcMenu when it is enabled (its own button can
+        // be hidden: install.sh sets the Chromebook layout), otherwise the app grid
         this._launcher = new St.Button({
             style_class: 'material-dock-launcher',
             accessible_name: 'Applications',
@@ -342,6 +343,11 @@ export class MaterialDock {
             child: new St.Widget({style_class: 'material-dock-launcher-ring'}),
         });
         this._launcher.connect('clicked', () => {
+            // ArcMenu's entry point for other extensions (deleted when ArcMenu is disabled)
+            if (typeof global.toggleArcMenu === 'function') {
+                global.toggleArcMenu();
+                return;
+            }
             if (Main.overview.visible && Main.overview.dash.showAppsButton.checked)
                 Main.overview.hide();
             else
