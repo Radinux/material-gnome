@@ -21,6 +21,10 @@
 //   image of itself, "ready" is answered, the service switches the shell theme, accent, GTK3 theme,
 //   icons and cursors underneath, then writes "end": the theme is reloaded at once and the image
 //   fades out. Without it, the shell, the apps, the icons and the cursor changed one after the other.
+// - Light/dark switch: the screen is covered at once, with the image of the old style, before the
+//   shell switches; the service then finds it covered ("ready" at once), switches the rest and writes
+//   "end". Covering only when the service started showed the new style already (shell and libadwaita
+//   apps switch by themselves): a pause, then a jump.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -33,6 +37,7 @@ const RELOAD_DELAY = 300; // ms: matugen writes the files in several steps
 const FADE_HOLD = 300;    // ms after the switch before the fade: time for the apps to redraw
 const FADE_TIME = 450;    // ms of crossfade
 const TRANSITION_TIMEOUT = 5000; // ms: the image goes away even if "end" never comes
+const SCHEME_TIMEOUT = 1500; // ms: same, for a light/dark switch (the service needs ~0.5 s)
 const PREPARE_DELAY = 2000; // ms after a switch before parsing the other variant
 
 function sameFiles(a, b) {
@@ -64,7 +69,9 @@ export class MaterialTheme {
             if (file.get_basename().endsWith('.css'))
                 this._queueReload();
         });
-        St.Settings.get().connectObject('notify::color-scheme', () => this._apply(), this);
+        St.Settings.get().connectObject('notify::color-scheme', () => {
+            this._onScheme().catch(e => console.warn(`Material GNOME: ${e.message}`));
+        }, this);
         St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => this._keep(), this);
         this._settings.connectObject('changed::theme-transition', () => this._onTransition(), this);
         if (this._settings.get_string('theme-transition'))
@@ -80,8 +87,16 @@ export class MaterialTheme {
             this._uncover();
     }
 
+    // Light/dark: cover with the old style first, then switch the shell underneath
+    async _onScheme() {
+        if (St.Settings.get().enable_animations && !Main.sessionMode.isLocked && this.loaded &&
+            !this._overlay && !this._covering)
+            await this._cover(SCHEME_TIMEOUT);
+        this._apply();
+    }
+
     // Still image of the screen on top of everything (the pointer stays live above it)
-    async _cover() {
+    async _cover(timeout = TRANSITION_TIMEOUT) {
         if (this._overlay || this._covering) {
             this._settings.set_string('theme-transition', 'ready');
             return;
@@ -104,7 +119,7 @@ export class MaterialTheme {
                 this._covering = false;
             }
         }
-        this._transitionId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TRANSITION_TIMEOUT, () => {
+        this._transitionId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeout, () => {
             this._transitionId = 0;
             this._uncover();
             return GLib.SOURCE_REMOVE;

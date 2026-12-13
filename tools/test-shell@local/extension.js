@@ -538,6 +538,29 @@ async function testSettings(ext, move) {
             lines.push(`palette change: no reload under the image before "end" (${reloadsUnder}), one at "end" (${reloadsAtEnd}): ${reloadsUnder === 0 && reloadsAtEnd === 1}`);
             lines.push(`palette change: image faded out and removed: ${gone && settings.get_string('theme-transition') === ''}`);
         }
+        // Light/dark switch with animations: covered at once with the old style, the shell switches
+        // underneath, and the image goes away even without the service (no "end" here)
+        {
+            const animations = iface.get_boolean('enable-animations');
+            iface.set_boolean('enable-animations', true);
+            await wait(300);
+            const uiGroup = Main.layoutManager.uiGroup;
+            const before = sheet();
+            iface.set_string('color-scheme', iface.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark');
+            await wait(250);
+            // The still image: a full-screen widget showing a picture (not necessarily the last child)
+            const overlay = uiGroup.get_children().find(c => c.content && c.width === global.stage.width &&
+                c.height === global.stage.height);
+            const covered = Boolean(overlay);
+            const switched = sheet() !== before;
+            await wait(2600);
+            const gone = !uiGroup.get_children().includes(overlay);
+            iface.set_string('color-scheme', 'prefer-dark');
+            await wait(2600);
+            iface.set_boolean('enable-animations', animations);
+            await wait(300);
+            lines.push(`style switch: covered at once (${covered}), shell switched underneath (${switched}), image gone after the timeout (${gone}): ${covered && switched && gone}`);
+        }
         const darkSheet = sheet(), darkIsland = islandColor();
         await shoot('style-dark');
         iface.set_string('color-scheme', 'default');
