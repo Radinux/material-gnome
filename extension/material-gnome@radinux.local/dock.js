@@ -1090,6 +1090,8 @@ export class MaterialDock {
         button.insert_child_at_index(face, 0);
         button.remove_style_class_name('panel-button');
         button.add_style_class_name('material-dock-launcher');
+        // Its menu is a top bar menu, with the bar's bottom margin: brought closer to the dock
+        button.arcMenu.actor.add_style_class_name('material-dock-arcmenu');
         parent?.remove_child(container);
         container.set_size(-1, -1);
         container.set({
@@ -1137,6 +1139,7 @@ export class MaterialDock {
         button.menuButtonWidget?.set({visible: arc.widgetVisible});
         button.remove_style_class_name('material-dock-launcher');
         button.remove_style_pseudo_class('checked');
+        button.arcMenu?.actor.remove_style_class_name('material-dock-arcmenu');
         if (arc.panelButton)
             button.add_style_class_name('panel-button');
         if (container.get_parent() === this.bar) {

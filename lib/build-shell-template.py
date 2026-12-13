@@ -547,6 +547,10 @@ EXTRA = """
 .material-dock-launcher:checked .material-dock-launcher-ring {
   border-color: @OSEC@;
 }
+/* ArcMenu opened from the dock: the same gap above the dock as below it */
+.popup-menu.panel-menu.material-dock-arcmenu {
+  margin-bottom: 4px;
+}
 /* App icons: round, M3 state layers */
 .material-dock .material-dock-icon {
   padding: 6px;
