@@ -351,13 +351,13 @@ async function testSettings(ext, move) {
     await wait(800);
     lines.push(`size 48: dock ${dock.actor.height} px`);
 
-    // Quick settings in the dock, workspace indicator in their place
+    // Quick settings always in the dock; workspace indicator on the left; battery bar on the right
     const qs = Main.panel.statusArea.quickSettings;
     const act = Main.panel.statusArea.activities;
-    settings.set_boolean('dock-quick-settings', true);
-    await wait(800);
+    const battery = Main.panel.statusArea.materialBattery;
     lines.push(`quick settings in the dock: ${dock.bar.contains(qs.container)}`);
-    lines.push(`workspace indicator in the right island, visible: ${act.container.get_parent() === Main.panel._rightBox && act.visible}`);
+    lines.push(`workspace indicator in the left island, visible: ${act.container.get_parent() === Main.panel._leftBox && act.visible}`);
+    lines.push(`battery bar last in the right island: ${Main.panel._rightBox.get_last_child() === battery?.container}`);
     {
         const chip = () => Math.round(qs.get_transformed_size()[1]);
         const h48 = chip();
@@ -393,22 +393,15 @@ async function testSettings(ext, move) {
     lines.push(`menu closed: dock hidden again: ${!dock.actor.visible}`);
     settings.set_string('dock-autohide', 'never');
     await wait(800);
-    settings.set_boolean('dock-quick-settings', false);
-    await wait(800);
-    lines.push(`mode off: quick settings in the right island: ${qs.container.get_parent() === Main.panel._rightBox}, workspaces on the left: ${act.container.get_parent() === Main.panel._leftBox}`);
-    settings.set_boolean('dock-quick-settings', true);
-    await wait(800);
 
     settings.set_boolean('dock-enabled', false);
     await wait(600);
     lines.push(`dock disabled: removed: ${ext._dock === null}`);
-    lines.push(`dock disabled in quick settings mode: button given back to the bar: ${qs.container.get_parent() === Main.panel._rightBox}`);
+    lines.push(`dock disabled: quick settings given back to the bar: ${qs.container.get_parent() === Main.panel._rightBox}`);
     settings.set_boolean('dock-enabled', true);
     await wait(1000);
     lines.push(`dock enabled again: ${ext._dock !== null && ext._dock.actor.visible}`);
     lines.push(`dock enabled again: quick settings back in the dock: ${ext._dock?.bar.contains(qs.container)}`);
-    settings.set_boolean('dock-quick-settings', false);
-    await wait(600);
     // Dock radius and padding
     {
         const d = ext._dock;
@@ -485,10 +478,30 @@ async function testSettings(ext, move) {
         iface.set_string('color-scheme', 'default');
         await wait(1000);
         reloads = 0;
+        // Time from the style change to the new theme (the dark variant is not parsed yet)
+        let since = GLib.get_monotonic_time(), firstMs = null;
+        const timer = ctx.connect('changed', () => (firstMs ??= (GLib.get_monotonic_time() - since) / 1000));
         iface.set_string('color-scheme', 'prefer-dark');
         await wait(1000);
         const switchReloads = reloads;
         ctx.disconnect(counter);
+        ctx.disconnect(timer);
+        // Both variants stay parsed: once the other one is prepared, switching reuses it
+        {
+            const darkTheme = ctx.get_theme();
+            await wait(2600);
+            since = GLib.get_monotonic_time();
+            let preparedMs = null;
+            const timer2 = ctx.connect('changed', () => (preparedMs ??= (GLib.get_monotonic_time() - since) / 1000));
+            iface.set_string('color-scheme', 'default');
+            await wait(2600);
+            const lightTheme = ctx.get_theme();
+            iface.set_string('color-scheme', 'prefer-dark');
+            await wait(1000);
+            ctx.disconnect(timer2);
+            lines.push(`style switch: ${Math.round(firstMs)} ms parsing, ${Math.round(preparedMs)} ms with the variant kept in memory`);
+            lines.push(`both variants kept: back to dark with the same parsed theme: ${ctx.get_theme() === darkTheme && lightTheme !== darkTheme}`);
+        }
         lines.push(`stylesheets rewritten identically: ${rewriteReloads} reload: ${rewriteReloads === 0}`);
         lines.push(`style change: ${switchReloads} reload: ${switchReloads === 1}`);
         // Palette change (material-you-gnome): crossfade. "start" covers the screen with a still image

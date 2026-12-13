@@ -11,6 +11,10 @@
 //   otherwise beat all of ours (its dark veil stayed on light menus).
 // - While the extension is enabled, the theme is kept if something else reloads the shell theme
 //   (User Themes switching back to the default theme, for example).
+// - Both variants stay parsed in memory (an St.Theme each, the other one prepared in the
+//   background): switching style is a set_theme, not reading and parsing ~500 KB of CSS again
+//   (ours and GNOME's default one). A variant is parsed again only when its file, or the set of
+//   extension stylesheets, changed.
 // - Locked screen: GNOME disables extensions, but the theme stays (no flicker).
 // - Palette change: one crossfade. material-you-gnome prepares everything first (palette, icons,
 //   cursors), then writes "start" to the theme-transition key: the screen is covered with a still
@@ -29,6 +33,11 @@ const RELOAD_DELAY = 300; // ms: matugen writes the files in several steps
 const FADE_HOLD = 300;    // ms after the switch before the fade: time for the apps to redraw
 const FADE_TIME = 450;    // ms of crossfade
 const TRANSITION_TIMEOUT = 5000; // ms: the image goes away even if "end" never comes
+const PREPARE_DELAY = 2000; // ms after a switch before parsing the other variant
+
+function sameFiles(a, b) {
+    return a.length === b.length && a.every((file, i) => file.equal(b[i]));
+}
 
 Gio._promisify(Shell.Screenshot.prototype, 'screenshot_stage_to_content');
 
@@ -48,6 +57,8 @@ export class MaterialTheme {
         this._reloadId = 0;
         this._loaded = null; // [path, contents] of the loaded stylesheet
         this._bms = null;    // [Gio.File, contents] of the loaded Blur my Shell stylesheet
+        this._themes = new Map(); // stylesheet path → {theme, contents}: the parsed variants
+        this._prepareId = 0;
         this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._monitor.connect('changed', (_m, file) => {
             if (file.get_basename().endsWith('.css'))
@@ -159,8 +170,57 @@ export class MaterialTheme {
     }
 
     get file() {
-        const variant = this._dir.get_child(`gnome-shell-${this.variant}.css`);
-        return variant.query_exists(null) ? variant : this._dir.get_child('gnome-shell.css');
+        return this._fileFor(this.variant);
+    }
+
+    _fileFor(variant) {
+        const file = this._dir.get_child(`gnome-shell-${variant}.css`);
+        return file.query_exists(null) ? file : this._dir.get_child('gnome-shell.css');
+    }
+
+    _read(file) {
+        try {
+            return new TextDecoder().decode(file.load_contents(null)[1]);
+        } catch {
+            return null;
+        }
+    }
+
+    // The parsed theme of a stylesheet, like Main.loadTheme() builds it (GNOME's default
+    // stylesheet, ours, then the extension stylesheets of the current theme); kept for later
+    _themeFor(file, contents) {
+        const current = St.ThemeContext.get_for_stage(global.stage).get_theme();
+        const customs = current?.get_custom_stylesheets() ?? [];
+        const cached = this._themes.get(file.get_path());
+        if (cached && cached.contents === contents && sameFiles(cached.theme.get_custom_stylesheets(), customs))
+            return cached.theme;
+        const theme = new St.Theme({
+            application_stylesheet: file,
+            default_stylesheet: current?.default_stylesheet ?? null,
+        });
+        for (const custom of customs)
+            theme.load_stylesheet(custom);
+        this._themes.set(file.get_path(), {theme, contents});
+        return theme;
+    }
+
+    // The other variant parsed in the background, so that the next switch is immediate
+    _prepareOther() {
+        if (this._prepareId)
+            GLib.source_remove(this._prepareId);
+        this._prepareId = GLib.timeout_add(GLib.PRIORITY_LOW, PREPARE_DELAY, () => {
+            this._prepareId = 0;
+            const file = this._fileFor(this.variant === 'dark' ? 'light' : 'dark');
+            const contents = this._read(file);
+            if (contents !== null && this.loaded) {
+                try {
+                    this._themeFor(file, contents);
+                } catch (e) {
+                    console.warn(`Material GNOME: ${file.get_path()}: ${e.message}`);
+                }
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // One of our stylesheets is loaded (whatever the variant)
@@ -172,18 +232,27 @@ export class MaterialTheme {
     _apply() {
         this._applyBms();
         const file = this.file;
-        let contents;
-        try {
-            contents = new TextDecoder().decode(file.load_contents(null)[1]);
-        } catch {
+        const contents = this._read(file);
+        if (contents === null) {
             console.warn(`Material GNOME: theme not found (${file.get_path()})`);
             return;
         }
         if (this.loaded && this._loaded?.[0] === file.get_path() && this._loaded[1] === contents)
             return;
         this._loaded = [file.get_path(), contents];
+        // Main keeps the path for its own reloads (Main.loadTheme)
         Main.setThemeStylesheet(file.get_path());
-        Main.loadTheme();
+        let theme = null;
+        try {
+            theme = this._themeFor(file, contents);
+        } catch (e) {
+            console.warn(`Material GNOME: ${file.get_path()}: ${e.message}`);
+        }
+        if (theme)
+            St.ThemeContext.get_for_stage(global.stage).set_theme(theme);
+        else
+            Main.loadTheme();
+        this._prepareOther();
     }
 
     // Extension stylesheet (kept by Main.loadTheme from one theme to the next), reloaded if it changed.
@@ -200,6 +269,8 @@ export class MaterialTheme {
         if (this._bms?.[1] === contents)
             return;
         this._unloadBms();
+        // The parsed variants hold the previous version: parsed again when used
+        this._themes.clear();
         if (contents === null)
             return;
         try {
@@ -242,6 +313,10 @@ export class MaterialTheme {
             GLib.source_remove(this._reloadId);
         this._reloadId = 0;
         this._loaded = null;
+        if (this._prepareId)
+            GLib.source_remove(this._prepareId);
+        this._prepareId = 0;
+        this._themes.clear();
         this._unloadBms();
         Main.uiGroup.remove_style_class_name('material-light');
         Main.uiGroup.remove_style_class_name('material-dark');

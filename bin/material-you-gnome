@@ -46,8 +46,9 @@ apply() {
     mkdir -p "$HOME/.cache/material-you"
     local thumb="$HOME/.cache/material-you/wallpaper.png"
     magick "${path}[0]" -resize '256x256>' "$thumb" 2>/dev/null || { echo "cannot read $path" >&2; return 1; }
-    local gtk4_before
+    local gtk4_before ptyxis_before ptyxis_palette="$HOME/.local/share/org.gnome.Ptyxis/palettes/Material-You.palette"
     gtk4_before=$(md5sum "$HOME/.config/gtk-4.0/gtk.css" 2>/dev/null)
+    ptyxis_before=$(md5sum "$ptyxis_palette" 2>/dev/null)
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
 
     # 1. Prepare everything without changing what is on screen (the shell CSS is written by matugen
@@ -110,9 +111,10 @@ apply() {
         gsettings set org.gnome.desktop.interface cursor-theme "$cursor"
     fi
 
-    # Ptyxis: Material You palette on the default profile (selected again to reload it)
+    # Ptyxis: Material You palette on the default profile (selected again to reload it). The file
+    # holds both styles, which Ptyxis follows itself: reloaded only when the palette changed
     prof=$(dconf read /org/gnome/Ptyxis/default-profile-uuid | tr -d "'")
-    if [[ -n "$prof" ]]; then
+    if [[ -n "$prof" && "$(md5sum "$ptyxis_palette" 2>/dev/null)" != "$ptyxis_before" ]]; then
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Ayu'"
         sleep 0.1
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
@@ -124,10 +126,14 @@ apply() {
     # 3. After the crossfade
     # Status Tray only looks up its icons at startup: without a restart it keeps paths to the
     # previous theme (deleted on a later run) and its icons become invisible
+    # (once the crossfade is over: rebuilding the top bar during it made the fade stutter)
     if $icons_changed && gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then
-        gnome-extensions disable status-tray@keithvassallo.com
-        sleep 0.5
-        gnome-extensions enable status-tray@keithvassallo.com
+        (
+            sleep 0.8
+            gnome-extensions disable status-tray@keithvassallo.com
+            sleep 0.5
+            gnome-extensions enable status-tray@keithvassallo.com
+        ) &
     fi
 
     # Shell: the Material GNOME extension loads the theme itself (when disabled, GNOME's default theme
@@ -146,7 +152,8 @@ apply() {
 
     # Login screen (GDM), when "install.sh --gdm" was run: blurring the wallpaper takes CPU, so it runs
     # last and with a low priority (one run at a time, see material-you-gnome-gdm)
-    nice -n 19 "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}" &
+    # (also after the crossfade)
+    (sleep 1; nice -n 19 "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}") &
     echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}, cursor ${cursor:-unchanged}) applied from $(basename "$path")"
 }
 
@@ -156,11 +163,16 @@ if [[ "${1:-}" == "--watch" ]]; then
         gsettings monitor org.gnome.desktop.background &
         gsettings monitor org.gnome.desktop.interface color-scheme
     } | while read -r line; do
-        # A wallpaper change writes two keys (light and dark): one run for the burst
-        case "$line" in picture-uri*|color-scheme*)
-            sleep 0.3
-            while read -r -t 0.2 _; do :; done
-            apply ;;
+        # A wallpaper change writes two keys (light and dark): one run for the burst. The style
+        # is a single key: switched at once (and several quick switches still make one run)
+        case "$line" in
+            picture-uri*)
+                sleep 0.3
+                while read -r -t 0.2 _; do :; done
+                apply ;;
+            color-scheme*)
+                while read -r -t 0.05 _; do :; done
+                apply ;;
         esac
     done
 fi
