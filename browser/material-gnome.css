@@ -201,11 +201,13 @@ zen-workspace,
 .zen-browser-generic-background .zen-browser-grain {
   display: none !important;
 }
-/* Zen sets its light/dark choice on these elements too: the GTK3 theme decides (web pages are left alone) */
+/* Zen sets its light/dark choice ("Appearance") on these elements too, web pages included: the GTK3
+   theme decides, so pages switch with the desktop instead of by hand */
 panel,
 menupopup,
 .zen-browser-generic-background,
 #urlbar[breakout-extend],
+#tabbrowser-tabpanels browser[type="content"],
 #zen-toast-container {
   color-scheme: light !important;
 }
@@ -214,6 +216,7 @@ menupopup,
   menupopup,
   .zen-browser-generic-background,
   #urlbar[breakout-extend],
+  #tabbrowser-tabpanels browser[type="content"],
   #zen-toast-container {
     color-scheme: dark !important;
   }

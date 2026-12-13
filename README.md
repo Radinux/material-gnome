@@ -79,8 +79,8 @@ Restart the browsers once.
 The stylesheet holds no color. It uses the system colors Firefox reads from the GTK3 theme (primary,
 surface, surface containers, outline) and mixes the other M3 tones from them. When the service switches
 the GTK3 theme, Firefox and Zen recompute these colors: open windows follow the palette and the
-light/dark style live, at the same time as the rest of the desktop, without a restart. The light/dark
-choice made in the browser is overridden for its interface; web pages keep it.
+light/dark style live, at the same time as the rest of the desktop, without a restart. A light or dark
+style forced in the browser (Zen's "Appearance") gives way to the desktop's, for web pages too.
 
 - Firefox: tab strip in surface, toolbar in surface container, selected tab in secondary container,
   address bar as a tonal pill with a primary ring when focused, menus and panels in surface container

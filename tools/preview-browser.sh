@@ -4,11 +4,16 @@
 # Marionette (tools/marionette.py). The GTK3 themes are built with matugen from the current wallpaper.
 # Starts in the light style, takes light.png, switches the GTK3 theme to dark the way the service does,
 # then takes live-dark.png and checks that the colors followed without a restart (live.txt).
+# PREVIEW_BROWSER_FROM=dark: the other way round (dark.png, live-light.png).
+# PREVIEW_BROWSER_PREFS=FILE: user_pref lines added to the profile (to try a profile's own settings).
+# PREVIEW_BROWSER_JS=FILE: chrome script run after the switch, its result in extra.txt.
 # Usage: tools/preview-browser.sh [firefox|zen] [output folder]   (default: $XDG_RUNTIME_DIR/preview-browser)
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 browser=${1:-firefox}
 out=$(realpath -m "${2:-${XDG_RUNTIME_DIR:-/tmp}/preview-browser}")
+from=${PREVIEW_BROWSER_FROM:-light}
+case $from in light) to=dark ;; dark) to=light ;; *) echo "PREVIEW_BROWSER_FROM: light or dark" >&2; exit 2 ;; esac
 case $browser in
   firefox) bin=firefox; url=about:robots ;;
   zen) bin=zen-browser; url= ;;  # a URL on the command line opens a "Little Zen" window
@@ -31,7 +36,7 @@ if [[ -z "${PREVIEW_PRIVATE_SESSION:-}" ]]; then
     { echo '@import url("base/gtk.css");'; cat "$tmp/gtk3-$mode.css"; } > "$theme/gtk.css"
   done
   mkdir -p "$tmp/config/glib-2.0/settings" "$tmp/profile/chrome"
-  printf "[org/gnome/desktop/interface]\ngtk-theme='Preview-light'\ncolor-scheme='prefer-light'\n" \
+  printf "[org/gnome/desktop/interface]\ngtk-theme='Preview-%s'\ncolor-scheme='prefer-%s'\n" "$from" "$from" \
     > "$tmp/config/glib-2.0/settings/keyfile"
   ln -s "$repo/browser/material-gnome.css" "$tmp/profile/chrome/"
   # The stripes of a remotely driven browser would hide the address bar
@@ -46,6 +51,7 @@ user_pref("browser.aboutwelcome.enabled", false);
 user_pref("datareporting.policy.dataSubmissionEnabled", false);
 user_pref("zen.welcome-screen.seen", true);
 PREFS
+  [[ -n "${PREVIEW_BROWSER_PREFS:-}" ]] && cat "$PREVIEW_BROWSER_PREFS" >> "$tmp/profile/user.js"
   # Everything below (portals included) reads the temporary settings and themes
   XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" GSETTINGS_BACKEND=keyfile PREVIEW_PRIVATE_SESSION=1 \
     PREVIEW_TMP="$tmp" dbus-run-session -- "$0" "$browser" "$out" 2>"$out/session.log" | grep -v '^GNOME_KEYRING' || true
@@ -66,7 +72,8 @@ br=$!
 trap 'kill $br $mutter 2>/dev/null' EXIT  # also when Marionette fails
 cat > "$tmp/tabs.js" <<'JS'
 const p = Services.scriptSecurityManager.getSystemPrincipal();
-for (const u of ["about:license", "about:mozilla"]) gBrowser.addTab(u, {triggeringPrincipal: p});
+const tabs = ["about:license", "about:mozilla"].map(u => gBrowser.addTab(u, {triggeringPrincipal: p}));
+gBrowser.selectedTab = tabs[0];  // a page that follows the light/dark style
 return "";
 JS
 cat > "$tmp/colors.js" <<'JS'
@@ -76,14 +83,18 @@ e.style.color = "var(--mg-surface)"; const surface = getComputedStyle(e).color;
 e.remove();
 return `primary ${primary}, surface ${surface}, system dark ${matchMedia("(-moz-system-dark-theme)").matches}`;
 JS
-python3 -I "$(dirname "$0")/marionette.py" 2931 jsf="$tmp/tabs.js" sleep=2 shot="$out/light.png" \
+python3 -I "$(dirname "$0")/marionette.py" 2931 jsf="$tmp/tabs.js" sleep=2 shot="$out/$from.png" \
   jsf="$tmp/colors.js" \
-  "sh=gsettings set org.gnome.desktop.interface color-scheme prefer-dark; gsettings set org.gnome.desktop.interface gtk-theme Preview-dark" \
-  sleep=2 shot="$out/live-dark.png" jsf="$tmp/colors.js" > "$out/colors.txt"
+  "sh=gsettings set org.gnome.desktop.interface color-scheme prefer-$to; gsettings set org.gnome.desktop.interface gtk-theme Preview-$to" \
+  sleep=2 shot="$out/live-$to.png" jsf="$tmp/colors.js" > "$out/colors.txt"
+if [[ -n "${PREVIEW_BROWSER_JS:-}" ]]; then
+  python3 -I "$(dirname "$0")/marionette.py" 2931 jsf="$PREVIEW_BROWSER_JS" > "$out/extra.txt"
+fi
 {
-  echo "light:     $(sed -n 1p "$out/colors.txt")"
-  echo "live dark: $(sed -n 2p "$out/colors.txt")"
-  if grep -q "system dark false" <(sed -n 1p "$out/colors.txt") && grep -q "system dark true" <(sed -n 2p "$out/colors.txt") &&
+  echo "$from:      $(sed -n 1p "$out/colors.txt")"
+  echo "live $to: $(sed -n 2p "$out/colors.txt")"
+  if grep -q "system dark $([[ $from == dark ]] && echo true || echo false)" <(sed -n 1p "$out/colors.txt") &&
+     grep -q "system dark $([[ $to == dark ]] && echo true || echo false)" <(sed -n 2p "$out/colors.txt") &&
      [[ "$(sed -n 1p "$out/colors.txt" | cut -d, -f1)" != "$(sed -n 2p "$out/colors.txt" | cut -d, -f1)" ]]; then
     echo "colors followed the GTK3 theme without a restart: true"
   else
