@@ -29,11 +29,6 @@
       <default>false</default>
       <summary>Show the dock in the overview</summary>
     </key>
-    <key name="dock-quick-settings" type="b">
-      <default>false</default>
-      <summary>Quick settings in the dock</summary>
-      <description>The quick settings button (network, sound, battery) moves to the right of the dock, like the ChromeOS status area; the workspace indicator takes its place in the top bar.</description>
-    </key>
     <key name="dock-show-running" type="b">
       <default>true</default>
       <summary>Show running apps that are not pinned</summary>

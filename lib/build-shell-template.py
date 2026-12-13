@@ -211,6 +211,25 @@ EXTRA = """
   background-color: @OSEC@;
 }
 
+/* Battery (panel.js): a simple bar as tall as the workspace dots; the fill in on_surface,
+   primary while charging, error when low */
+.material-battery-track {
+  width: 32px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: st-transparentize(@OS@, 0.8);
+}
+.material-battery-fill {
+  border-radius: 999px;
+  background-color: @OS@;
+}
+.material-battery-fill.charging {
+  background-color: @P@;
+}
+.material-battery-fill.low {
+  background-color: @ERR@;
+}
+
 /* ===== Material You menus and OSD (same family as the quick settings) =====
    Menus: surface_container surface (translucent tint over the Blur my Shell blur), 20 px corners
    like the Blur my Shell menu radius, rounded items with M3 state layers, submenus in

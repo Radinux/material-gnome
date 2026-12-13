@@ -73,8 +73,6 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         behaviour.add(switchRow(settings, 'dock-show-in-overview', _('Visible in the overview')));
         behaviour.add(switchRow(settings, 'dock-show-running', _('Running apps that are not pinned'),
             _('Show them after the favorites')));
-        behaviour.add(switchRow(settings, 'dock-quick-settings', _('Quick settings in the dock'),
-            _('On the right of the dock, like on ChromeOS; the workspace indicator takes their place at the top')));
 
         const look = group(page, _('Appearance'), null, settings, 'dock-enabled');
         look.add(spinRow(settings, 'dock-icon-size', _('Icon size'), _('In pixels'), 24, 96, 4));

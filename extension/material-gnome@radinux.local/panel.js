@@ -3,18 +3,99 @@
 //   fullscreen on the primary monitor (setting panel-attach-maximized): the theme attaches it to the edge;
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
-//   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light).
+//   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
+// - battery: a simple bar in the right island (hidden without a battery).
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
+import UPower from 'gi://UPowerGlib';
 
+import {loadInterfaceXML} from 'resource:///org/gnome/shell/misc/fileUtils.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
 const DIM_LIGHT = 0.35; // lightening in the light style
+const BATTERY_ROLE = 'materialBattery';
+const BATTERY_LOW = 15;  // %, discharging: the bar turns to the error color
+// The battery as GNOME's quick settings read it (status/system.js)
+const PowerProxy = Gio.DBusProxy.makeProxyWrapper(loadInterfaceXML('org.freedesktop.UPower.Device'));
+
+// Battery level as a bar: a track and its fill (on_surface, primary while charging, error when low)
+const BatteryBar = GObject.registerClass(
+class MaterialBatteryBar extends PanelMenu.Button {
+    _init() {
+        super._init(0.5, 'Battery', true);
+        this.set({reactive: false, can_focus: false, track_hover: false});
+        this.add_style_class_name('material-battery');
+        this._track = new St.Widget({
+            style_class: 'material-battery-track',
+            layout_manager: new Clutter.BinLayout(),
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._fill = new St.Widget({
+            style_class: 'material-battery-fill',
+            x_align: Clutter.ActorAlign.START,
+            y_expand: true,
+        });
+        this._track.add_child(this._fill);
+        this.add_child(this._track);
+        // The bar's width comes from the theme: known once styled
+        this._track.connect('style-changed', () => this._sync());
+        this.hide();
+
+        this._proxy = null;
+        this._cancellable = new Gio.Cancellable();
+        new PowerProxy(Gio.DBus.system, 'org.freedesktop.UPower',
+            '/org/freedesktop/UPower/devices/DisplayDevice', (proxy, error) => {
+                if (error) {
+                    if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.warn(`Material GNOME: no battery information (${error.message})`);
+                    return;
+                }
+                this._proxy = proxy;
+                proxy.connectObject('g-properties-changed', () => this._sync(), this);
+                this._sync();
+            }, this._cancellable);
+        this.connect('destroy', () => {
+            this._cancellable.cancel();
+            this._proxy?.disconnectObject(this);
+            this._proxy = null;
+        });
+    }
+
+    _sync() {
+        const proxy = this._proxy;
+        // No battery (desktop computer): no bar
+        if (!proxy?.IsPresent) {
+            this.hide();
+            return;
+        }
+        this.show();
+        const level = Math.clamp(proxy.Percentage, 0, 100);
+        const charging = [UPower.DeviceState.CHARGING, UPower.DeviceState.PENDING_CHARGE,
+            UPower.DeviceState.FULLY_CHARGED].includes(proxy.State);
+        const low = !charging && level <= BATTERY_LOW;
+        for (const [name, on] of [['charging', charging], ['low', low]]) {
+            if (on)
+                this._fill.add_style_class_name(name);
+            else
+                this._fill.remove_style_class_name(name);
+        }
+        this.accessible_name = `Battery ${Math.round(level)} %`;
+        if (!this._track.get_stage())
+            return;
+        const width = this._track.get_theme_node().get_width();
+        const height = this._track.get_theme_node().get_height();
+        // Never thinner than round: a nearly empty battery stays a dot
+        this._fill.width = level > 0 ? Math.max(height, Math.round(width * level / 100)) : 0;
+    }
+});
 
 // GNOME's _setDimmed (quickSettings.js), with a direction that depends on the style
 function setDimmed(dim) {
@@ -75,6 +156,13 @@ export class MaterialPanel {
             this._qsMenu._setDimmed = setDimmed;
         else
             this._qsMenu = null;
+
+        // Battery bar: on the right, where the quick settings were (they go to the dock)
+        const right = Main.panel._rightBox;
+        const qs = Main.panel.statusArea.quickSettings?.container;
+        const index = qs && qs.get_parent() === right ? right.get_children().indexOf(qs) : -1;
+        this._battery = new BatteryBar();
+        Main.panel.addToStatusArea(BATTERY_ROLE, this._battery, index, 'right');
 
         // Active workspace dot
         this._indicators = findWorkspaceIndicators(Main.panel.statusArea.activities);
@@ -162,6 +250,8 @@ export class MaterialPanel {
             this._unwatchDot(dot);
         }
         this._indicators = null;
+        this._battery?.destroy();
+        this._battery = null;
         if (this._qsMenu)
             delete this._qsMenu._setDimmed; // back to GNOME's (prototype)
         this._qsMenu = null;

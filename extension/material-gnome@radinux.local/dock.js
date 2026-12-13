@@ -437,7 +437,6 @@ export class MaterialDock {
                 this._syncLauncherSize();
             },
             'changed::dock-show-running', () => this._redisplay(),
-            'changed::dock-quick-settings', () => this._syncQuickSettings(),
             'changed::dock-radius', () => this._syncShape(),
             'changed::dock-icon-padding', () => {
                 for (const icon of this._icons.values())
@@ -502,12 +501,10 @@ export class MaterialDock {
     // workspace indicator (Activities button) takes its place. Each element remembers where it
     // came from to go back there exactly.
 
+    // Always in the dock (like ChromeOS): given back to the bar when the dock goes
     _syncQuickSettings() {
-        const want = this.settings.get_boolean('dock-quick-settings');
-        if (want && !this._qsMoved)
+        if (!this._qsMoved)
             this._moveQuickSettings();
-        else if (!want && this._qsMoved)
-            this._restoreQuickSettings();
         this._reposition();
     }
 
@@ -538,13 +535,10 @@ export class MaterialDock {
             this.updateVisibility();
         }, this);
 
-        // The workspace indicator in place of the quick settings. ArcMenu can hide it
-        // ("Activities button"): in this mode we want it visible.
-        if (act && moved.qs.parent) {
-            moved.act = {...where(act.container), visible: act.visible};
-            moved.act.parent?.remove_child(act.container);
-            moved.qs.parent.insert_child_at_index(act.container,
-                Math.min(Math.max(moved.qs.index, 0), moved.qs.parent.get_n_children()));
+        // The workspace indicator stays on the left of the bar, where GNOME puts it. ArcMenu can
+        // hide it ("Activities button"): with the quick settings in the dock we want it visible.
+        if (act) {
+            moved.act = {visible: act.visible};
             act.visible = true;
             act.connectObject('notify::visible', () => {
                 if (!act.visible)
@@ -610,10 +604,8 @@ export class MaterialDock {
             origin.parent.insert_child_at_index(actor,
                 Math.min(Math.max(origin.index, 0), origin.parent.get_n_children()));
         };
-        if (act && moved.act) {
-            putBack(act.container, moved.act);
+        if (act && moved.act)
             act.visible = moved.act.visible;
-        }
         if (qs.container.get_parent() === this._status)
             putBack(qs.container, moved.qs);
         // If the origin is missing (or the screen is locked), the button must not leave with the dock
