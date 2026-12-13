@@ -2,10 +2,10 @@
 
 Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the wallpaper by
 [matugen](https://github.com/InioX/matugen) and applied to the shell, to GTK4/libadwaita and GTK3 apps,
-to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis terminal and,
-optionally, to the login screen. A companion GNOME
-Shell extension adds floating top bar islands, a ChromeOS-style floating dock and an Alt+Tab switcher
-with large window previews.
+to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis terminal, to
+ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
+floating top bar islands with a battery bar, a ChromeOS-style floating dock (quick settings and ArcMenu in
+it) and an Alt+Tab switcher with large window previews.
 
 ## Screenshots
 
@@ -26,7 +26,7 @@ GTK4 / libadwaita apps:
 | ![GTK4 widgets, dark](docs/screenshots/gtk4-widgets-dark.webp) | ![GTK4 widgets, light](docs/screenshots/gtk4-widgets-light.webp) |
 | ![GTK4 split view, dark](docs/screenshots/gtk4-panes-dark.webp) | ![GTK4 split view, light](docs/screenshots/gtk4-panes-light.webp) |
 
-Wallpaper: Glass Pill. Shot with Blur my Shell; `tools/screenshots.sh` takes them again in a headless
+Wallpaper: Glass Wave 2. Shot with Blur my Shell; `tools/screenshots.sh` takes them again in a headless
 GNOME Shell.
 
 ## Install
@@ -42,19 +42,23 @@ cd material-gnome
 
 Log out and back in after the first install: GNOME Shell only loads a new extension at login.
 
+install.sh also installs [ArcMenu](https://gitlab.com/arcmenu/ArcMenu) from extensions.gnome.org when it
+is missing (GNOME asks for confirmation), for the dock's menu button (see [Dock](#dock)).
+
 Requirements: GNOME 51, `matugen`, `magick` (ImageMagick), `python3` with PyGObject, pycairo and librsvg
 (cursors), `git`, `adw-gtk3` (GTK3 apps), `msgfmt` (gettext, optional: translated extension settings).
 install.sh downloads Tela-circle and Bibata, each pinned to a reviewed commit. Do not use Dash to Dock at the same time: Material GNOME has its own dock.
 
 The installer replaces the installed files with symbolic links to this repository: edit the repository,
 then run `material-you-gnome` again (or change the wallpaper). Before the first install it records the
-settings the theme changes (GTK3 theme, icons, cursors, accent, Ptyxis palette, wallpaper, `gtk-4.0/gtk.css`,
-`gtk-3.0/settings.ini`) in `~/.local/state/material-you-gnome/`.
+settings the theme changes (GTK3 theme, icons, cursors, accent, Ptyxis palette, wallpaper, ArcMenu's layout
+and colors, `gtk-4.0/gtk.css`, `gtk-3.0/settings.ini`) in `~/.local/state/material-you-gnome/`.
 
 Uninstalling stops the service, disables and removes the extension, puts those settings back as they
 were (or GNOME's defaults for an install made before they were recorded), restores the files kept as
 `.bak-<date>`, removes the generated themes, tinted icons and cursors, palette and cache, the Flatpak
-access it added, and the login screen theme if it was installed. The repository is not touched.
+access it added, the browser stylesheets, ArcMenu if install.sh installed it, and the login screen theme
+if it was installed. The repository is not touched.
 
 ## Flatpak apps
 
@@ -131,14 +135,14 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 |---|---|---|
 | `bin/material-you-gnome` | `~/.local/bin/` | Wallpaper → matugen → post.py → reloads the shell and the apps. `--watch` follows changes. |
 | `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Builds the shell templates, light and dark, from GNOME's light and dark themes, plus the Material CSS (`EXTRA` block). |
-| `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, GTK3 theme in two a/b copies (live reload). |
+| `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, GTK3 theme in two a/b copies (live reload) with a GTK4 part for apps without libadwaita, ArcMenu colors. |
 | `lib/idle_apps.py` | same | Quits the GTK4 apps left running without a window after a palette change. |
 | `lib/cursors.py` | same | Bibata cursors in the Material You colors (`Material-You-Bibata-<colors>`). |
 | `bin/material-you-gnome-gdm` | `~/.local/bin/` | Copies the theme, wallpaper and cursors for the login screen (after `install.sh --gdm`). |
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar), `dock.js` (dock), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -153,7 +157,8 @@ Generated files, outside the repository: `~/.config/matugen/templates/gnome-shel
 `matugen/templates/gtk.css` defines the M3 color roles (`--md-primary`, `--md-secondary-container`…)
 for light and dark, wires them to the libadwaita variables, then redraws the widgets: pill buttons,
 secondary_container toggles, M3 switches, 18 px check boxes, bar-handle sliders, filled text fields,
-preference lists as separated segments, sidebar and tabs with a pill indicator, dialogs with 28 px
+preference lists as separated segments, sidebar and tabs with a pill indicator (28 px corners in
+sidebars, so that a tall row stays a rounded rectangle instead of an oval), dialogs with 28 px
 corners, tooltips and toasts on inverse_surface. In split views (Files, Settings…), the sidebar and the
 content are cards laid in a plain frame, an idea taken from the Magnetic theme (M3 list-detail layout).
 
@@ -180,13 +185,18 @@ GNOME's default theme, enabling it brings Material You back. A palette change is
 `material-you-gnome` first prepares everything (palette, icon tint, cursors, staged shell CSS), then the
 extension covers the screen with a still image of it while the shell theme, accent, GTK3 theme, icons,
 cursors and terminal palette switch underneath, and the image fades out (`theme-transition` key). When
-nothing changed (same wallpaper, session start), nothing is reloaded. The light or dark variant follows the style
-and switches immediately; the CSS generated by matugen is reread when its content changes. On the lock
-screen the theme stays (GNOME disables extensions there).
+nothing changed (same wallpaper, session start), nothing is reloaded. The light or dark variant follows the
+style and switches immediately: both variants stay parsed in memory (the other one is prepared in the
+background), so a switch does not read and parse the CSS again. The CSS generated by matugen is reread
+when its content changes. A light/dark switch only redoes what depends on the style: the Ptyxis palette
+(which holds both) is not reloaded, and the login screen keeps its blurred wallpaper; Status Tray and the
+login screen are updated after the crossfade, not during it. On the lock screen the theme stays (GNOME
+disables extensions there).
 
 - **Top bar**: floating islands; they merge into a bar attached to the edge when a window is maximized.
-  The right island ends with the battery: a bar (on_surface, primary while charging, error under 15 %)
-  and the percentage on its right, hidden on a computer without a battery.
+  The workspace indicator is on the left (kept visible even if ArcMenu hides the Activities button). The
+  right island ends with the battery: a bar (on_surface, primary while charging, error under 15 %) and
+  the percentage on its right, hidden on a computer without a battery. The quick settings are in the dock.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
 - **Clock menu and notifications**: same family, Today / Clocks / Weather cards and notifications as
@@ -201,21 +211,21 @@ extensions precedence over the theme's.
 
 ## Dock
 
-A floating ChromeOS-like shelf (`dock.js`): ring launcher on the left (opens and closes the app grid, or
-ArcMenu),
-favorites then running apps in the center, a line under running apps (longer, in primary, for the active
-app). Without auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen
-and, by default, in the overview. The overview dash is hidden.
+A floating ChromeOS-like shelf (`dock.js`) on the main screen: menu button on the left, favorites then
+running apps in the center, quick settings on the right. A line under running apps (longer, in primary,
+for the active app). Without auto-hide it reserves its space: maximized windows stop above it. It hides
+in fullscreen and, by default, in the overview. The overview dash is hidden.
 
-When ArcMenu is enabled, its own button leaves the top bar for the dock, in place of the launcher and
-with its look: ArcMenu opens, closes and places its menu above it, and the button is filled while the
-menu is open. It goes back to the top bar when the dock is disabled. The launcher, or ArcMenu's button,
-is as big as an app icon. ArcMenu's menu takes the palette (`lib/post.py` writes its own theme colors:
-surface_container background, secondary_container on hover), live; its corners, border and font stay
-as set. `install.sh` installs ArcMenu if it
-is missing (from extensions.gnome.org, through GNOME's confirmation dialog), enables it, picks its
-Chromebook layout, hides its button from the top bar and lets the menu follow its button. An ArcMenu
-installed this way is removed on uninstall; one that was already there is kept.
+The menu button is ArcMenu's own: when ArcMenu is enabled, its button leaves the top bar for the dock
+and takes the look of the dock's ring launcher, as big as an app icon. ArcMenu opens, closes and places
+its menu right above it (the same gap as between the dock and the screen edge), and the button is filled
+while the menu is open. Without ArcMenu, the ring launcher opens and closes the app grid. The button
+goes back to the top bar when the dock is disabled. ArcMenu's menu takes the palette, live: `lib/post.py`
+writes its theme colors (surface_container background, secondary_container on hover and selection,
+outline_variant border and separators); its corners, border width and font stay as set. `install.sh`
+installs ArcMenu if it is missing, enables it, picks its Chromebook layout, hides its button from the top
+bar and lets the menu follow its button. An ArcMenu installed this way is removed on uninstall; one that
+was already there is kept.
 
 - Hover an icon: previews of the windows of the active workspace (click to go there, cross to close), or
   the app name if it has none.
@@ -225,11 +235,11 @@ installed this way is removed on uninstall; one that was already there is kept.
   app, or an app dragged from the grid, is pinned where it is dropped.
 - Every window gets the position of its icon (Mutter icon geometry, like Dash to Dock): GNOME's minimize
   animation and Compiz alike magic lamp dive into the right icon, even when the dock is hidden, and the
-  magic lamp ends in the middle of the icon instead of the screen edge.
-- Quick settings in the dock (idea and method from Dash to Panel): the quick settings button moves to
-  the right of the dock as a tonal chip, like the ChromeOS status area, and its menu opens above. The
-  workspace indicator stays on the left of the top bar, and a battery bar takes the quick settings'
-  place in the right island. Super+S brings a hidden dock back.
+  magic lamp ends in the middle of the icon instead of the screen edge. With several screens, a window
+  on a screen without the dock travels down to its icon too.
+- Quick settings (idea and method from Dash to Panel): the quick settings button moves to the right of
+  the dock as a tonal chip, like the ChromeOS status area, and its menu opens above. Super+S brings a
+  hidden dock back.
 
 Settings (Extensions app → Material GNOME, or `gnome-extensions prefs material-gnome@radinux.local`),
 applied immediately: show the dock, auto-hide (never, when a window overlaps it, always), visible in the
@@ -247,12 +257,9 @@ app switcher comes back), corner radius, padding.
 ## Development
 
 GNOME Shell does not reload the code of an extension that is already loaded: after changing
-`extension/`, log out and back in. CSS changes apply live. The shell template is only rebuilt when the
-GNOME version changes; after editing `lib/build-shell-template.py`:
-
-```sh
-rm ~/.local/share/material-you-gnome/gnome-version && material-you-gnome
-```
+`extension/`, log out and back in. CSS changes apply live: the shell template is rebuilt when GNOME or
+`lib/build-shell-template.py` changes, at the next run of the service
+(`systemctl --user restart material-you-gnome`).
 
 Previews without touching the desktop (headless mutter / GNOME Shell, private D-Bus and settings):
 
@@ -267,8 +274,8 @@ tools/screenshots.sh                  # README screenshots → docs/screenshots/
 ```
 
 `tools/test-shell@local` opens two apps, then with a virtual pointer and keyboard exercises the dock
-(hover, launcher, drag and drop, auto-hide), the top bar, quick settings, menus, OSD, Alt+Tab and the
-theme lifecycle.
+(hover, launcher, drag and drop, auto-hide), the top bar and battery bar, quick settings, menus, OSD,
+Alt+Tab and the theme lifecycle (light/dark switch with both variants kept, palette crossfade).
 
 To translate the extension settings: `xgettext --from-code=UTF-8 -L JavaScript -k_ -o po/material-gnome.pot
 extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
@@ -281,6 +288,8 @@ extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
   downloaded by install.sh, not included here.
 - Cursors: [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (ful1e5) (GPL-3.0),
   downloaded by install.sh, not included here.
+- [ArcMenu](https://gitlab.com/arcmenu/ArcMenu) (GPL-2.0), installed by install.sh from
+  extensions.gnome.org, not included here.
 - Ideas taken from [Dash to Panel](https://github.com/home-sweet-gnome/dash-to-panel) (quick settings in
   the dock), [Dash to Dock](https://github.com/micheleg/dash-to-dock) (icon geometry) and the Magnetic GTK
   theme (panes).

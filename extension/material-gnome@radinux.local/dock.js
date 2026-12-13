@@ -1103,6 +1103,13 @@ export class MaterialDock {
             this.updateVisibility();
         };
         button.arcMenu.connectObject('open-state-changed', sync, this);
+        // Super (ArcMenu's shortcut) with the dock hidden: the menu was placed above the hidden
+        // button, then the dock slid up over it. Bring the dock back first, as for Super+S.
+        button.toggleMenu = () => {
+            if (!button.arcMenu.isOpen)
+                this._revealNow();
+            Object.getPrototypeOf(button).toggleMenu.call(button);
+        };
         button.arcMenuContextMenu?.connectObject('open-state-changed', () => this.updateVisibility(), this);
         container.connectObject('parent-set', () => this._queueArcMenuSync(), this);
         // ArcMenu disabled: its button goes with it, the launcher comes back
@@ -1123,6 +1130,7 @@ export class MaterialDock {
         const {button, face} = arc;
         const {container} = button;
         button.disconnectObject(this);
+        delete button.toggleMenu; // back to ArcMenu's (prototype)
         button.arcMenu?.disconnectObject(this);
         button.arcMenuContextMenu?.disconnectObject(this);
         container.disconnectObject(this);
