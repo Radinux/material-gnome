@@ -144,21 +144,24 @@ except OSError:
 gtk3 = "Material-You-GTK3-b" if cur == "Material-You-GTK3-a" else "Material-You-GTK3-a"
 base = "adw-gtk3-dark" if mode == "dark" else "adw-gtk3"
 colors = open(os.path.join(CACHE, "gtk3-colors.css")).read()
-tdir = os.path.join(HOME, ".local/share/themes", gtk3, "gtk-3.0")
-os.makedirs(tdir, exist_ok=True)
-# adw-gtk3 copied next to our colors: Flatpak apps cannot read /usr/share/themes, but they can read
-# ~/.local/share/themes (install.sh shares it read-only), so the theme must not point outside it.
-# Copied again only when the mode or the installed adw-gtk3 changes.
-src = None
-for d in ("/usr/share/themes", os.path.join(HOME, ".local/share/themes")):
-    if os.path.isfile(os.path.join(d, base, "gtk-3.0/gtk.css")):
-        src = os.path.join(d, base, "gtk-3.0")
-        break
-imported = "file:///usr/share/themes/%s/gtk-3.0/gtk.css" % base
-if src:
-    st = os.stat(os.path.join(src, "gtk.css"))
+tdir = os.path.join(HOME, ".local/share/themes", gtk3)
+
+
+def copy_base(version, stamp_file, files):
+    """adw-gtk3 copied next to our colors, in <theme>/<version>/base: Flatpak apps cannot read
+    /usr/share/themes, but they can read ~/.local/share/themes (install.sh shares it read-only), so
+    the theme must not point outside it. Copied again only when the mode or adw-gtk3 changes.
+    Returns the folder to import from, or None when adw-gtk3 is not installed."""
+    src = None
+    for d in ("/usr/share/themes", os.path.join(HOME, ".local/share/themes")):
+        if os.path.isfile(os.path.join(d, base, version, stamp_file)):
+            src = os.path.join(d, base, version)
+            break
+    if not src:
+        return None
+    st = os.stat(os.path.join(src, stamp_file))
     stamp = "%s %d %d\n" % (src, st.st_mtime_ns, st.st_size)
-    bdir = os.path.join(tdir, "base")
+    bdir = os.path.join(tdir, version, "base")
     try:
         same = open(os.path.join(bdir, ".source")).read() == stamp
     except OSError:
@@ -166,15 +169,50 @@ if src:
     if not same:
         shutil.rmtree(bdir, ignore_errors=True)
         os.makedirs(bdir)
-        shutil.copy(os.path.join(src, "gtk.css"), bdir)
+        for name in files:
+            if os.path.isfile(os.path.join(src, name)):
+                shutil.copy(os.path.join(src, name), bdir)
         if os.path.isdir(os.path.join(src, "assets")):
             shutil.copytree(os.path.join(src, "assets"), os.path.join(bdir, "assets"))
         with open(os.path.join(bdir, ".source"), "w") as f:
             f.write(stamp)
+    return src
+
+
+# GTK3 apps: adw-gtk3 plus our colors
+os.makedirs(os.path.join(tdir, "gtk-3.0"), exist_ok=True)
+imported = "file:///usr/share/themes/%s/gtk-3.0/gtk.css" % base
+if copy_base("gtk-3.0", "gtk.css", ["gtk.css"]):
     imported = "base/gtk.css"
-with open(os.path.join(tdir, "gtk.css"), "w") as f:
+with open(os.path.join(tdir, "gtk-3.0", "gtk.css"), "w") as f:
     f.write('@import url("%s");\n\n%s' % (imported, colors))
-with open(os.path.join(HOME, ".local/share/themes", gtk3, "index.theme"), "w") as f:
+
+# GTK4 apps WITHOUT libadwaita read this theme (libadwaita apps ignore it): adw-gtk3's copy of the
+# libadwaita stylesheet, so that they look like the others and take the same CSS variables from
+# ~/.config/gtk-4.0/gtk.css; switching a/b reloads them live. The GTK3 named colors are given too
+# (theme_bg_color…), for apps that look them up to paint their own widgets.
+os.makedirs(os.path.join(tdir, "gtk-4.0"), exist_ok=True)
+named = """
+@define-color theme_bg_color @window_bg_color;
+@define-color theme_fg_color @window_fg_color;
+@define-color theme_base_color @view_bg_color;
+@define-color theme_text_color @view_fg_color;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color theme_unfocused_bg_color @window_bg_color;
+@define-color theme_unfocused_fg_color @window_fg_color;
+@define-color theme_unfocused_base_color @view_bg_color;
+@define-color theme_unfocused_text_color @view_fg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+"""
+if copy_base("gtk-4.0", "libadwaita.css", ["gtk.css", "gtk-dark.css", "libadwaita.css", "libadwaita-tweaks.css"]):
+    for name in ("gtk.css", "gtk-dark.css"):
+        with open(os.path.join(tdir, "gtk-4.0", name), "w") as f:
+            f.write('@import url("base/%s");\n\n%s%s' % (name, colors, named))
+else:
+    shutil.rmtree(os.path.join(tdir, "gtk-4.0"), ignore_errors=True)  # GTK's own theme, as before
+with open(os.path.join(tdir, "index.theme"), "w") as f:
     f.write("[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\n\n[X-GNOME-Metatheme]\nGtkTheme=%s\n" % (gtk3, gtk3))
 
 print("ACCENT=%s" % accent)

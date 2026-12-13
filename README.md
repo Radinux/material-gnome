@@ -165,6 +165,14 @@ the file). After a palette change, `lib/idle_apps.py` quits the GTK4 apps that s
 background without a window (Files, Settings, Ptyxis…: GApplication services), unless they are busy
 or writing files, so that they come back with the new colors.
 
+GTK4 apps without libadwaita (a plain `Gtk.Application`) use the theme named in the GNOME settings
+instead of libadwaita's. `lib/post.py` gives `Material-You-GTK3-a/b` a `gtk-4.0` folder for them: adw-gtk3's
+copy of the libadwaita stylesheet, so they take the same variables from `gtk.css` and look like the other
+apps (title bar, selection, sliders…), plus the GTK3 named colors (`theme_bg_color`…) for apps that look
+them up. Switching a/b reloads them live, unlike libadwaita apps. An app's own stylesheet loaded with
+the "application" priority still comes after `gtk.css`: to keep its own colors over the theme, it must
+use `Gtk.STYLE_PROVIDER_PRIORITY_USER + 1`.
+
 ## Shell theme
 
 Loaded by the Material GNOME extension itself (not by User Themes): disabling the extension brings back
@@ -235,7 +243,7 @@ rm ~/.local/share/material-you-gnome/gnome-version && material-you-gnome
 Previews without touching the desktop (headless mutter / GNOME Shell, private D-Bus and settings):
 
 ```sh
-tools/preview-gtk4.sh                 # → $XDG_RUNTIME_DIR/preview-gtk4/{widgets,dialog,panes}-{light,dark}.png
+tools/preview-gtk4.sh                 # → $XDG_RUNTIME_DIR/preview-gtk4/{widgets,dialog,panes,plain}-{light,dark}.png
 tools/preview-shell.sh                # → $XDG_RUNTIME_DIR/preview-shell/*.png + *.txt (one ": true" per passed check)
 PREVIEW_SHELL_BLUR=1 tools/preview-shell.sh   # same with Blur my Shell and the session's settings
 PREVIEW_SHELL_LAMP=1 tools/preview-shell.sh   # same with Compiz alike magic lamp
