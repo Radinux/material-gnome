@@ -36,14 +36,18 @@ css="$HOME/.themes/Material-You/gnome-shell/gnome-shell-$mode.css"
 [[ -f "$css" && -f "$path" ]] || { echo "GDM: missing $css or $path" >&2; exit 1; }
 
 # Wallpaper: blurred and slightly darkened, like GNOME's unlock screen, so the login dialog stays readable.
-# Only when the wallpaper changed (a switch between light and dark keeps it): the blur takes every core
-# for a moment. On two cores, so that the desktop stays smooth meanwhile.
-source_stamp="$path $(stat -c '%Y %s' "$path")"
-if [[ ! -f "$dir/background.jpg" || "$(cat "$dir/.background-source" 2>/dev/null)" != "$source_stamp" ]]; then
-    MAGICK_THREAD_LIMIT=2 magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 40% -quality 88 "$dir/background.tmp.jpg" &&
-        mv -f "$dir/background.tmp.jpg" "$dir/background.jpg" || { rm -f "$dir/background.tmp.jpg"; exit 1; }
-    echo "$source_stamp" > "$dir/.background-source"
+# The blur takes a few seconds of CPU: kept per wallpaper (the last four, in .blurred/; a light/dark
+# pair switches between two), on two cores so that the desktop stays smooth meanwhile.
+key=$(printf '%s' "$path $(stat -c '%Y %s' "$path")" | md5sum | cut -c1-16)
+mkdir -p "$dir/.blurred"
+if [[ ! -f "$dir/.blurred/$key.jpg" ]]; then
+    MAGICK_THREAD_LIMIT=2 magick "${path}[0]" -resize '2560x2560>' -blur 0x24 -fill black -colorize 40% -quality 88 "$dir/.blurred/$key.tmp.jpg" &&
+        mv -f "$dir/.blurred/$key.tmp.jpg" "$dir/.blurred/$key.jpg" || { rm -f "$dir/.blurred/$key.tmp.jpg"; exit 1; }
+    ls -t "$dir/.blurred"/*.jpg | tail -n +5 | xargs -r rm -f
 fi
+touch "$dir/.blurred/$key.jpg"
+cmp -s "$dir/.blurred/$key.jpg" "$dir/background.jpg" || cp "$dir/.blurred/$key.jpg" "$dir/background.jpg"
+rm -f "$dir/.background-source"
 
 {
     cat "$css"

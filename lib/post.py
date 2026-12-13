@@ -14,7 +14,10 @@ import sys
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache/material-you")
 mode = sys.argv[1] if len(sys.argv) > 1 else "dark"
-pal = json.load(open(os.path.join(CACHE, "palette.json")))
+# MATERIAL_YOU_PALETTE: another palette (the other style's, prepared ahead by the service)
+pal = json.load(open(os.environ.get("MATERIAL_YOU_PALETTE") or os.path.join(CACHE, "palette.json")))
+# --icons-only: only build the icon tint of this palette (nothing else written)
+ICONS_ONLY = "--icons-only" in sys.argv[2:]
 
 
 def rgb(h):
@@ -102,6 +105,9 @@ def tela_icons():
 
 # Without Tela (install.sh not run, failed install): keep the current icon theme
 icons = tela_icons()
+if ICONS_ONLY:
+    print("ICONS=%s" % (icons or ""))
+    sys.exit(0)
 
 # 3. Ptyxis palette (light + dark), ANSI colors harmonized toward the source hue
 BASE = {1: 0.0, 2: 120 / 360, 3: 48 / 360, 4: 215 / 360, 5: 300 / 360, 6: 185 / 360}

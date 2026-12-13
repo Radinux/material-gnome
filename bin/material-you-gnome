@@ -22,6 +22,16 @@ transition() {
 }
 
 apply() {
+    # The service is working: the image of a light/dark switch (theme.js) waits for its "end"
+    dconf write "$TRANSITION" "'preparing'"
+    apply_steps
+    local status=$?
+    # Every way out ends the handshake (nothing to switch, error): the image never stays up
+    [[ "$(dconf read "$TRANSITION")" == "'preparing'" ]] && transition end
+    return $status
+}
+
+apply_steps() {
     local mode=light key=picture-uri uri path stamp ver out accent="" icons="" gtk3="" prof
     if [[ "$(gsettings get org.gnome.desktop.interface color-scheme)" == "'prefer-dark'" ]]; then
         mode=dark key=picture-uri-dark
@@ -154,7 +164,33 @@ apply() {
     # last and with a low priority (one run at a time, see material-you-gnome-gdm)
     # (also after the crossfade)
     (sleep 1; nice -n 19 "$HOME/.local/bin/material-you-gnome-gdm" "$mode" "$path" "${cursor:-}") &
+    # The other style prepared in the background (icon tint and cursors of its palette: a few
+    # seconds when new), so that the next light/dark switch has nothing to build
+    (sleep 2; prepare_other) &
     echo "Material You ($mode, accent $accent, icons ${icons:-unchanged}, cursor ${cursor:-unchanged}) applied from $(basename "$path")"
+}
+
+# Icons and cursors of the other style (its wallpaper can differ: GNOME's light/dark pairs), at a low
+# priority. Uses $mode from apply_steps.
+prepare_other() {
+    local other=light key=picture-uri uri wall tmp colors
+    [[ "$mode" == light ]] && other=dark key=picture-uri-dark
+    uri=$(gsettings get org.gnome.desktop.background "$key" | sed "s/^'//; s/'$//")
+    wall=$(python3 -I -c 'import sys,urllib.parse; print(urllib.parse.unquote(urllib.parse.urlparse(sys.argv[1]).path))' "$uri")
+    if [[ "$wall" == *.xml ]]; then
+        wall=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; r=E.parse(sys.argv[1]).getroot(); print(next(e.text.strip() for e in r.iter() if e.tag in ("file","from") and e.text and e.text.strip()))' "$wall") || return
+    fi
+    [[ -f "$wall" ]] || return
+    tmp=$(mktemp -d) || return
+    nice -n 19 magick "${wall}[0]" -resize '256x256>' "$tmp/thumb.png" 2>/dev/null &&
+        printf "[config]\n[templates.palette]\ninput_path = '%s'\noutput_path = '%s'\n" \
+            "$HOME/.config/matugen/templates/palette.json" "$tmp/palette.json" > "$tmp/matugen.toml" &&
+        nice -n 19 matugen -c "$tmp/matugen.toml" image "$tmp/thumb.png" -m "$other" --source-color-index 0 </dev/null >/dev/null 2>&1 &&
+        MATERIAL_YOU_PALETTE="$tmp/palette.json" nice -n 19 python3 -I "$DATA/post.py" "$other" --icons-only >/dev/null &&
+        colors=$(python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1]))[sys.argv[2]]; print(p["primary_container"], p["on_primary_container"], p["primary_container"])' "$tmp/palette.json" "$other") &&
+        MATERIAL_YOU_CURSOR_ACTIVE=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'") \
+            nice -n 19 python3 -I "$DATA/cursors.py" "$other" $colors >/dev/null
+    rm -rf "$tmp"
 }
 
 apply

@@ -560,6 +560,23 @@ async function testSettings(ext, move) {
             iface.set_boolean('enable-animations', animations);
             await wait(300);
             lines.push(`style switch: covered at once (${covered}), shell switched underneath (${switched}), image gone after the timeout (${gone}): ${covered && switched && gone}`);
+            // The service says it is working (new icons, a few seconds): the image waits for "end"
+            iface.set_boolean('enable-animations', true);
+            await wait(300);
+            iface.set_string('color-scheme', 'default');
+            await wait(100);
+            settings.set_string('theme-transition', 'preparing');
+            await wait(2500);
+            const image = uiGroup.get_children().find(c => c.content && c.width === global.stage.width &&
+                c.height === global.stage.height);
+            settings.set_string('theme-transition', 'end');
+            await wait(1300);
+            const goneAtEnd = !uiGroup.get_children().includes(image);
+            iface.set_string('color-scheme', 'prefer-dark');
+            await wait(2600);
+            iface.set_boolean('enable-animations', animations);
+            await wait(300);
+            lines.push(`style switch, service working: image still there after 2.5 s (${Boolean(image)}), gone after "end" (${goneAtEnd}): ${Boolean(image) && goneAtEnd && settings.get_string('theme-transition') === ''}`);
         }
         const darkSheet = sheet(), darkIsland = islandColor();
         await shoot('style-dark');

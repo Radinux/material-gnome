@@ -37,7 +37,8 @@ const RELOAD_DELAY = 300; // ms: matugen writes the files in several steps
 const FADE_HOLD = 300;    // ms after the switch before the fade: time for the apps to redraw
 const FADE_TIME = 450;    // ms of crossfade
 const TRANSITION_TIMEOUT = 5000; // ms: the image goes away even if "end" never comes
-const SCHEME_TIMEOUT = 1500; // ms: same, for a light/dark switch (the service needs ~0.5 s)
+const SCHEME_TIMEOUT = 1500; // ms: same, for a light/dark switch (the service needs ~0.5 s), unless
+                             // the service says it is working ("preparing": up to TRANSITION_TIMEOUT)
 const PREPARE_DELAY = 2000; // ms after a switch before parsing the other variant
 
 function sameFiles(a, b) {
@@ -81,7 +82,12 @@ export class MaterialTheme {
 
     _onTransition() {
         const state = this._settings.get_string('theme-transition');
-        if (state === 'start')
+        if (state === 'preparing') {
+            // The service is working (new icon tint or cursors: a few seconds): the image of a
+            // light/dark switch waits for its "end"
+            if (this._overlay)
+                this._armTimeout(TRANSITION_TIMEOUT);
+        } else if (state === 'start')
             this._cover().catch(e => console.warn(`Material GNOME: ${e.message}`));
         else if (state === 'end')
             this._uncover();
@@ -119,13 +125,21 @@ export class MaterialTheme {
                 this._covering = false;
             }
         }
+        const state = this._settings.get_string('theme-transition');
+        this._armTimeout(state === 'preparing' ? TRANSITION_TIMEOUT : timeout);
+        if (state === 'start')
+            this._settings.set_string('theme-transition', 'ready');
+    }
+
+    // The image goes away by itself after this delay, even if "end" never comes
+    _armTimeout(timeout) {
+        if (this._transitionId)
+            GLib.source_remove(this._transitionId);
         this._transitionId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeout, () => {
             this._transitionId = 0;
             this._uncover();
             return GLib.SOURCE_REMOVE;
         });
-        if (this._settings.get_string('theme-transition') === 'start')
-            this._settings.set_string('theme-transition', 'ready');
     }
 
     // Everything is switched underneath: theme reloaded now (not 300 ms later), then the image fades
