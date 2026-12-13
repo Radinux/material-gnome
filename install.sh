@@ -4,6 +4,7 @@
 #   ./install.sh                  install or update (safe to run again)
 #   ./install.sh --uninstall      uninstall and restore GNOME as it was (-y: no confirmation)
 #   ./install.sh --gdm            also theme the login screen (GDM); asks for the administrator password
+#   ./install.sh --browser        also theme Firefox and Zen (every profile; restart them once)
 #   ./install.sh --help
 #
 # Installed as symbolic links to this repository: editing a file of the repository directly changes
@@ -88,7 +89,7 @@ DEFAULT_WALLPAPER=glass-pill
 
 say() { printf '  %-8s %s\n' "$1" "$2"; }
 ours_gtk4_css() { head -1 "$1" 2>/dev/null | grep -q "Material You for libadwaita\|Material You pour libadwaita"; }
-usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ------------------------------------------------------------------ install
 
@@ -355,6 +356,87 @@ EOF
     say restored "Flatpak override ($(tr '\n' ' ' < "$STATE/flatpak"| sed 's/ $//') removed)"
 }
 
+# Firefox and Zen: browser/material-gnome.css in each profile's chrome folder, imported from userChrome.css.
+# Its colors are the GTK3 theme's system colors, so open windows follow the palette live. The profiles
+# changed are recorded in $STATE/browser and cleaned on uninstall (only from this home folder).
+BROWSER_ROOTS=(
+    "$HOME/.mozilla/firefox" "$HOME/.config/mozilla/firefox" "$HOME/.zen" "$HOME/.config/zen"
+    "$HOME/.var/app/org.mozilla.firefox/.mozilla/firefox" "$HOME/.var/app/org.mozilla.firefox/config/mozilla/firefox"
+    "$HOME/.var/app/app.zen_browser.zen/.zen" "$HOME/.var/app/app.zen_browser.zen/config/zen"
+)
+BROWSER_MARK="/* Material GNOME */"
+BROWSER_PREF='user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true); // Material GNOME'
+browser_profiles() {
+    local root line rel=1
+    for root in "${BROWSER_ROOTS[@]}"; do
+        [[ -f "$root/profiles.ini" ]] || continue
+        while IFS= read -r line; do
+            line=${line%$'\r'}
+            case "$line" in
+                "["*) rel=1 ;;
+                IsRelative=*) rel=${line#IsRelative=} ;;
+                Path=*)
+                    if [[ "$rel" == 1 ]]; then echo "$root/${line#Path=}"; else echo "${line#Path=}"; fi ;;
+            esac
+        done < "$root/profiles.ini"
+    done | while IFS= read -r line; do [[ -d "$line" ]] && echo "$line"; done
+}
+install_browser() {
+    local profile chrome css="$REPO/browser/material-gnome.css" count=0 tmp
+    mkdir -p "$STATE"
+    while IFS= read -r profile; do
+        chrome="$profile/chrome"
+        mkdir -p "$chrome"
+        # A Flatpak browser cannot follow a link into this repository: it gets a copy
+        if [[ "$profile" == "$HOME/.var/app/"* ]]; then
+            cp "$css" "$chrome/material-gnome.css"
+        else
+            ln -sfn "$css" "$chrome/material-gnome.css"
+        fi
+        # @import must come before any other rule: first line of userChrome.css
+        if ! grep -qF "$BROWSER_MARK" "$chrome/userChrome.css" 2>/dev/null; then
+            tmp=$(mktemp)
+            { echo "@import \"material-gnome.css\"; $BROWSER_MARK"; cat "$chrome/userChrome.css" 2>/dev/null || true; } > "$tmp"
+            cat "$tmp" > "$chrome/userChrome.css"; rm -f "$tmp"   # in place: its permissions stay
+        fi
+        # Firefox only reads userChrome.css with this preference
+        if ! grep -qF 'legacyUserProfileCustomizations.stylesheets", true' "$profile/prefs.js" "$profile/user.js" 2>/dev/null; then
+            echo "$BROWSER_PREF" >> "$profile/user.js"
+        fi
+        grep -qxF "$profile" "$STATE/browser" 2>/dev/null || echo "$profile" >> "$STATE/browser"
+        say ok "$profile"
+        count=$((count + 1))
+    done < <(browser_profiles)
+    if (( count == 0 )); then
+        echo "No Firefox or Zen profile found (start the browser once, then run again)."
+        return 0
+    fi
+    echo "Firefox / Zen themed ($count profiles): restart them once; after that they follow the palette live."
+}
+uninstall_browser() {
+    [[ -s "$STATE/browser" ]] || return 0
+    local profile chrome tmp
+    while IFS= read -r profile; do
+        chrome="$profile/chrome"
+        [[ -d "$profile" ]] || continue
+        rm -f "$chrome/material-gnome.css"
+        if [[ -f "$chrome/userChrome.css" ]]; then
+            tmp=$(mktemp)
+            grep -vF "$BROWSER_MARK" "$chrome/userChrome.css" > "$tmp" || true
+            if grep -q '[^[:space:]]' "$tmp"; then cat "$tmp" > "$chrome/userChrome.css"; else rm -f "$chrome/userChrome.css"; fi
+            rm -f "$tmp"
+        fi
+        if [[ -f "$profile/user.js" ]]; then
+            tmp=$(mktemp)
+            grep -vxF "$BROWSER_PREF" "$profile/user.js" > "$tmp" || true
+            if grep -q '[^[:space:]]' "$tmp"; then cat "$tmp" > "$profile/user.js"; else rm -f "$profile/user.js"; fi
+            rm -f "$tmp"
+        fi
+        rmdir "$chrome" 2>/dev/null || true
+        say removed "Material GNOME from $profile"
+    done < "$STATE/browser"
+}
+
 restore_settings() {
     local line path value
     if [[ -f "$STATE/settings" ]]; then
@@ -438,6 +520,7 @@ uninstall() {
     # 3. GNOME settings, login screen
     restore_settings
     uninstall_gdm
+    uninstall_browser
     flatpak_unshare
 
     # 4. Links to the repository (only if they really point into it), previous files restored
@@ -480,6 +563,7 @@ case "${1:-}" in
     "")                           install ;;
     --uninstall)                  uninstall "${2:-}" ;;
     --gdm)                        install; install_gdm ;;
+    --browser)                    install; install_browser ;;
     -h|--help)                    usage ;;
     *)                            usage >&2; exit 2 ;;
 esac

@@ -37,6 +37,7 @@ cd material-gnome
 ./install.sh                # install or update (safe to run again)
 ./install.sh --uninstall    # uninstall (-y: no confirmation)
 ./install.sh --gdm          # install, plus the login screen theme (asks for the administrator password)
+./install.sh --browser      # install, plus Firefox and Zen
 ```
 
 Log out and back in after the first install: GNOME Shell only loads a new extension at login.
@@ -66,6 +67,29 @@ alone. Flatpak apps already open pick these up at their next start.
 Flatpak apps cannot read `/usr/share/themes`, so the GTK3 theme carries its own copy of adw-gtk3 (about
 0.5 MB, copied again only when the mode or the adw-gtk3 package changes). Apps with their own toolkit
 (Electron, Qt) keep their own colors.
+
+## Firefox and Zen
+
+Optional: `./install.sh --browser` themes every Firefox and Zen profile it finds (native and Flatpak):
+`browser/material-gnome.css` goes into the profile's `chrome/` folder, imported by the first line of
+`chrome/userChrome.css` (created if needed; your own rules stay below it), and
+`toolkit.legacyUserProfileCustomizations.stylesheets` is turned on in `user.js` when it is not on yet.
+Restart the browsers once.
+
+The stylesheet holds no color. It uses the system colors Firefox reads from the GTK3 theme (primary,
+surface, surface containers, outline) and mixes the other M3 tones from them. When the service switches
+the GTK3 theme, Firefox and Zen recompute these colors: open windows follow the palette and the
+light/dark style live, at the same time as the rest of the desktop, without a restart. The light/dark
+choice made in the browser is overridden for its interface; web pages keep it.
+
+- Firefox: tab strip in surface, toolbar in surface container, selected tab in secondary container,
+  address bar as a tonal pill with a primary ring when focused, menus and panels in surface container
+  high with 16 px corners, primary buttons and accents.
+- Zen: the workspace gradient and grain give way to surface container, the selected tab is secondary
+  container, `zen.theme.accent-color` gives way to primary.
+
+`./install.sh --uninstall` takes the import line, the stylesheet and the `user.js` line back out (files
+left empty are removed); the preference itself stays on in the profile.
 
 ## Wallpapers
 
@@ -117,7 +141,8 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar), `dock.js` (dock), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
-| `tools/` | — | Headless previews and checks: GTK4 theme (widget gallery), shell and extension. |
+| `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
+| `tools/` | — | Headless previews and checks: GTK4 theme (widget gallery), shell and extension, login screen, browsers. |
 
 Generated files, outside the repository: `~/.config/matugen/templates/gnome-shell-{light,dark,bms}.css`,
 `~/.themes/Material-You`, `~/.config/gtk-4.0/gtk.css`, `~/.local/share/themes/Material-You-GTK3-{a,b}`,
@@ -215,6 +240,7 @@ tools/preview-shell.sh                # → $XDG_RUNTIME_DIR/preview-shell/*.png
 PREVIEW_SHELL_BLUR=1 tools/preview-shell.sh   # same with Blur my Shell and the session's settings
 PREVIEW_SHELL_LAMP=1 tools/preview-shell.sh   # same with Compiz alike magic lamp
 tools/preview-gdm.sh                  # login screen → $XDG_RUNTIME_DIR/preview-gdm/gdm{,-users,-password}.png
+tools/preview-browser.sh [firefox|zen]  # → $XDG_RUNTIME_DIR/preview-browser/{light,live-dark}.png + live.txt
 tools/screenshots.sh                  # README screenshots → docs/screenshots/*.webp
 ```
 

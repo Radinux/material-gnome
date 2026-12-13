@@ -1,0 +1,224 @@
+/* Material GNOME for Firefox and Zen (browser window, userChrome).
+ *
+ * No color is written here: every color comes from the system colors that Firefox reads from the GTK3
+ * theme (Material-You-GTK3-a/b, generated from the wallpaper). When the service switches that theme,
+ * Firefox recomputes these colors at once: open windows follow the palette without a restart.
+ *
+ *   SelectedItem / HighlightText   primary / on_primary
+ *   -moz-dialog / -moz-dialogtext  surface / on_surface
+ *   Field                          surface_container_low
+ *   Menu                           surface_container_high
+ *   ThreeDShadow                   outline_variant
+ *
+ * The other M3 tones are mixed from these. Installed by `install.sh --browser`, imported from the
+ * profile's chrome/userChrome.css. */
+
+:root {
+  --mg-primary: SelectedItem;
+  --mg-on-primary: HighlightText;
+  --mg-surface: -moz-dialog;
+  --mg-on-surface: -moz-dialogtext;
+  --mg-on-surface-variant: color-mix(in srgb, -moz-dialogtext 72%, -moz-dialog);
+  --mg-surface-low: Field;
+  --mg-surface-container: color-mix(in srgb, Field, Menu);
+  --mg-surface-high: Menu;
+  --mg-surface-highest: color-mix(in srgb, Menu 92%, -moz-dialogtext);
+  --mg-secondary-container: color-mix(in srgb, SelectedItem 12%, Menu);
+  --mg-outline-variant: ThreeDShadow;
+  --mg-hover: color-mix(in srgb, -moz-dialogtext 8%, transparent);
+  --mg-pressed: color-mix(in srgb, -moz-dialogtext 12%, transparent);
+
+  /* Light or dark like the GTK3 theme, whatever the browser's own theme setting says */
+  color-scheme: light !important;
+  --toolbar-color-scheme: light !important;
+  --tab-selected-color-scheme: light !important;
+}
+@media (-moz-system-dark-theme) {
+  :root {
+    --mg-secondary-container: color-mix(in srgb, SelectedItem 20%, Menu);
+    color-scheme: dark !important;
+    --toolbar-color-scheme: dark !important;
+    --tab-selected-color-scheme: dark !important;
+  }
+}
+
+/* ===== Firefox ===== */
+:root {
+  /* Tab strip: surface; toolbar: surface container; selected tab: secondary container (M3 active indicator) */
+  --toolbox-background-color: var(--mg-surface) !important;
+  --toolbox-background-color-inactive: var(--mg-surface) !important;
+  --toolbox-text-color: var(--mg-on-surface) !important;
+  --toolbox-text-color-inactive: var(--mg-on-surface-variant) !important;
+  --toolbar-background-color: var(--mg-surface-container) !important;
+  --toolbar-text-color: var(--mg-on-surface) !important;
+  --tab-background-color-selected: var(--mg-secondary-container) !important;
+  --tab-text-color-selected: var(--mg-on-surface) !important;
+  --tab-background-color-hover: var(--mg-hover) !important;
+  --tab-box-shadow-selected: none !important;
+  --tabs-navbar-separator-color: transparent !important;
+  --chrome-content-separator-color: transparent !important;
+  --tabpanel-background-color: var(--mg-surface) !important;
+
+  /* Address bar: tonal pill, primary ring when focused */
+  --toolbar-field-background-color: var(--mg-surface-highest) !important;
+  --toolbar-field-text-color: var(--mg-on-surface) !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbar-field-background-color-focus: var(--mg-surface-high) !important;
+  --toolbar-field-text-color-focus: var(--mg-on-surface) !important;
+  --toolbar-field-border-color-focus: var(--mg-primary) !important;
+  --urlbar-box-background-color: var(--mg-hover) !important;
+  --urlbar-box-background-color-hover: var(--mg-pressed) !important;
+  --urlbar-box-background-color-active: var(--mg-pressed) !important;
+  --urlbarview-background-color-hover: var(--mg-hover) !important;
+  --urlbarview-background-color-selected: var(--mg-secondary-container) !important;
+  --urlbarview-text-color-selected: var(--mg-on-surface) !important;
+  --urlbarview-separator-color: var(--mg-outline-variant) !important;
+
+  /* Buttons */
+  --toolbarbutton-icon-fill: var(--mg-on-surface-variant) !important;
+  --toolbarbutton-background-color-hover: var(--mg-hover) !important;
+  --toolbarbutton-background-color-active: var(--mg-pressed) !important;
+  --toolbarbutton-icon-fill-attention: var(--mg-primary) !important;
+  --toolbarbutton-icon-fill-attention-text: var(--mg-on-primary) !important;
+  --tab-highlight: var(--mg-primary) !important;
+  --color-accent-primary: var(--mg-primary) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--mg-primary) 92%, var(--mg-on-primary)) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--mg-primary) 84%, var(--mg-on-primary)) !important;
+  --color-accent-primary-selected: var(--mg-primary) !important;
+  --text-color-accent-primary-selected: var(--mg-on-primary) !important;
+  --button-background-color-primary: var(--mg-primary) !important;
+  --button-background-color-primary-hover: color-mix(in srgb, var(--mg-primary) 92%, var(--mg-on-primary)) !important;
+  --button-background-color-primary-active: color-mix(in srgb, var(--mg-primary) 84%, var(--mg-on-primary)) !important;
+  --button-text-color-primary: var(--mg-on-primary) !important;
+  --button-text-color-primary-hover: var(--mg-on-primary) !important;
+  --button-text-color-primary-active: var(--mg-on-primary) !important;
+  --button-border-color-primary: transparent !important;
+  --button-background-color: var(--mg-surface-highest) !important;
+  --button-background-color-hover: color-mix(in srgb, var(--mg-surface-highest) 92%, var(--mg-on-surface)) !important;
+  --button-background-color-active: color-mix(in srgb, var(--mg-surface-highest) 88%, var(--mg-on-surface)) !important;
+  --button-text-color: var(--mg-on-surface) !important;
+  --focus-outline-color: var(--mg-primary) !important;
+  --link-color: var(--mg-primary) !important;
+  --link-color-hover: var(--mg-primary) !important;
+
+  /* Menus and panels: surface container high, M3 corners */
+  --panel-background-color: var(--mg-surface-high) !important;
+  --panel-text-color: var(--mg-on-surface) !important;
+  --panel-border-color: transparent !important;
+  --panel-border-radius: 16px !important;
+  --panel-separator-color: var(--mg-outline-variant) !important;
+  --panel-list-border-color: transparent !important;
+  --panel-list-text-color: var(--mg-on-surface) !important;
+  --panel-list-border-radius: 12px !important;
+  --arrowpanel-background: var(--mg-surface-high) !important;
+  --arrowpanel-color: var(--mg-on-surface) !important;
+  --arrowpanel-border-color: transparent !important;
+  --arrowpanel-border-radius: 16px !important;
+  --menuitem-border-radius: 8px !important;
+
+  --sidebar-background-color: var(--mg-surface-container) !important;
+  --sidebar-text-color: var(--mg-on-surface) !important;
+  --sidebar-border-color: transparent !important;
+}
+
+#urlbar:not([open]) > .urlbar-background,
+#urlbar:not([open]) > #urlbar-background,
+#searchbar {
+  border-radius: 999px !important;
+}
+#urlbar[open] > .urlbar-background,
+#urlbar[open] > #urlbar-background {
+  border-radius: 20px !important;
+}
+.tabbrowser-tab > .tab-stack > .tab-background {
+  border-radius: 12px !important;
+}
+.tabbrowser-tab[selected] > .tab-stack > .tab-background {
+  outline: none !important;
+}
+.tabbrowser-tab:is([selected], [multiselected]) .tab-label {
+  font-weight: 500;
+}
+
+/* ===== Zen (these variables do not exist in Firefox) ===== */
+:root {
+  /* Zen paints these from the workspace gradient, from JavaScript: the user sheet wins */
+  --zen-primary-color: var(--mg-primary) !important;
+  --zen-main-browser-background: var(--mg-surface-container) !important;
+  --zen-main-browser-background-toolbar: var(--mg-surface-container) !important;
+  --zen-themed-toolbar-bg-transparent: var(--mg-surface-container) !important;
+  --toolbox-textcolor: var(--mg-on-surface) !important;
+  --toolbox-textcolor-inactive: var(--mg-on-surface-variant) !important;
+  --toolbar-color: var(--mg-on-surface) !important;
+
+  --zen-branding-bg: var(--mg-surface) !important;
+  --zen-branding-bg-reverse: var(--mg-on-surface) !important;
+  --zen-colors-primary: var(--mg-secondary-container) !important;
+  --zen-colors-secondary: var(--mg-secondary-container) !important;
+  --zen-colors-tertiary: var(--mg-surface-low) !important;
+  --zen-colors-hover-bg: var(--mg-hover) !important;
+  --zen-colors-primary-foreground: var(--mg-primary) !important;
+  --zen-colors-border: var(--mg-outline-variant) !important;
+  --zen-colors-border-contrast: var(--mg-outline-variant) !important;
+  --zen-colors-input-bg: var(--mg-surface-highest) !important;
+  --zen-dialog-background: var(--mg-surface-high) !important;
+  --zen-urlbar-background: var(--mg-surface-highest) !important;
+  --zen-urlbar-background-base: var(--mg-surface-high) !important;
+  --zen-urlbar-background-transparent: var(--mg-surface-high) !important;
+  --zen-toolbar-element-bg: var(--mg-hover) !important;
+  --zen-toolbar-element-bg-hover: var(--mg-pressed) !important;
+  --zen-input-border-color: var(--mg-outline-variant) !important;
+  --zen-sidebar-notification-bg: var(--mg-surface-high) !important;
+  --toolbar-field-background-color: var(--mg-surface-highest) !important;
+  --toolbar-field-focus-background-color: var(--mg-surface-high) !important;
+  --toolbar-field-color: var(--mg-on-surface) !important;
+  --toolbarbutton-background-color-hover: var(--mg-hover) !important;
+  --toolbarbutton-background-color-active: var(--mg-pressed) !important;
+  --input-background-color: var(--mg-surface-highest) !important;
+  --in-content-primary-button-background: var(--mg-primary) !important;
+  --in-content-primary-button-background-hover: color-mix(in srgb, var(--mg-primary) 92%, var(--mg-on-primary)) !important;
+  --in-content-primary-button-background-active: color-mix(in srgb, var(--mg-primary) 84%, var(--mg-on-primary)) !important;
+  --in-content-primary-button-text-color: var(--mg-on-primary) !important;
+}
+
+/* Text and selected tab: Zen declares these on the workspaces and tabs themselves, not on the root */
+zen-workspace,
+.tabbrowser-tab,
+#tabbrowser-tabs {
+  --toolbox-textcolor: var(--mg-on-surface) !important;
+  --toolbar-color: var(--mg-on-surface) !important;
+  --tab-background-color-selected: var(--mg-secondary-container) !important;
+  --tab-text-color-selected: var(--mg-on-surface) !important;
+  --tab-box-shadow-selected: none !important;
+}
+/* The window background: a layer that Zen paints from the workspace gradient (plus grain), with the
+   colors set on the layer itself */
+.zen-browser-generic-background,
+.zen-browser-generic-background::before,
+.zen-browser-generic-background::after {
+  background: var(--mg-surface-container) !important;
+}
+.zen-browser-generic-background .zen-browser-grain {
+  display: none !important;
+}
+/* Zen sets its light/dark choice on these elements too: the GTK3 theme decides (web pages are left alone) */
+panel,
+menupopup,
+.zen-browser-generic-background,
+#urlbar[breakout-extend],
+#zen-toast-container {
+  color-scheme: light !important;
+}
+@media (-moz-system-dark-theme) {
+  panel,
+  menupopup,
+  .zen-browser-generic-background,
+  #urlbar[breakout-extend],
+  #zen-toast-container {
+    color-scheme: dark !important;
+  }
+}
+:root[zen-private-window="true"] {
+  --zen-main-browser-background: var(--mg-surface) !important;
+  --zen-main-browser-background-toolbar: var(--mg-surface) !important;
+}
