@@ -1157,8 +1157,11 @@ export class MaterialDock {
 
     // Compiz alike magic lamp aims at the bottom edge of the screen (meant for a dock attached to
     // the edge): with our floating dock, the window kept going behind it down to the edge. Its effect
-    // was just added to the window (its handler runs after ours): move its finish line up to the
-    // middle of the icon (in the effect, the finish line is at "screen height − icon.height").
+    // was just added to the window (its handler runs after ours): move its finish line to the
+    // middle of the icon. In the effect, the finish line is at "icon screen height − icon.height",
+    // counted from the top of the WINDOW's screen: with two screens, a window on the other one
+    // (the dock is on the main screen only) must also travel down to the dock, not stop that far
+    // inside its own screen.
     _queueLampTarget(actor, effectName) {
         global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
             this._setLampTarget(actor, effectName);
@@ -1174,10 +1177,9 @@ export class MaterialDock {
         const [ok, rect] = win.get_icon_geometry();
         if (!ok)
             return;
-        const monitor = effect.iconMonitor;
-        const target = rect.y + rect.height / 2 - monitor.y;
-        if (target > 0 && target < monitor.height)
-            effect.icon.height = Math.round(monitor.height - target);
+        const target = rect.y + rect.height / 2 - (effect.monitor?.y ?? effect.iconMonitor.y);
+        if (target > 0)
+            effect.icon.height = Math.round(effect.iconMonitor.height - target);
     }
 
     // GNOME places the OSD (volume, brightness…) and the workspace switcher 4em above the bottom of
