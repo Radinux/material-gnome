@@ -3,12 +3,14 @@
 //                 GNOME's default theme comes back);
 // then four independent parts, each with its own settings page:
 // - panel.js    : top bar (attached bar when a window is maximized, active workspace dot);
+//                 media.js: media controls in its center island;
 // - dock.js     : floating ChromeOS-shelf-like dock (previews, drag and drop, quick settings);
 // - switcher.js : Alt+Tab with large window thumbnails;
 // - tiling.js   : window tiling (edges, layout picker under the center island, Super+arrows).
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {MaterialDock} from './dock.js';
+import {MaterialMedia} from './media.js';
 import {MaterialPanel} from './panel.js';
 import {MaterialSwitcher} from './switcher.js';
 import {MaterialTheme} from './theme.js';
@@ -23,12 +25,18 @@ export default class MaterialGnomeExtension extends Extension {
         this._settings.connectObject('changed::dock-enabled', () => this._syncDock(), this);
         this._syncDock();
         this._switcher = new MaterialSwitcher(this._settings);
-        // Newest part: if it fails, the rest of the extension still works
+        // Newest parts: if one fails, the rest of the extension still works
         try {
             this._tiling = new MaterialTiling(this._settings);
         } catch (e) {
             console.error(`Material GNOME: tiling disabled: ${e}\n${e.stack}`);
             this._tiling = null;
+        }
+        try {
+            this._media = new MaterialMedia(this._settings);
+        } catch (e) {
+            console.error(`Material GNOME: media controls disabled: ${e}\n${e.stack}`);
+            this._media = null;
         }
     }
 
@@ -45,6 +53,8 @@ export default class MaterialGnomeExtension extends Extension {
 
     disable() {
         this._settings.disconnectObject(this);
+        this._media?.destroy();
+        this._media = null;
         this._tiling?.destroy();
         this._tiling = null;
         this._switcher?.destroy();

@@ -208,3 +208,12 @@ msgstr "En juxtaposition automatique : échanger avec la fenêtre voisine"
 
 msgid "Tiling settings"
 msgstr "Paramètres de juxtaposition"
+
+msgid "Media controls"
+msgstr "Contrôles multimédias"
+
+msgid "After the clock while something plays: cover, title, play/pause; the rest in its menu"
+msgstr "Après l'horloge quand quelque chose joue : pochette, titre, lecture/pause ; le reste dans son menu"
+
+msgid "Media"
+msgstr "Multimédia"

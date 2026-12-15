@@ -92,6 +92,150 @@ EXTRA = """
   icon-size: 1.1em;
 }
 
+/* Media (Material GNOME extension): a chip after the clock while something plays — round cover at
+   the chip's start (3 px inset), title, play/pause — and a card in its menu */
+#panel #panelCenter .panel-button.material-media {
+  -natural-hpadding: 0;
+  -minimum-hpadding: 0;
+}
+.material-media-chip {
+  padding: 0 3px;
+  spacing: 8px;
+}
+.material-media-chip-cover {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background-color: @SCHG@;
+  color: @OS@;
+  background-size: cover;
+  background-position: center;
+}
+.material-media-chip-title {
+  max-width: 14em;
+  font-weight: bold;
+}
+.material-media-chip-button {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  color: @OSEC@;
+}
+.material-media-chip-button StIcon {
+  icon-size: 16px;
+}
+.material-media-chip-button:hover {
+  background-color: st-transparentize(@OSEC@, 0.88);
+}
+.material-media-chip-button:active {
+  background-color: st-transparentize(@OSEC@, 0.8);
+}
+.material-media-item, .material-media-item:hover {
+  padding: 4px;
+  background-color: transparent;
+}
+.material-media-card {
+  width: 22em;
+  spacing: 14px;
+}
+.material-media-head {
+  border-radius: 20px;
+  padding: 6px;
+}
+.material-media-head:hover, .material-media-head:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-media-head > StBoxLayout {
+  spacing: 14px;
+}
+.material-media-art {
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  background-color: @SCHG@;
+  color: @OSV@;
+  background-size: cover;
+  background-position: center;
+}
+.material-media-info {
+  spacing: 2px;
+}
+.material-media-title {
+  font-weight: bold;
+  font-size: 1.15em;
+  color: @OS@;
+}
+.material-media-artist {
+  color: @OSV@;
+}
+.material-media-app {
+  spacing: 6px;
+  padding-top: 6px;
+}
+.material-media-app-name {
+  font-size: 0.85em;
+  color: @OSV@;
+}
+.material-media-progress {
+  spacing: 2px;
+  padding: 0 6px;
+}
+.material-media-slider {
+  -barlevel-height: 6px;
+  -barlevel-background-color: @SCHG@;
+  -barlevel-active-background-color: @P@;
+  -slider-handle-radius: 8px;
+  color: @P@;
+}
+.material-media-time {
+  font-size: 0.8em;
+  font-feature-settings: "tnum";
+  color: @OSV@;
+}
+.material-media-controls {
+  spacing: 18px;
+  padding-bottom: 4px;
+}
+.material-media-control {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: @OS@;
+}
+.material-media-control StIcon {
+  icon-size: 20px;
+}
+.material-media-control:hover, .material-media-control:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-media-control:insensitive {
+  color: st-transparentize(@OS@, 0.62);
+}
+.material-media-control.material-media-play {
+  width: 64px;
+  height: 52px;
+  border-radius: 18px;
+  background-color: @P@;
+  color: @OP@;
+}
+.material-media-control.material-media-play:hover, .material-media-control.material-media-play:focus {
+  background-color: st-mix(@OP@, @P@, 8%);
+}
+.material-media-players {
+  spacing: 6px;
+}
+.material-media-player {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background-color: @SCHG@;
+}
+.material-media-player:checked {
+  background-color: @SEC@;
+}
+.material-media-player:hover {
+  background-color: st-mix(@OS@, @SCHG@, 8%);
+}
+
 /* Lock and login screens: no islands */
 #panel.unlock-screen, #panel.login-screen,
 #panel.unlock-screen #panelLeft, #panel.unlock-screen #panelCenter, #panel.unlock-screen #panelRight,

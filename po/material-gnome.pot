@@ -253,3 +253,12 @@ msgstr ""
 
 msgid "Tiling settings"
 msgstr ""
+
+msgid "Media controls"
+msgstr ""
+
+msgid "After the clock while something plays: cover, title, play/pause; the rest in its menu"
+msgstr ""
+
+msgid "Media"
+msgstr ""

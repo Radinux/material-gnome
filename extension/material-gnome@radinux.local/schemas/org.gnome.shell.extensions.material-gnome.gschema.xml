@@ -85,6 +85,10 @@
       <default>true</default>
       <summary>Attach the top bar to the edge when a window is maximized</summary>
     </key>
+    <key name="panel-media" type="b">
+      <default>true</default>
+      <summary>Media controls in the center island of the top bar</summary>
+    </key>
     <key name="tiling-enabled" type="b">
       <default>true</default>
       <summary>Tile windows</summary>

@@ -104,6 +104,8 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         const g = group(page, null, _('Floating Material You islands at the top of the screen'), settings);
         g.add(switchRow(settings, 'panel-attach-maximized', _('Attach the bar to the edge'),
             _('When a window is maximized, the islands merge into a full-width bar')));
+        g.add(switchRow(settings, 'panel-media', _('Media controls'),
+            _('After the clock while something plays: cover, title, play/pause; the rest in its menu')));
         return page;
     }
 

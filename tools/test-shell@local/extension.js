@@ -1240,6 +1240,196 @@ async function testAutoTiling(ext, move, pointer) {
     out();
 }
 
+// Media controls: a fake MPRIS player on the session bus (same calls as a real one)
+const MPRIS_XML = `<node>
+  <interface name="org.mpris.MediaPlayer2">
+    <method name="Raise"/><method name="Quit"/>
+    <property name="CanRaise" type="b" access="read"/><property name="CanQuit" type="b" access="read"/>
+    <property name="Identity" type="s" access="read"/><property name="DesktopEntry" type="s" access="read"/>
+  </interface>
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="Next"/><method name="Previous"/><method name="Pause"/><method name="PlayPause"/>
+    <method name="Stop"/><method name="Play"/>
+    <method name="Seek"><arg direction="in" type="x" name="Offset"/></method>
+    <method name="SetPosition"><arg direction="in" type="o" name="TrackId"/><arg direction="in" type="x" name="Position"/></method>
+    <property name="PlaybackStatus" type="s" access="read"/>
+    <property name="Metadata" type="a{sv}" access="read"/>
+    <property name="Position" type="x" access="read"/>
+    <property name="CanGoNext" type="b" access="read"/><property name="CanGoPrevious" type="b" access="read"/>
+    <property name="CanPlay" type="b" access="read"/><property name="CanPause" type="b" access="read"/>
+    <property name="CanSeek" type="b" access="read"/><property name="CanControl" type="b" access="read"/>
+  </interface>
+</node>`;
+
+class FakePlayer {
+    constructor(name, identity, tracks, cover) {
+        this.calls = [];
+        this.status = 'Playing';
+        this.track = 0;
+        this.position = 42000000;
+        this.tracks = tracks;
+        this.cover = cover;
+        this.identity = identity;
+        this._root = Gio.DBusExportedObject.wrapJSObject(MPRIS_XML.replace(/<interface name="org.mpris.MediaPlayer2.Player">[\s\S]*<\/interface>\n/, ''), this);
+        this._player = Gio.DBusExportedObject.wrapJSObject(MPRIS_XML.replace(/<interface name="org.mpris.MediaPlayer2">[\s\S]*?<\/interface>\n/, ''), this);
+        // Its own connection, like a real player in its own process
+        this._bus = Gio.DBusConnection.new_for_address_sync(
+            Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null),
+            Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
+        this._root.export(this._bus, '/org/mpris/MediaPlayer2');
+        this._player.export(this._bus, '/org/mpris/MediaPlayer2');
+        this._owner = Gio.bus_own_name_on_connection(this._bus, `org.mpris.MediaPlayer2.${name}`,
+            Gio.BusNameOwnerFlags.NONE, null, null);
+    }
+
+    get CanRaise() { return false; }
+    get CanQuit() { return false; }
+    get Identity() { return this.identity; }
+    get DesktopEntry() { return ''; }
+    get PlaybackStatus() { return this.status; }
+    get Position() { return this.position; }
+    get CanGoNext() { return true; }
+    get CanGoPrevious() { return true; }
+    get CanPlay() { return true; }
+    get CanPause() { return true; }
+    get CanSeek() { return true; }
+    get CanControl() { return true; }
+    get Metadata() {
+        const [title, artist] = this.tracks[this.track];
+        return {
+            'mpris:trackid': new GLib.Variant('o', `/test/track${this.track}`),
+            'xesam:title': new GLib.Variant('s', title),
+            'xesam:artist': new GLib.Variant('as', [artist]),
+            'mpris:artUrl': new GLib.Variant('s', this.cover),
+            'mpris:length': new GLib.Variant('x', 200000000),
+        };
+    }
+
+    _changed(...props) {
+        const values = {};
+        for (const prop of props)
+            values[prop] = prop === 'Metadata' ? new GLib.Variant('a{sv}', this.Metadata)
+                : new GLib.Variant(prop === 'PlaybackStatus' ? 's' : 'b', this[prop]);
+        for (const prop of props)
+            this._player.emit_property_changed(prop, values[prop]);
+    }
+
+    Raise() {}
+    Quit() {}
+    PlayPause() {
+        this.calls.push('PlayPause');
+        this.status = this.status === 'Playing' ? 'Paused' : 'Playing';
+        this._changed('PlaybackStatus');
+    }
+    Play() { this.status = 'Playing'; this._changed('PlaybackStatus'); }
+    Pause() { this.status = 'Paused'; this._changed('PlaybackStatus'); }
+    Stop() { this.status = 'Stopped'; this._changed('PlaybackStatus'); }
+    Next() {
+        this.calls.push('Next');
+        this.track = (this.track + 1) % this.tracks.length;
+        this._changed('Metadata');
+    }
+    Previous() { this.calls.push('Previous'); }
+    Seek() {}
+    SetPosition(trackId, position) {
+        this.calls.push(`SetPosition ${trackId} ${position}`);
+        this.position = position;
+    }
+
+    close() {
+        Gio.bus_unown_name(this._owner);
+        this._root.unexport();
+        this._player.unexport();
+        this._bus.close_sync(null);
+    }
+}
+
+async function testMedia(ext, move, pointer) {
+    const settings = ext._settings;
+    const lines = [];
+    const out = () => GLib.file_set_contents(`${OUT}/media.txt`, lines.join('\n') + '\n');
+    const click = async actor => {
+        const [x, y] = actor.get_transformed_position();
+        move(Math.round(x + actor.width / 2), Math.round(y + actor.height / 2));
+        await wait(300);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(60);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await wait(700);
+    };
+    const media = ext._media;
+    const indicator = () => media?.indicator;
+    lines.push(`nothing playing: no chip (${indicator()?.visible}): ${Boolean(indicator()) && !indicator().visible}`);
+
+    const cover = ['/usr/share/icons/hicolor/256x256/apps/firefox.png', '/usr/share/pixmaps/archlinux-logo.png']
+        .find(p => GLib.file_test(p, GLib.FileTest.EXISTS));
+    const player = new FakePlayer('materialtest', 'Test Player',
+        [['A rather long song title for the chip', 'First Artist'], ['Second song', 'Second Artist']],
+        cover ? GLib.filename_to_uri(cover, null) : '');
+    await wait(2500);
+    const ind = indicator();
+    const center = Main.panel._centerBox.get_children();
+    const clockAt = center.indexOf(Main.panel.statusArea.dateMenu.container);
+    lines.push(`playing: chip after the clock (${center.indexOf(ind.container)} after ${clockAt}), title "${ind._chipTitle.text}", pause icon: ` +
+        `${ind.visible && center.indexOf(ind.container) === clockAt + 1 && ind._chipTitle.text.startsWith('A rather') && ind._chipPlay.child.icon_name === 'media-playback-pause-symbolic'}`);
+    lines.push(`cover in the chip (${ind._chipCover.style}): ${Boolean(cover) && (ind._chipCover.style ?? '').includes('background-image')}`);
+    await shoot('media-chip');
+    out();
+
+    // Play/pause from the chip, without opening the menu
+    await click(ind._chipPlay);
+    lines.push(`chip button: paused (${player.status}, ${player.calls.join(',')}), play icon, menu closed (${ind.menu.isOpen}): ` +
+        `${player.status === 'Paused' && ind._chipPlay.child.icon_name === 'media-playback-start-symbolic' && !ind.menu.isOpen}`);
+    out();
+
+    // Menu: cover, title, artist, progress
+    await click(ind._chipTitle);
+    await wait(1500);
+    lines.push(`menu: open (${ind.menu.isOpen}), "${ind._title.text}" by "${ind._artist.text}", ${ind._elapsed.text} / ${ind._length.text}, slider ${ind._slider.value.toFixed(2)}: ` +
+        `${ind.menu.isOpen && ind._artist.text === 'First Artist' && ind._elapsed.text === '0:42' && ind._length.text === '3:20' && Math.abs(ind._slider.value - 0.21) < 0.01}`);
+    lines.push(`big cover: ${(ind._art.style ?? '').includes('background-image')}`);
+    await shoot('media-menu');
+    await click(ind._play);
+    lines.push(`play from the menu: playing again (${player.status}): ${player.status === 'Playing'}`);
+    await click(ind._next);
+    await wait(500);
+    lines.push(`next: "${ind._title.text}" in the menu and the chip: ${ind._title.text === 'Second song' && ind._chipTitle.text === 'Second song'}`);
+    // Seek: a click halfway along the slider
+    const [sx, sy] = ind._slider.get_transformed_position();
+    move(Math.round(sx + ind._slider.width / 2), Math.round(sy + ind._slider.height / 2));
+    await wait(300);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(60);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(800);
+    const seek = player.calls.find(c => c.startsWith('SetPosition'));
+    const seekPos = seek ? Number(seek.split(' ')[2]) : -1;
+    lines.push(`seek halfway (${seek}): ${Boolean(seek) && seek.includes('/test/track1') && Math.abs(seekPos - 100000000) < 15000000}`);
+    out();
+
+    // A second player: both offered in the menu
+    const other = new FakePlayer('materialtest2', 'Other Player', [['Other song', 'Other Artist']], '');
+    await wait(2500);
+    lines.push(`second player: ${ind._players.get_n_children()} players in the menu, the last one that started first ("${ind._title.text}"): ` +
+        `${ind._players.visible && ind._players.get_n_children() === 2}`);
+    await shoot('media-players');
+    ind.menu.close(false);
+    await wait(400);
+    other.close();
+    await wait(1500);
+
+    // Setting off: gone
+    settings.set_boolean('panel-media', false);
+    await wait(500);
+    lines.push(`setting off: chip removed: ${!media.indicator && !Main.panel.statusArea.materialMedia}`);
+    settings.reset('panel-media');
+    await wait(500);
+    player.close();
+    await wait(2000);
+    lines.push(`setting on, player gone: no chip (${media.indicator?.visible}): ${Boolean(media.indicator) && !media.indicator.visible}`);
+    out();
+}
+
 async function run() {
     try {
         // Virtual pointer. Absolute motion gets lost without a screen, and large jumps off the
@@ -1260,6 +1450,11 @@ async function run() {
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
         // PREVIEW_SHELL_ONLY=tiling: only the tiling checks
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'media') {
+            await testMedia(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move, pointer);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'tiling') {
             await testTiling(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move, pointer);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
@@ -1446,6 +1641,7 @@ async function run() {
         const fresh = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj;
         if (fresh)
             await testTiling(fresh, move, pointer);
+            await testMedia(fresh, move, pointer);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }
