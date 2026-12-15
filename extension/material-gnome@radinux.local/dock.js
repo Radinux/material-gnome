@@ -639,7 +639,9 @@ export class MaterialDock {
             return;
         const tile = this.iconSize + 2 * this.iconPadding;
         const font = Math.round(14.5 * tile / 60 * 10) / 10;
-        qs.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.25)}px;`);
+        // Side padding: just enough to clear the rounded ends (the icons have 3 px of margin too)
+        qs.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.12)}px; ` +
+            `-minimum-hpadding: ${Math.round(tile * 0.08)}px;`);
         qs.get_first_child()?.set_style(`height: ${tile}px;`);
     }
 
