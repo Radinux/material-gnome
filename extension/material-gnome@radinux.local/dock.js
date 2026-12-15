@@ -258,9 +258,12 @@ class Previews {
         });
         // Clone of the window's surfaces rather than of the window actor: a clone also paints the
         // effects of its source, and Compiz alike magic lamp deforms the window actor while it
-        // minimizes or comes back (the thumbnail showed the animation)
+        // minimizes or comes back (the thumbnail showed the animation). Looked up by type, not
+        // taken as the first child: Blur my Shell's application blur puts its own actor below them.
+        const surfaces = actor.get_children().find(c =>
+            GObject.type_name(c.constructor.$gtype).startsWith('MetaSurface'));
         holder.add_child(new Clutter.Clone({
-            source: actor.get_first_child() ?? actor,
+            source: surfaces ?? actor,
             x: Math.round((buffer.x - frame.x) * scale),
             y: Math.round((buffer.y - frame.y) * scale),
             width: Math.round(buffer.width * scale),

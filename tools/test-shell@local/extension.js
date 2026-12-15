@@ -5,6 +5,7 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -748,6 +749,36 @@ async function run() {
                 `bubble still open when moving over it: ${stillOpen}\n` +
                 `bubble closed after leaving: ${!box.visible}\n`);
             dock.previews.close();
+        }
+        // Thumbnails clone the window's surfaces, also with Blur my Shell's application blur
+        // (PREVIEW_SHELL_BLUR=1): it puts its own actor below the surfaces, in the window actor
+        if (icon) {
+            const bms = Main.extensionManager.lookup('blur-my-shell@aunetx');
+            const appBlur = bms?.state === 1
+                ? bms.stateObj.getSettings('org.gnome.shell.extensions.blur-my-shell.applications') : null;
+            if (appBlur) {
+                appBlur.set_boolean('blur', true);
+                appBlur.set_boolean('enable-all', true);
+                await wait(1000);
+            }
+            dock.previews._open(icon);
+            await wait(800);
+            await shoot('previews-app-blur');
+            const clones = [];
+            const findClones = a => a.get_children().forEach(c => c instanceof Clutter.Clone ? clones.push(c) : findClones(c));
+            findClones(dock.previews.actor);
+            const typeName = a => a ? GObject.type_name(a.constructor.$gtype) : 'none';
+            const sources = clones.map(c => typeName(c.source));
+            const children = icon.app.get_windows()[0]?.get_compositor_private()?.get_children().map(typeName) ?? [];
+            dock.previews.close();
+            if (appBlur) {
+                appBlur.reset('blur');
+                appBlur.reset('enable-all');
+                await wait(500);
+            }
+            GLib.file_set_contents(`${OUT}/hover.txt`, GLib.file_get_contents(`${OUT}/hover.txt`)[1].toString() +
+                `thumbnails clone the window surfaces (application blur ${Boolean(appBlur)}, window actor [${children}], sources [${sources}]): ` +
+                `${clones.length > 0 && sources.every(n => n.startsWith('MetaSurface'))}\n`);
         }
         // Long title (Text Editor): the bubble keeps the thumbnail width
         const editor = dock?.icons().find(i => i.app.get_id() === APPS[1]);
