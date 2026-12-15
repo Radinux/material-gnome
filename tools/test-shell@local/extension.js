@@ -817,6 +817,53 @@ async function run() {
                 `right click on the dock: menu open (${opened}) above the dock (${above}), items [${labels}]: ${opened && above && labels.length >= 1}\n` +
                 `right click on an icon: the icon's menu, not the dock's: ${iconMenu}\n`);
         }
+        // Separate workspaces: on an empty workspace, no running app outside the favorites and no dot;
+        // a click on a running app opens a new window there instead of going back
+        if (dock) {
+            const wm = global.workspace_manager;
+            const home = wm.get_active_workspace();
+            const ext = Main.extensionManager.lookup('material-gnome@radinux.local');
+            const extSettings = ext.stateObj._settings;
+            const running = () => dock.icons().filter(i => i.app.state === Shell.AppState.RUNNING);
+            const dots = () => dock.icons().filter(i => i._dot.visible).length;
+            const beforeIcons = dock.icons().length, beforeDots = dots();
+            // A running app that can open windows, pinned for the test: still in the dock on the
+            // empty workspace
+            const savedFavorites = global.settings.get_strv('favorite-apps');
+            const app = running().find(i => i.app.can_open_new_window())?.app;
+            if (app && !savedFavorites.includes(app.get_id()))
+                global.settings.set_strv('favorite-apps', [...savedFavorites, app.get_id()]);
+            await wait(300);
+            const favorites = global.settings.get_strv('favorite-apps');
+            extSettings.set_boolean('dock-isolate-workspaces', true);
+            await wait(300);
+            const empty = wm.get_workspace_by_index(wm.n_workspaces - 1);
+            empty.activate(global.get_current_time());
+            await wait(800);
+            const strangers = dock.icons().filter(i => !favorites.includes(i.app.get_id()));
+            const isoDots = dots();
+            await shoot('dock-isolated');
+            const windowsBefore = app?.get_windows().length ?? 0;
+            const appIcon = dock.icons().find(i => i.app === app);
+            appIcon?.activate(Clutter.BUTTON_PRIMARY);
+            await wait(2500);
+            const here = app ? app.get_windows().filter(w => w.get_workspace() === wm.get_active_workspace()) : [];
+            const stayed = wm.get_active_workspace() !== home;
+            const newDot = Boolean(appIcon?._dot.visible);
+            for (const w of here)
+                w.delete(global.get_current_time());
+            await wait(800);
+            home.activate(global.get_current_time());
+            await wait(800);
+            extSettings.reset('dock-isolate-workspaces');
+            global.settings.set_strv('favorite-apps', savedFavorites);
+            await wait(500);
+            const backIcons = dock.icons().length, backDots = dots();
+            GLib.file_set_contents(`${OUT}/hover.txt`, GLib.file_get_contents(`${OUT}/hover.txt`)[1].toString() +
+                `separate workspaces: empty workspace without running apps outside the favorites (${strangers.length}) nor dots (${isoDots}): ${strangers.length === 0 && isoDots === 0}\n` +
+                `separate workspaces: click on ${app?.get_id()} (${windowsBefore} windows elsewhere) opens one here (${here.length}), stays (${stayed}), dot (${newDot}): ${here.length === 1 && stayed && newDot}\n` +
+                `separate workspaces: back home, ${backIcons}/${beforeIcons} icons and ${backDots}/${beforeDots} dots: ${backIcons === beforeIcons && backDots === beforeDots}\n`);
+        }
         // Long title (Text Editor): the bubble keeps the thumbnail width
         const editor = dock?.icons().find(i => i.app.get_id() === APPS[1]);
         if (editor) {

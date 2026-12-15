@@ -33,6 +33,11 @@
       <default>true</default>
       <summary>Show running apps that are not pinned</summary>
     </key>
+    <key name="dock-isolate-workspaces" type="b">
+      <default>false</default>
+      <summary>Separate workspaces</summary>
+      <description>Running apps, their dot and the click only count the windows of the current workspace; an app without a window there opens a new one.</description>
+    </key>
     <key name="dock-previews" type="b">
       <default>true</default>
       <summary>Window previews on hover</summary>

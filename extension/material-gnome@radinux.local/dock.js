@@ -52,6 +52,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         });
         this.add_style_class_name('material-dock-icon');
         this._dock = dock;
+        this._updateRunningStyle();
         this.icon.setIconSize(dock.iconSize);
         // The icon moves (added, removed, drag and drop, size): the windows must know
         this.connect('notify::allocation', () => dock.queueIconGeometry());
@@ -62,6 +63,14 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
                 dock.previews.close();
             dock.updateVisibility();
         });
+    }
+
+    // Separate workspaces: the dot only for an app with a window on this workspace
+    _updateRunningStyle() {
+        if (this._dock?.isolated)
+            this._dot.visible = windowsOf(this.app).length > 0;
+        else
+            super._updateRunningStyle();
     }
 
     // Padding around the icon (setting); the running-app dot stays inside this padding
@@ -103,6 +112,11 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         const focused = Shell.WindowTracker.get_default().focus_app === app;
 
         if (newWindow) {
+            this.animateLaunch();
+            app.open_new_window(-1);
+        } else if (windows.length === 0 && this._dock.isolated && app.state === Shell.AppState.RUNNING &&
+                   app.can_open_new_window()) {
+            // Separate workspaces: its windows are elsewhere, a new one opens here
             this.animateLaunch();
             app.open_new_window(-1);
         } else if (windows.length === 0) {
@@ -322,6 +336,7 @@ export class MaterialDock {
         this._hideTimeoutId = 0;
         this._overlapLaterId = 0;
         this._geometryLaterId = 0;
+        this._workspaceLaterId = 0;
         this._windowSignals = new Map();
         this._shown = true;
 
@@ -414,7 +429,10 @@ export class MaterialDock {
         AppFavorites.getAppFavorites().connectObject('changed', () => this._redisplay(), this);
         Shell.WindowTracker.get_default().connectObject(
             'notify::focus-app', () => this._syncFocus(),
-            'tracked-windows-changed', () => this.queueIconGeometry(), this);
+            'tracked-windows-changed', () => {
+                this.queueIconGeometry();
+                this._queueWorkspaceSync();
+            }, this);
         global.workspace_manager.connectObject('active-workspace-changed', () => this.previews.close(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this._reposition(), this);
         Main.overview.connectObject(
@@ -433,7 +451,10 @@ export class MaterialDock {
             'in-fullscreen-changed', () => this.updateVisibility(),
             'window-created', (_d, win) => this._watchWindow(win),
             'restacked', () => this._queueOverlap(), this);
-        global.workspace_manager.connectObject('active-workspace-changed', () => this._queueOverlap(), this);
+        global.workspace_manager.connectObject('active-workspace-changed', () => {
+            this._queueOverlap();
+            this._queueWorkspaceSync();
+        }, this);
         for (const actor of global.get_window_actors())
             this._watchWindow(actor.meta_window);
 
@@ -445,6 +466,7 @@ export class MaterialDock {
                 this._syncLauncherSize();
             },
             'changed::dock-show-running', () => this._redisplay(),
+            'changed::dock-isolate-workspaces', () => this._redisplay(),
             'changed::dock-radius', () => this._syncShape(),
             'changed::dock-icon-padding', () => {
                 for (const icon of this._icons.values())
@@ -829,10 +851,15 @@ export class MaterialDock {
             win.connect('position-changed', () => this._queueOverlap()),
             win.connect('size-changed', () => this._queueOverlap()),
             win.connect('notify::minimized', () => this._queueOverlap()),
-            win.connect('workspace-changed', () => this._queueOverlap()),
+            win.connect('workspace-changed', () => {
+                this._queueOverlap();
+                this._queueWorkspaceSync();
+            }),
+            win.connect('notify::skip-taskbar', () => this._queueWorkspaceSync()),
             win.connect('unmanaged', () => {
                 this._unwatchWindow(win);
                 this._queueOverlap();
+                this._queueWorkspaceSync();
             }),
         ];
         this._windowSignals.set(win, ids);
@@ -981,7 +1008,7 @@ export class MaterialDock {
         const apps = [...favorites];
         if (this.settings.get_boolean('dock-show-running')) {
             for (const app of Shell.AppSystem.get_default().get_running()) {
-                if (!apps.includes(app))
+                if (!apps.includes(app) && (!this.isolated || windowsOf(app).length > 0))
                     apps.push(app);
             }
         }
@@ -1006,8 +1033,25 @@ export class MaterialDock {
                 this._box.set_child_at_index(icon, index);
             }
         });
+        for (const icon of this._icons.values())
+            icon._updateRunningStyle();
         this._syncFocus();
         this.queueIconGeometry();
+    }
+
+    get isolated() {
+        return this.settings.get_boolean('dock-isolate-workspaces');
+    }
+
+    // Separate workspaces: the running apps and dots follow the workspace and its windows
+    _queueWorkspaceSync() {
+        if (!this.isolated || this._workspaceLaterId)
+            return;
+        this._workspaceLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._workspaceLaterId = 0;
+            this._redisplay();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // Position of each window's icon (Mutter icon geometry): minimizing dives into it.
@@ -1286,6 +1330,8 @@ export class MaterialDock {
             global.compositor.get_laters().remove(this._overlapLaterId);
         if (this._geometryLaterId)
             global.compositor.get_laters().remove(this._geometryLaterId);
+        if (this._workspaceLaterId)
+            global.compositor.get_laters().remove(this._workspaceLaterId);
         for (const actor of global.get_window_actors())
             actor.meta_window.set_icon_geometry(null);
         for (const win of [...this._windowSignals.keys()])

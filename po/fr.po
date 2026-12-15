@@ -11,6 +11,12 @@ msgstr ""
 msgid "Never"
 msgstr "Jamais"
 
+msgid "Separate workspaces"
+msgstr "Séparer les espaces de travail"
+
+msgid "Only the apps open on the current workspace; a click opens a new window there"
+msgstr "Seulement les applications ouvertes sur l’espace de travail actuel ; un clic y ouvre une nouvelle fenêtre"
+
 msgid "Material GNOME Settings"
 msgstr "Paramètres de Material GNOME"
 

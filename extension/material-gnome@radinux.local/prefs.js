@@ -73,6 +73,8 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         behaviour.add(switchRow(settings, 'dock-show-in-overview', _('Visible in the overview')));
         behaviour.add(switchRow(settings, 'dock-show-running', _('Running apps that are not pinned'),
             _('Show them after the favorites')));
+        behaviour.add(switchRow(settings, 'dock-isolate-workspaces', _('Separate workspaces'),
+            _('Only the apps open on the current workspace; a click opens a new window there')));
 
         const look = group(page, _('Appearance'), null, settings, 'dock-enabled');
         look.add(spinRow(settings, 'dock-icon-size', _('Icon size'), _('In pixels'), 24, 96, 4));

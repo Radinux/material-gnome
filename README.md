@@ -236,6 +236,8 @@ was already there is kept.
 
 - Right click on the dock's background: Material GNOME's settings, or the Extensions app (GNOME's, or
   Extension Manager).
+- Separate workspaces (setting, off by default): the running apps and their dot only count the windows of
+  the current workspace; clicking an app whose windows are elsewhere opens a new one here.
 - Hover an icon: previews of the windows of the active workspace (click to go there, cross to close), or
   the app name if it has none.
 - Click: launches the app or goes to its window; on the app in front, minimizes it (or goes to the next
@@ -252,7 +254,7 @@ was already there is kept.
 
 Settings (Extensions app → Material GNOME, or `gnome-extensions prefs material-gnome@radinux.local`),
 applied immediately: show the dock, auto-hide (never, when a window overlaps it, always), visible in the
-overview, running apps, previews and their delay, minimize on click, icon
+overview, running apps, separate workspaces, previews and their delay, minimize on click, icon
 size, icon padding, dock padding, corner radius (60 = pill).
 
 ## Alt+Tab
