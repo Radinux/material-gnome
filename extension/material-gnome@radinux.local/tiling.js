@@ -5,7 +5,8 @@
 // - after a tile, the free space offers the other windows of the workspace (snap assist);
 // - tiled windows keep a gap equal to the islands' margin (lined up with them), resize together,
 //   and get their own size back when dragged away;
-// - Super+arrows, Windows style, and Super+numpad.
+// - Super+arrows, Windows style, and Super+numpad;
+// - auto-tiling (autotile.js), switched with Super+Y or the icon in the top bar.
 // Two tilers would fight over the same windows: while Tiling Assistant is enabled, it keeps the job.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -17,15 +18,20 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {AutoTiler} from './autotile.js';
 
 const TILING_ASSISTANT = 'tiling-assistant@leleat-on-github';
 const EDGE = 16;         // pointer this close to a screen edge: tile
 const INNER_EDGE = 2;    // … to an edge shared with another monitor (just crossing it must not tile)
 const CORNER = 140;      // … this close to a corner, along a side edge: quarter
 const ISLAND_GAP = 6;    // between the center island and the layout picker (the bar's top margin)
-const STAY_REACH = 24;   // the picker (opened by the pointer on its tab) stays open this far around it
 const ANIMATION_TIME = 200;
+const FOLLOW_SLACK = 32; // a window dragged out of its tile: Mutter's own anchor is kept this close to ours
 const CARD_WIDTH = 96;   // a layout of the picker (its height follows the screen)
 const CARD_GAP = 6;      // around and between the zones of a layout
 const THUMB_MIN = 150;   // snap assist thumbnails
@@ -52,7 +58,9 @@ const FIXED_KEYS = {
     'tiling-bottom-right': [1 / 2, 1 / 2, 1 / 2, 1 / 2],
 };
 // Shortcuts that depend on the window's state (Windows style)
-const DYNAMIC_KEYS = ['tiling-left', 'tiling-right', 'tiling-up', 'tiling-down', 'tiling-maximize'];
+const DYNAMIC_KEYS = ['tiling-left', 'tiling-right', 'tiling-up', 'tiling-down', 'tiling-maximize', 'tiling-toggle-mode'];
+const INDICATOR_ROLE = 'materialTiling';
+const ICONS = GLib.build_filenamev([GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]), 'icons']);
 
 // GNOME settings taken over while tiling is on: Mutter's own edge tiling (it would show its own
 // preview and tile too) and the shortcuts ours replace (only the accelerators we use are removed)
@@ -341,15 +349,16 @@ class LayoutPicker {
         this._showTab(!on && this.active);
     }
 
-    // Pointer at (x, y) during the drag: opens when it reaches the top of the screen around the
-    // island, stays open while it is over the picker. Returns the zone under the pointer.
+    // Pointer at (x, y) during the drag: opens with the pointer on the tab, stays open while it is
+    // on the picker, both exactly as they are drawn (above it, on the island it comes out of, too).
+    // Returns the zone under the pointer.
     track(x, y) {
         if (!this.active)
             return null;
         this._position();
         const {x: left, y: top, width, height} = this.actor;
         const inside = this.shown
-            ? x >= left - STAY_REACH && x <= left + width + STAY_REACH && y <= top + height + STAY_REACH
+            ? x >= left && x < left + width && y < top + height
             : x >= this._tab.x && x < this._tab.x + this._tab.width &&
               y >= this._top + ISLAND_GAP && y < this._top + ISLAND_GAP + this._tab.height;
         if (inside !== this.shown)
@@ -544,6 +553,38 @@ class SnapAssist {
     }
 }
 
+// Icon in the top bar (right island): floating or auto-tiling, switched from its menu
+const TilingIndicator = GObject.registerClass(
+class MaterialTilingIndicator extends PanelMenu.Button {
+    _init(settings) {
+        super._init(0.5, _('Tiling'));
+        this.add_style_class_name('material-tiling-indicator');
+        this._settings = settings;
+        const icon = name => Gio.FileIcon.new(Gio.File.new_for_path(
+            GLib.build_filenamev([ICONS, `material-tiling-${name}-symbolic.svg`])));
+        this._gicons = {floating: icon('floating'), auto: icon('auto')};
+        this._icon = new St.Icon({style_class: 'system-status-icon'});
+        this.add_child(this._icon);
+        this._switch = new PopupMenu.PopupSwitchMenuItem(_('Auto-tiling'), false);
+        this._switch.connect('toggled', (item, on) => settings.set_string('tiling-mode', on ? 'auto' : 'floating'));
+        this.menu.addMenuItem(this._switch);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction(_('Tiling settings'), () => Extension.lookupByURL(import.meta.url)?.openPreferences());
+        settings.connectObject('changed::tiling-mode', () => this._sync(), this);
+        this._sync();
+    }
+
+    _sync() {
+        const auto = this._settings.get_string('tiling-mode') === 'auto';
+        this._icon.gicon = this._gicons[auto ? 'auto' : 'floating'];
+        this._switch.setToggleState(auto);
+    }
+
+    get auto() {
+        return this._settings.get_string('tiling-mode') === 'auto';
+    }
+});
+
 export class MaterialTiling {
     constructor(settings) {
         this._settings = settings;
@@ -588,24 +629,91 @@ export class MaterialTiling {
             this._owner);
         global.workspace_manager.connectObject('active-workspace-changed', () => this._closeAssist(), this._owner);
         Main.overview.connectObject('showing', () => this._closeAssist(), this._owner);
-        this._settings.connectObject('changed::tiling-gap', () => this._queueRetile(), this._owner);
+        this._settings.connectObject(
+            'changed::tiling-gap', () => this._queueRetile(),
+            'changed::tiling-mode', () => this._syncAuto(),
+            'changed::tiling-indicator', () => this._syncIndicator(),
+            this._owner);
+        this._auto = null;
+        this._indicator = null;
+        this._syncAuto();
+        this._syncIndicator();
 
+        // In auto-tiling, the windows of the trees have their place: the numpad zones do not apply,
+        // the arrows swap them with their neighbor
         for (const [key, zone] of Object.entries(FIXED_KEYS)) {
             this._bind(key, () => {
                 const win = this._focused();
-                if (win)
+                if (win && !this._auto?.has(win))
                     this.tile(win, zone, win.get_monitor(), {assist: true});
             });
         }
-        this._bind('tiling-left', () => this._horizontal(-1));
-        this._bind('tiling-right', () => this._horizontal(1));
-        this._bind('tiling-up', () => this._up());
-        this._bind('tiling-down', () => this._down());
+        this._bind('tiling-left', () => this._autoKey(-1, 0) || this._horizontal(-1));
+        this._bind('tiling-right', () => this._autoKey(1, 0) || this._horizontal(1));
+        this._bind('tiling-up', () => this._autoKey(0, -1) || this._up());
+        this._bind('tiling-down', () => this._autoKey(0, 1) || this._down());
         this._bind('tiling-maximize', () => {
             const win = this._focused();
-            if (win)
+            if (win && this._auto?.has(win))
+                win.is_maximized() ? win.unmaximize() : win.maximize();
+            else if (win)
                 win.is_maximized() ? this.untile(win) : this.tile(win, FULL);
         });
+        this._bind('tiling-toggle-mode', () => {
+            this._settings.set_string('tiling-mode',
+                this._settings.get_string('tiling-mode') === 'auto' ? 'floating' : 'auto');
+        });
+    }
+
+    _syncAuto() {
+        const auto = this._settings.get_string('tiling-mode') === 'auto';
+        if (auto && !this._auto) {
+            this._closeAssist();
+            this._auto = new AutoTiler(this);
+        } else if (!auto && this._auto) {
+            this._auto.destroy();
+            this._auto = null;
+        }
+    }
+
+    _syncIndicator() {
+        const show = this._settings.get_boolean('tiling-indicator');
+        if (show && !this._indicator) {
+            this._indicator = new TilingIndicator(this._settings);
+            Main.panel.addToStatusArea(INDICATOR_ROLE, this._indicator, 1, 'right');
+        } else if (!show && this._indicator) {
+            this._indicator.destroy();
+            this._indicator = null;
+        }
+    }
+
+    get auto() {
+        return this._auto;
+    }
+
+    get indicator() {
+        return this._indicator;
+    }
+
+    // Auto-tiling: Super+arrows swap with the neighbor; with none above, maximize; below, back
+    // from maximized. True when handled.
+    _autoKey(dx, dy) {
+        const win = this._focused();
+        if (!win || !this._auto?.has(win))
+            return false;
+        if (win.is_maximized()) {
+            if (dy > 0)
+                win.unmaximize();
+            return true;
+        }
+        if (!this._auto.swap(win, dx, dy) && dy < 0)
+            win.maximize();
+        return true;
+    }
+
+    // Rectangle of a zone in an area, with the gap
+    zoneRect(zone, area) {
+        return zoneRect(zone, area, this._gap());
     }
 
     _stop() {
@@ -614,6 +722,10 @@ export class MaterialTiling {
             this._dragEnd(true);
         this._resize = null;
         this._closeAssist();
+        this._auto?.destroy();
+        this._auto = null;
+        this._indicator?.destroy();
+        this._indicator = null;
         for (const key of [...Object.keys(FIXED_KEYS), ...DYNAMIC_KEYS])
             Main.wm.removeKeybinding(key);
         global.display.disconnectObject(this._owner);
@@ -693,7 +805,7 @@ export class MaterialTiling {
         const state = win?._materialTile;
         if (!state)
             return null;
-        if (isFull(state.zone)) {
+        if (isFull(state.zone) && !state.fill) {
             if (win.is_maximized())
                 return state;
         } else if (!win.get_maximize_flags() && (now() - state.time < 1000000 || (
@@ -712,7 +824,8 @@ export class MaterialTiling {
     }
 
     // ----- Tiling -----
-    tile(win, zone, monitor = win.get_monitor(), {assist = false} = {}) {
+    // fill: the whole work area with the gap rather than maximized (a lone window in auto-tiling)
+    tile(win, zone, monitor = win.get_monitor(), {assist = false, fill = false} = {}) {
         if (!tileable(win))
             return;
         const frame = rectOf(win.get_frame_rect());
@@ -724,9 +837,9 @@ export class MaterialTiling {
             win.unminimize();
         if (monitor !== win.get_monitor())
             win.move_to_monitor(monitor);
-        const state = {zone, monitor, untiled, time: now()};
+        const state = {zone, monitor, untiled, fill, time: now()};
         win._materialTile = state;
-        if (isFull(zone)) {
+        if (isFull(zone) && !fill) {
             if (!win.is_maximized())
                 win.maximize();
             return;
@@ -845,7 +958,7 @@ export class MaterialTiling {
                 return GLib.SOURCE_REMOVE;
             for (const win of global.display.list_all_windows()) {
                 const state = this.state(win);
-                if (!state || isFull(state.zone))
+                if (!state || (isFull(state.zone) && !state.fill))
                     continue;
                 const rect = zoneRect(state.zone, win.get_work_area_for_monitor(state.monitor), this._gap());
                 state.rect = rect;
@@ -954,6 +1067,19 @@ export class MaterialTiling {
         const drag = {win, pointer, zone: null, monitor: -1, laterId: 0, timer: 0,
             rel: frame.width > 0 ? Math.min(Math.max((px - frame.x) / frame.width, 0), 1) : 0.5};
         this._drag = drag;
+        // Auto-tiling: the window keeps its size, the one under the pointer is the target
+        if (this._auto?.has(win)) {
+            drag.auto = true;
+            drag.target = null;
+            this._auto.dragging = win;
+            if (pointer) {
+                drag.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+                    this._autoDragMotion(drag);
+                    return GLib.SOURCE_CONTINUE;
+                });
+            }
+            return;
+        }
         // A tiled or maximized window gets its own size back, under the pointer at the same place
         // along its width (Mutter keeps moving it from where it was: corrected before each frame)
         const state = this.state(win);
@@ -967,7 +1093,10 @@ export class MaterialTiling {
             }
             win.connectObject(
                 'position-changed', () => this._follow(drag),
-                'size-changed', () => this._follow(drag),
+                'size-changed', () => {
+                    drag.sized = true;
+                    this._follow(drag);
+                },
                 drag);
         }
         if (!pointer)
@@ -990,7 +1119,13 @@ export class MaterialTiling {
             const frame = drag.win.get_frame_rect();
             const [px] = global.get_pointer();
             const x = Math.round(px - drag.rel * frame.width);
-            if (Math.abs(x - frame.x) > 1)
+            if (Math.abs(x - frame.x) <= 1)
+                return GLib.SOURCE_REMOVE;
+            // Once its size is back, Mutter keeps moving it from an anchor of its own: close to
+            // ours, that one is kept (correcting it on every move would make it shake)
+            if (drag.sized && Math.abs(x - frame.x) <= FOLLOW_SLACK && frame.width > 0)
+                drag.rel = (px - frame.x) / frame.width;
+            else
                 drag.win.move_frame(true, x, frame.y);
             return GLib.SOURCE_REMOVE;
         });
@@ -1025,6 +1160,22 @@ export class MaterialTiling {
             : zoneRect(zone, area, this._gap()));
     }
 
+    _autoDragMotion(drag) {
+        const [x, y] = global.get_pointer();
+        if (x === drag.x && y === drag.y)
+            return;
+        drag.x = x;
+        drag.y = y;
+        const target = this._auto?.dragTarget(drag.win, x, y) ?? null;
+        if (target?.win === drag.target?.win && target?.monitor === drag.target?.monitor)
+            return;
+        drag.target = target;
+        if (target)
+            this._preview.show(drag.win, target.rect);
+        else
+            this._preview.hide();
+    }
+
     // Side edges: halves, quarters near the corners; top edge (or the bar): maximized
     _edgeZone(x, y, index) {
         const geometry = Main.layoutManager.monitors[index];
@@ -1055,6 +1206,11 @@ export class MaterialTiling {
         drag.win.disconnectObject(drag);
         this._preview.hide();
         this._picker.end();
+        if (drag.auto) {
+            if (this._auto)
+                this._auto.drop(drag.win, cancel ? null : drag.target);
+            return;
+        }
         if (!cancel && drag.zone && drag.win.get_compositor_private())
             this.tile(drag.win, drag.zone, drag.monitor, {assist: !isFull(drag.zone)});
     }
@@ -1122,6 +1278,8 @@ export class MaterialTiling {
             if (other.last)
                 update(other.win, other.last);
         }
+        if (this._auto?.has(resize.win))
+            this._auto.resized(resize.win);
     }
 
     // ----- Snap assist -----

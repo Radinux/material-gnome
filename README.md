@@ -146,7 +146,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling); settings in four tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -287,10 +287,22 @@ Window tiling in the island design, in the spirit of Tiling Assistant (`tiling.j
   thirds and quarters move one step); Super+Up: maximize, or the top half of a tiled column; Super+Down:
   own size back, bottom half, or minimize; Super+numpad: halves, quarters (1 3 7 9), maximize (5).
 
+**Auto-tiling** (`autotile.js`): switched with the icon in the right island of the top bar (its menu) or
+Super+Y. The normal windows of each workspace and monitor share it, as in a tiling window manager:
+
+- a new window splits the focused one in two along its longer side; a closed, minimized or moved away
+  window gives its place back; a lone window fills the work area with the gap;
+- drag a window onto another to swap them (onto an empty monitor: it moves there); dropped elsewhere, it
+  goes back to its place;
+- resizing a window moves the split line it is on, and the neighbors follow;
+- Super+arrows swap the window with its neighbor in that direction (with none above: maximize, Super+Down
+  brings it back);
+- dialogs, fixed-size windows and windows on every workspace stay floating.
+
 While tiling is on, GNOME's own edge tiling and its Super+arrow shortcuts are turned off; their values are
 given back when it is turned off. Tiling Assistant and this tiling would fight over the same windows:
 while Tiling Assistant is enabled, Material GNOME leaves it the job (the settings say so). Settings:
-enabled, layout picker, fill the free space, gap.
+enabled, auto-tiling, icon in the top bar, layout picker, fill the free space, gap.
 
 ## Development
 

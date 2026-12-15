@@ -126,6 +126,29 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
             _('Drag a window to an edge or a corner of the screen, or to the center island of the top bar to pick a layout'),
             settings);
         main.add(switchRow(settings, 'tiling-enabled', _('Tile windows')));
+        // tiling-mode is a string: floating / auto
+        const auto = new Adw.SwitchRow({
+            title: _('Auto-tiling'),
+            subtitle: _('Every window takes a place: a new window splits the focused one in two'),
+        });
+        const syncAuto = () => {
+            const on = settings.get_string('tiling-mode') === 'auto';
+            if (auto.active !== on)
+                auto.active = on;
+        };
+        auto.connect('notify::active', () => {
+            const value = auto.active ? 'auto' : 'floating';
+            if (settings.get_string('tiling-mode') !== value)
+                settings.set_string('tiling-mode', value);
+        });
+        settings.connect('changed::tiling-mode', syncAuto);
+        syncAuto();
+        settings.bind('tiling-enabled', auto, 'sensitive', Gio.SettingsBindFlags.GET);
+        main.add(auto);
+        const indicator = switchRow(settings, 'tiling-indicator', _('Icon in the top bar'),
+            _('To switch between floating and auto-tiling'));
+        settings.bind('tiling-enabled', indicator, 'sensitive', Gio.SettingsBindFlags.GET);
+        main.add(indicator);
         // Tiling Assistant keeps the job while it is enabled (two tilers would fight)
         const assistant = new Adw.ActionRow({
             title: _('Tiling Assistant is enabled'),
@@ -156,6 +179,8 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
             ['Super+↑', _('Maximize, or the top half of a tiled column')],
             ['Super+↓', _('Back to its own size, the bottom half of a tiled column, or minimize')],
             [_('Super+numpad'), _('Halves, quarters (1 3 7 9) and maximize (5)')],
+            ['Super+Y', _('Floating or auto-tiling')],
+            ['Super+← → ↑ ↓', _('In auto-tiling: swap with the neighboring window')],
         ]) {
             const row = new Adw.ActionRow({title: what});
             row.add_suffix(new Gtk.Label({label: accel, css_classes: ['dim-label']}));

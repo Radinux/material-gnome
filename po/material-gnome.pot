@@ -232,3 +232,24 @@ msgstr ""
 
 msgid "Halves, quarters (1 3 7 9) and maximize (5)"
 msgstr ""
+
+msgid "Auto-tiling"
+msgstr ""
+
+msgid "Every window takes a place: a new window splits the focused one in two"
+msgstr ""
+
+msgid "Icon in the top bar"
+msgstr ""
+
+msgid "To switch between floating and auto-tiling"
+msgstr ""
+
+msgid "Floating or auto-tiling"
+msgstr ""
+
+msgid "In auto-tiling: swap with the neighboring window"
+msgstr ""
+
+msgid "Tiling settings"
+msgstr ""

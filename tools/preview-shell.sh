@@ -61,7 +61,7 @@ unset WAYLAND_DISPLAY DISPLAY
 dbus-run-session -- bash -c '
   gnome-shell --headless --no-x11 --wayland-display=preview-shell-$$ --virtual-monitor 1600x900 >"'"$out"'/log.txt" 2>&1 &
   pid=$!
-  for _ in $(seq 200); do [[ -e "'"$out"'/done" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 420); do [[ -e "'"$out"'/done" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
   kill $pid 2>/dev/null; wait $pid 2>/dev/null || true'
 ls "$out"
 grep -i "material\|test-shell\|JS ERROR\|error" "$out/log.txt" | grep -v "^$" | head -20 || true

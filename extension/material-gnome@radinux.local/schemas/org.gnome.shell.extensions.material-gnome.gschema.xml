@@ -90,6 +90,23 @@
       <summary>Tile windows</summary>
       <description>Drag a window to a side edge (half), near a corner (quarter), to the top edge (maximized) or to the center island of the top bar (layout picker); Super+arrows. Off while Tiling Assistant is enabled.</description>
     </key>
+    <key name="tiling-mode" type="s">
+      <choices>
+        <choice value="floating"/>
+        <choice value="auto"/>
+      </choices>
+      <default>'floating'</default>
+      <summary>Floating or auto-tiling</summary>
+      <description>floating: windows go where they are dragged (edges, layout picker). auto: every normal window takes a place, a new window splits the focused one in two.</description>
+    </key>
+    <key name="tiling-indicator" type="b">
+      <default>true</default>
+      <summary>Icon in the top bar to switch between floating and auto-tiling</summary>
+    </key>
+    <key name="tiling-toggle-mode" type="as">
+      <default>['&lt;Super&gt;y']</default>
+      <summary>Switch between floating and auto-tiling</summary>
+    </key>
     <key name="tiling-layout-picker" type="b">
       <default>true</default>
       <summary>Layout picker under the center island</summary>

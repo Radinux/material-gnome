@@ -738,6 +738,8 @@ async function screenshots(move) {
 }
 
 
+const near01 = (a, b) => Math.abs(a - b) < 0.01;
+
 // Tiling: rectangle of a zone (same formula as tiling.js)
 function zoneRect([fx, fy, fw, fh], area, gap) {
     const px = f => area.x + gap + f * (area.width - gap);
@@ -895,6 +897,17 @@ async function testTiling(ext, move, pointer) {
     const pickerX = Math.round(cx + island.width / 2);
     const pickerY = Math.round(cy + island.height + 4);
     const third = zoneRect([1 / 3, 0, 1 / 3, 1], area(), gap);
+    // Each frame drawn while it follows the pointer: where the pointer is along the window's width
+    // (it must not jump from side to side)
+    const painted = [];
+    const paintId = global.stage.connect('after-paint', () => {
+        const drag = tiling._drag;
+        const actor = editor.get_compositor_private();
+        if (!drag || !actor)
+            return;
+        const [px] = global.get_pointer();
+        painted.push({off: Math.round(px - actor.x - drag.rel * actor.width), w: Math.round(actor.width)});
+    });
     const dragged2 = await dragWindow(tiling, editor, pickerX, pickerY, move, pointer, {
         during: async i => {
             if (i === 12) {
@@ -924,6 +937,12 @@ async function testTiling(ext, move, pointer) {
             await shoot('tiling-picker');
         },
     });
+    global.stage.disconnect(paintId);
+    // After its size came back (the first frames may still show the tiled size)
+    // (one frame may be off once, when Mutter's own anchor is taken: never back and forth)
+    const settled = painted.slice(painted.findIndex(p => closeTo(p.w, own.width, 30)) + 1);
+    const jumps = settled.filter(p => Math.abs(p.off) > 6).length;
+    lines.push(`following the pointer without shaking: ${jumps} frame(s) off by more than 6 px out of ${settled.length} (${settled.slice(0, 30).map(p => p.off).join(' ')}): ${settled.length > 10 && jumps <= 1}`);
     lines.push(`dragging a tiled window away: drag (${dragged2}), own size back ${restored && `${restored.f.width}x${restored.f.height}`} (${own.width}x${own.height}), under the pointer (${restored?.px} in ${restored?.f.x}…${restored && restored.f.x + restored.f.width}): ` +
         `${Boolean(restored) && closeTo(restored.f.width, own.width) && restored.px > restored.f.x && restored.px < restored.f.x + restored.f.width}`);
     lines.push(`picker: open (${picker?.shown}) below the center island (${picker?.y} = ${picker && picker.bottom + 6}), zone highlighted (${picker?.hovered}), preview ${picker?.preview && fmt(picker.preview)} = middle third ${fmt(third)}: ` +
@@ -987,7 +1006,7 @@ async function testTiling(ext, move, pointer) {
 
     // 5b. A maximized window dragged: the bar leaves the edge and becomes islands again, the tab
     // follows the island; the picker opens on the tab, not 60 px below the island beside the picker
-    let tabPlace = null, wide = null, onTab = null, besideTab = null;
+    let tabPlace = null, wide = null, onTab = null, besideTab = null, exitZone = null;
     const pickerWidth = tiling._picker.actor.width;
     const sideX = Math.round(cx + island.width / 2 + pickerWidth / 2 + 40);
     await dragWindow(tiling, editor, sideX, 400, move, pointer, {
@@ -1013,6 +1032,18 @@ async function testTiling(ext, move, pointer) {
             await wait(600);
             onTab = {shown: tiling._picker.shown, width: tab.width, height: tab.height};
             await shoot('tiling-picker-tab');
+            // Open: stays while on the picker, closes right out of it (below, beside)
+            const picker = tiling._picker.actor;
+            const edges = [];
+            const onTabPoint = [tab.x + tab.width / 2, tab.y + tab.height / 2];
+            for (const [x, y] of [
+                [picker.x + 30, picker.y + picker.height - 4], [picker.x + 30, picker.y + picker.height + 4],
+                onTabPoint, [picker.x - 4, picker.y + 30]]) {
+                move(Math.round(x), Math.round(y));
+                await wait(400);
+                edges.push(tiling._picker.shown);
+            }
+            exitZone = edges;
             move(sideX, 400);
             await wait(600);
         },
@@ -1021,6 +1052,8 @@ async function testTiling(ext, move, pointer) {
         `${Boolean(tabPlace) && !tabPlace.attached && tabPlace.tab === tabPlace.island + 6}`);
     lines.push(`picker stays in 60 px below the island beside it (${wide}) and 4 px above the tab (${besideTab}), opens on the tab (${onTab?.shown}), tab ${onTab?.width}x${onTab?.height}: ` +
         `${wide === false && besideTab === false && Boolean(onTab?.shown) && onTab.width >= 120 && onTab.height >= 26}`);
+    lines.push(`open picker: 4 px inside its bottom edge open (${exitZone?.[0]}), 4 px below closed (${exitZone?.[1]}), 4 px left of it closed (${exitZone?.[3]}): ` +
+        `${exitZone?.[0] === true && exitZone[1] === false && exitZone[2] === true && exitZone[3] === false}`);
     tiling._closeAssist();
     out();
 
@@ -1036,6 +1069,137 @@ async function testTiling(ext, move, pointer) {
     if (editor.get_maximize_flags())
         editor.unmaximize();
     move(800, 500);
+    out();
+    await testAutoTiling(ext, move, pointer);
+}
+
+// Auto-tiling: switched from the icon in the top bar; windows share the screen as a tree
+async function testAutoTiling(ext, move, pointer) {
+    const tiling = ext._tiling;
+    const settings = ext._settings;
+    const lines = [];
+    const out = () => GLib.file_set_contents(`${OUT}/autotile.txt`, lines.join('\n') + '\n');
+    const [calc, editor] = APPS.map(id => Shell.AppSystem.get_default().lookup_app(id)?.get_windows()[0]);
+    const gap = settings.get_int('tiling-gap');
+    const ws = global.workspace_manager.get_active_workspace();
+    const monitor = editor.get_monitor();
+    const area = () => editor.get_work_area_for_monitor(monitor);
+    const zr = zone => zoneRect(zone, area(), gap);
+    calc.unminimize();
+    if (editor.get_maximize_flags())
+        editor.unmaximize();
+    await wait(800);
+
+    const indicator = tiling.indicator;
+    const inIsland = Boolean(indicator) && Main.panel.statusArea.materialTiling === indicator &&
+        indicator.get_parent()?.get_parent() === Main.panel._rightBox;
+    const iconName = () => indicator?._icon.gicon?.get_file?.().get_basename() ?? '';
+    lines.push(`icon in the right island, floating (${iconName()}): ${inIsland && iconName().includes('floating')}`);
+    indicator.menu.open(false);
+    await wait(400);
+    await shoot('autotile-menu');
+    indicator._switch.toggle();
+    await wait(300);
+    indicator.menu.close(false);
+    await wait(1500);
+    lines.push(`switch in its menu: auto-tiling on (${settings.get_string('tiling-mode')}), icon ${iconName()}: ` +
+        `${settings.get_string('tiling-mode') === 'auto' && Boolean(tiling.auto) && iconName().includes('auto')}`);
+    const left = zr([0, 0, 0.5, 1]), right = zr([0.5, 0, 0.5, 1]);
+    const sideBySide = () => (placed(calc, left, false) && placed(editor, right)) || (placed(editor, left) && placed(calc, right, false));
+    lines.push(`two windows side by side (${fmt(editor.get_frame_rect())}, ${fmt(calc.get_frame_rect())}): ${sideBySide()}`);
+    await shoot('autotile-two');
+    out();
+
+    // A new window splits the focused one along its longer side
+    editor.activate(global.get_current_time());
+    await wait(500);
+    const before = tiling.auto.zones(ws, monitor).get(editor);
+    const app = Shell.AppSystem.get_default().lookup_app(APPS[1]);
+    app.open_new_window(-1);
+    await wait(3000);
+    const third = app.get_windows().find(w => w !== editor);
+    const zones = tiling.auto.zones(ws, monitor);
+    const z3 = third && zones.get(third), ze = zones.get(editor);
+    const split = Boolean(z3 && ze && before) && near01(ze[2] + z3[2], before[2]) && near01(ze[1], before[1]) && near01(ze[3], before[3]);
+    await shoot('autotile-three');
+    lines.push(`new window: 3 places (${zones.size}), the editor's split in two side by side (${JSON.stringify(ze?.map(v => +v.toFixed(3)))}, ${JSON.stringify(z3?.map(v => +v.toFixed(3)))}), in place: ` +
+        `${zones.size === 3 && split && placed(third, zr(z3)) && placed(editor, zr(ze))}`);
+    third?.delete(global.get_current_time());
+    await wait(1500);
+    lines.push(`closed: the editor gets its half back: ${sideBySide()}`);
+    out();
+
+    // Minimized: the other one fills the screen (with the gap, not maximized); back: halves again
+    editor.minimize();
+    await wait(1500);
+    lines.push(`one window left: fills the work area with the gap, not maximized (${fmt(calc.get_frame_rect())}): ` +
+        `${placed(calc, zr([0, 0, 1, 1]), false) && !calc.get_maximize_flags()}`);
+    editor.unminimize();
+    editor.activate(global.get_current_time());
+    await wait(1500);
+    lines.push(`unminimized: side by side again: ${sideBySide()}`);
+    out();
+
+    // Super+arrows swap with the neighbor
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const key = async keyval => {
+        const t = () => GLib.get_monotonic_time();
+        keyboard.notify_keyval(t(), Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
+        await wait(50);
+        keyboard.notify_keyval(t(), keyval, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(t(), keyval, Clutter.KeyState.RELEASED);
+        await wait(50);
+        keyboard.notify_keyval(t(), Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+        await wait(1200);
+    };
+    const editorLeft = () => placed(editor, left);
+    const wasLeft = editorLeft();
+    await key(wasLeft ? Clutter.KEY_Right : Clutter.KEY_Left);
+    lines.push(`Super+arrow: the editor swapped with the calculator (${wasLeft} → ${editorLeft()}): ${editorLeft() !== wasLeft && sideBySide()}`);
+    out();
+
+    // Drag onto the other window: swapped back
+    const other = editorLeft() ? right : left;
+    let target = null;
+    await dragWindow(tiling, editor, other.x + other.width / 2, other.y + other.height / 2, move, pointer, {
+        beforeRelease: async () => {
+            target = tiling._preview.rect && {...tiling._preview.rect};
+            await shoot('autotile-drag');
+        },
+    });
+    lines.push(`dragged onto the calculator: preview on it (${target && fmt(target)}), swapped (${editorLeft()}): ` +
+        `${Boolean(target) && closeTo(target.x, other.x) && editorLeft() === (other === left) && sideBySide()}`);
+    out();
+
+    // Resizing the left window moves the split line, and it stays there
+    const leftWin = editorLeft() ? editor : calc;
+    const rightWin = leftWin === editor ? calc : editor;
+    const start = leftWin.get_frame_rect();
+    move(start.x + start.width + 4, start.y + Math.round(start.height / 2));
+    await wait(400);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(150);
+    for (let i = 1; i <= 20; i++) {
+        move(start.x + start.width + 4 + i * 5, start.y + Math.round(start.height / 2));
+        await wait(40);
+    }
+    await wait(400);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(1200);
+    tiling.auto.relayout();
+    await wait(1200);
+    const grown = leftWin.get_frame_rect();
+    const pushed = rightWin.get_frame_rect();
+    lines.push(`resized: the split line moved (${start.width} → ${grown.width}) and stays after a new layout, the neighbor follows (x ${pushed.x}): ` +
+        `${grown.width > start.width + 50 && closeTo(pushed.x, grown.x + grown.width + gap, 4)}`);
+    out();
+
+    // Super+Y: floating again
+    await key(Clutter.KEY_y);
+    lines.push(`Super+Y: floating (${settings.get_string('tiling-mode')}), icon ${iconName()}: ` +
+        `${settings.get_string('tiling-mode') === 'floating' && !tiling.auto && iconName().includes('floating')}`);
+    settings.reset('tiling-mode');
     out();
 }
 
