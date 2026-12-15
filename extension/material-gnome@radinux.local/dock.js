@@ -567,7 +567,9 @@ export class MaterialDock {
     _syncShape() {
         const radius = this.settings.get_int('dock-radius');
         const padding = this.settings.get_int('dock-padding');
-        this.bar.set_style(`border-radius: ${radius}px; padding: ${padding}px ${padding + 4}px;`);
+        // The same on every side: the launcher and the quick settings chip, round like the dock,
+        // sit as close to its ends as to its top and bottom
+        this.bar.set_style(`border-radius: ${radius}px; padding: ${padding}px;`);
     }
 
     // ----- Quick settings in the dock (idea taken from Dash to Panel) -----

@@ -535,7 +535,7 @@ EXTRA = """
   padding: 6px 8px 8px 8px;
 }
 .material-dock {
-  padding: 6px 10px;
+  padding: 6px;
   background-color: @SC@;
   background-gradient-direction: vertical;
   background-gradient-start: @SC@;
