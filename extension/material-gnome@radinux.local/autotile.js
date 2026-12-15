@@ -13,6 +13,8 @@ import Meta from 'gi://Meta';
 
 
 const MIN_RATIO = 0.15;
+const SETTLE_TIME = 3000000; // µs: a new window that maximizes itself or sets its own size meanwhile is tiled again
+const MAX_RETRIES = 4;       // … at most this many times (a window that keeps refusing its place is left alone)
 const near = (a, b, tolerance = 0.01) => Math.abs(a - b) < tolerance;
 const clampRatio = r => Math.min(Math.max(r, MIN_RATIO), 1 - MIN_RATIO);
 
@@ -72,6 +74,7 @@ export class AutoTiler {
         this._trees = new Map(); // workspace → Map(monitor → tree)
         this._watched = new Set();
         this._pending = new Set(); // created, not shown yet
+        this._fresh = new Map();   // created since auto-tiling is on → when (it opens maximized: unmaximized)
         this._lastFocus = null;
         this._queueId = 0;
         this.dragging = null;
@@ -104,12 +107,14 @@ export class AutoTiler {
             win.disconnectObject(this._owner);
         this._watched.clear();
         this._pending.clear();
+        this._fresh.clear();
         this._trees.clear();
     }
 
     // Placed once it is shown (before, it has no size of its own yet)
     _created(win) {
         this._pending.add(win);
+        this._fresh.set(win, GLib.get_monotonic_time());
         this._watch(win);
         win.connectObject('shown', () => {
             this._pending.delete(win);
@@ -125,15 +130,35 @@ export class AutoTiler {
             'unmanaged', () => {
                 this._watched.delete(win);
                 this._pending.delete(win);
+                this._fresh.delete(win);
                 if (this._lastFocus === win)
                     this._lastFocus = null;
                 this.queue();
             },
             'notify::minimized', () => this.queue(),
             'workspace-changed', () => this.queue(),
-            'notify::maximized-horizontally', () => this.queue(),
+            'notify::maximized-horizontally', () => {
+                // Apps that remember they were maximized open maximized: tiled all the same
+                if (this._isFresh(win) && win.get_maximize_flags())
+                    win.unmaximize();
+                this.queue();
+            },
             'notify::fullscreen', () => this.queue(),
+            'size-changed', () => {
+                if (this._isFresh(win))
+                    this.queue();
+            },
             this._owner);
+    }
+
+    _isFresh(win) {
+        const since = this._fresh.get(win);
+        if (since === undefined)
+            return false;
+        if (GLib.get_monotonic_time() - since < SETTLE_TIME)
+            return true;
+        this._fresh.delete(win);
+        return false;
     }
 
     eligible(win) {
@@ -241,11 +266,25 @@ export class AutoTiler {
         for (const [, monitors] of this._trees) {
             for (const [monitor, tree] of monitors) {
                 for (const [win, zone] of layout(tree)) {
-                    if (win === this.dragging || win.get_maximize_flags() || win.is_fullscreen())
+                    if (win === this.dragging || win.is_fullscreen())
                         continue;
+                    if (win.get_maximize_flags()) {
+                        if (!this._isFresh(win))
+                            continue;
+                        win.unmaximize();
+                    }
+                    // Already there (its size too: some apps set their own just after opening)
                     const state = this._tiling.state(win);
-                    if (state && state.monitor === monitor && state.zone.every((v, i) => near(v, zone[i], 0.001)))
+                    const same = state && state.monitor === monitor && state.zone.every((v, i) => near(v, zone[i], 0.001));
+                    const frame = win.get_frame_rect();
+                    const there = same && state.rect && Math.abs(frame.width - state.rect.width) <= 8 &&
+                        Math.abs(frame.height - state.rect.height) <= 8;
+                    if (there || (same && !this._isFresh(win)))
                         continue;
+                    if (same && (win._materialAutoRetries = (win._materialAutoRetries ?? 0) + 1) > MAX_RETRIES)
+                        continue;
+                    if (!same)
+                        win._materialAutoRetries = 0;
                     this._tiling.tile(win, zone, monitor, {fill: true});
                 }
             }

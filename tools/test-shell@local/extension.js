@@ -1129,6 +1129,38 @@ async function testAutoTiling(ext, move, pointer) {
     lines.push(`closed: the editor gets its half back: ${sideBySide()}`);
     out();
 
+    // New windows that do not wait for their place: one opens maximized (an app remembering it),
+    // one sets its own size just after opening
+    const openNew = async meddle => {
+        const id = global.display.connect('window-created', (display, win) => {
+            global.display.disconnect(id);
+            win.connectObject('shown', () => {
+                win.disconnectObject(meddle);
+                meddle(win);
+            }, meddle);
+        });
+        app.open_new_window(-1);
+        await wait(3500);
+        return app.get_windows().find(w => w !== editor);
+    };
+    for (const [what, meddle] of [
+        ['opened maximized', win => win.maximize()],
+        ['set its own size after opening', win => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            win.move_resize_frame(true, 200, 150, 900, 600);
+            return GLib.SOURCE_REMOVE;
+        })],
+    ]) {
+        const win = await openNew(meddle);
+        const zone = win && tiling.auto.zones(ws, monitor).get(win);
+        lines.push(`new window ${what}: tiled (${win && fmt(win.get_frame_rect())}, maximized ${Boolean(win?.get_maximize_flags())}): ` +
+            `${Boolean(zone) && !win.get_maximize_flags() && placed(win, zr(zone))}`);
+        await shoot(`autotile-new-${what.split(' ')[0]}`);
+        win?.delete(global.get_current_time());
+        await wait(1500);
+    }
+    lines.push(`both closed: side by side again: ${sideBySide()}`);
+    out();
+
     // Minimized: the other one fills the screen (with the gap, not maximized); back: halves again
     editor.minimize();
     await wait(1500);
