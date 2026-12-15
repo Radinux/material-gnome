@@ -780,6 +780,43 @@ async function run() {
                 `thumbnails clone the window surfaces (application blur ${Boolean(appBlur)}, window actor [${children}], sources [${sources}]): ` +
                 `${clones.length > 0 && sources.every(n => n.startsWith('MetaSurface'))}\n`);
         }
+        // Right click on the dock's background: the menu (settings, Extensions app) opens above it;
+        // on an icon, the icon's own menu instead
+        if (dock) {
+            const [bx, by] = dock.bar.get_transformed_position();
+            const [bw, bh] = dock.bar.get_transformed_size();
+            const rightClick = async (x, y) => {
+                move(x, y);
+                await wait(400);
+                pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_SECONDARY, Clutter.ButtonState.PRESSED);
+                await wait(50);
+                pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_SECONDARY, Clutter.ButtonState.RELEASED);
+                await wait(600);
+            };
+            // Background: between the launcher and the first icon
+            const first = dock.icons()[0];
+            const [fx] = first.get_transformed_position();
+            await rightClick(Math.round((bx + 60 + fx) / 2), Math.round(by + bh / 2));
+            const menu = dock._menu;
+            const opened = menu.isOpen;
+            const [, my] = menu.actor.get_transformed_position();
+            const above = my + menu.actor.height <= by + 1;
+            const labels = menu._getMenuItems().filter(i => i.visible).map(i => i.label.text);
+            await shoot('dock-menu');
+            menu.close(false);
+            await wait(300);
+            // An icon: its own menu, not ours
+            const [ix2, iy2] = first.get_transformed_position();
+            await rightClick(ix2 + first.width / 2, iy2 + first.height / 2);
+            const iconMenu = Boolean(first._menu?.isOpen) && !menu.isOpen;
+            first._menu?.close(false);
+            await wait(300);
+            move(100, 400);
+            await wait(300);
+            GLib.file_set_contents(`${OUT}/hover.txt`, GLib.file_get_contents(`${OUT}/hover.txt`)[1].toString() +
+                `right click on the dock: menu open (${opened}) above the dock (${above}), items [${labels}]: ${opened && above && labels.length >= 1}\n` +
+                `right click on an icon: the icon's menu, not the dock's: ${iconMenu}\n`);
+        }
         // Long title (Text Editor): the bubble keeps the thumbnail width
         const editor = dock?.icons().find(i => i.app.get_id() === APPS[1]);
         if (editor) {

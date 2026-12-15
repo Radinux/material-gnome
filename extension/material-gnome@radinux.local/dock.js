@@ -16,6 +16,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 
 const PREVIEW_WIDTH = 224;
@@ -29,6 +31,8 @@ const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
 const SLIDE_TIME = 200;    // ms of the show and hide animation
 const ARCMENU_UUID = 'arcmenu@arcmenu.com';
 const ARCMENU_BUTTON_KEYS = ['menu-button', 'position-in-panel', 'multi-monitor', 'dash-to-panel-standalone'];
+// GNOME's Extensions app, or Extension Manager (Flathub)
+const EXTENSIONS_APPS = ['org.gnome.Extensions.desktop', 'com.mattjakeman.ExtensionManager.desktop'];
 
 // Windows of an app on the active workspace, most recent first
 function windowsOf(app) {
@@ -381,6 +385,7 @@ export class MaterialDock {
         this.bar.add_child(this._status);
 
         this.previews = new Previews(this);
+        this._buildMenu();
 
         // Drag and drop: the whole dock is the target; an empty slot shows where the icon
         // will land, and the dragged icon disappears from its original place while dragging
@@ -478,8 +483,14 @@ export class MaterialDock {
             'unminimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_UNMINIMIZE), this);
         // OSD and workspace switcher: created on demand in uiGroup
         Main.uiGroup.connectObject('child-added', (_group, actor) => {
+            // Some are destroyed at once (before the later): not to be touched then
+            let destroyed = false;
+            const id = actor.connect('destroy', () => (destroyed = true));
             global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-                this._liftPopup(actor);
+                if (!destroyed) {
+                    actor.disconnect(id);
+                    this._liftPopup(actor);
+                }
                 return GLib.SOURCE_REMOVE;
             });
         }, this);
@@ -490,6 +501,44 @@ export class MaterialDock {
         this._syncQuickSettings();
         this._reposition();
         this._queueOverlap();
+    }
+
+    // Right click on the dock's background (not on an icon): Material GNOME's settings, or the
+    // Extensions app. Opens above the pointer, like the desktop's own menu below it.
+    _buildMenu() {
+        this._menu = new PopupMenu.PopupMenu(Main.layoutManager.dummyCursor, 0.5, St.Side.BOTTOM);
+        this._menu.actor.add_style_class_name('material-dock-menu');
+        this._menu.addAction(_('Material GNOME Settings'),
+            () => Extension.lookupByURL(import.meta.url)?.openPreferences());
+        this._extensionsItem = this._menu.addAction(_('Extensions'), () => this._extensionsApp()?.activate());
+        this._menu.connect('open-state-changed', () => this.updateVisibility());
+        Main.uiGroup.add_child(this._menu.actor);
+        this._menu.actor.hide();
+        this._menuManager = new PopupMenu.PopupMenuManager(this.bar);
+        this._menuManager.addMenu(this._menu);
+        this.bar.connect('button-press-event', (_actor, event) => {
+            const background = [this.actor, this.bar, this._box, this._status];
+            if (event.get_button() !== Clutter.BUTTON_SECONDARY ||
+                !background.includes(global.stage.get_event_actor(event)))
+                return Clutter.EVENT_PROPAGATE;
+            const [x] = event.get_coords();
+            this.openMenu(x);
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _extensionsApp() {
+        const appSystem = Shell.AppSystem.get_default();
+        return EXTENSIONS_APPS.map(id => appSystem.lookup_app(id)).find(app => app) ?? null;
+    }
+
+    // At the pointer's x, just above the bar (like the previews)
+    openMenu(x) {
+        this.previews.close();
+        this._extensionsItem.visible = Boolean(this._extensionsApp());
+        const [, barY] = this.bar.get_transformed_position();
+        Main.layoutManager.setDummyCursorGeometry(x, barY - PREVIEW_GAP, 0, 0);
+        this._menu.open(true);
     }
 
     // Radius and padding from the settings (the rest of the style comes from the theme)
@@ -701,7 +750,7 @@ export class MaterialDock {
 
     _inUse() {
         return this.actor.hover || this._revealZone.hover || this._dragging || this._qsMenuOpen() ||
-            this.previews.actor.visible || this.icons().some(icon => icon._menu?.isOpen) ||
+            this.previews.actor.visible || this._menu.isOpen || this.icons().some(icon => icon._menu?.isOpen) ||
             Boolean(this._arc?.button.arcMenu?.isOpen || this._arc?.button.arcMenuContextMenu?.isOpen);
     }
 
@@ -1255,6 +1304,7 @@ export class MaterialDock {
         this._liftPopups(true);
 
         this.previews.destroy();
+        this._menu.destroy();
         Main.layoutManager.removeChrome(this.actor);
         if (this._revealZone.get_parent())
             Main.layoutManager.removeChrome(this._revealZone);

@@ -5,7 +5,10 @@
 #   ./install.sh --uninstall      uninstall and restore GNOME as it was (-y: no confirmation)
 #   ./install.sh --gdm            also theme the login screen (GDM); asks for the administrator password
 #   ./install.sh --browser        also theme Firefox and Zen (every profile; restart them once)
+#   ./install.sh --gdm --browser  options combine
 #   ./install.sh --help
+#
+# Missing packages are installed with pacman (Arch, CachyOS…; asks for the administrator password).
 #
 # Installed as symbolic links to this repository: editing a file of the repository directly changes
 # the version in use. A file already in place and different is kept as <name>.bak-<date> (restored on
@@ -105,24 +108,44 @@ DEFAULT_WALLPAPER=glass-pill
 
 say() { printf '  %-8s %s\n' "$1" "$2"; }
 ours_gtk4_css() { head -1 "$1" 2>/dev/null | grep -q "Material You for libadwaita\|Material You pour libadwaita"; }
-usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 # ------------------------------------------------------------------ install
 
-check_deps() {
-    local missing=() cmd
-    for cmd in matugen magick python3 git dconf gsettings gresource glib-compile-schemas gnome-extensions systemctl; do
-        command -v "$cmd" >/dev/null || missing+=("$cmd")
+# Command → Arch package
+DEPS=(matugen:matugen magick:imagemagick python3:python git:git dconf:dconf gsettings:glib2 gresource:glib2
+      glib-compile-schemas:glib2 gnome-extensions:gnome-shell systemctl:systemd msgfmt:gettext)
+
+missing_packages() {
+    local dep packages=()
+    for dep in "${DEPS[@]}"; do
+        command -v "${dep%%:*}" >/dev/null || packages+=("${dep#*:}")
     done
-    python3 -I -c 'import gi, cairo; gi.require_version("Rsvg", "2.0")' 2>/dev/null || missing+=("python-gobject python-cairo librsvg")
-    if (( ${#missing[@]} )); then
-        echo "Missing: ${missing[*]}" >&2
-        echo "(packages: matugen, imagemagick, python, python-gobject, python-cairo, librsvg, git, glib2, gnome-shell)" >&2
+    command -v python3 >/dev/null && python3 -I -c 'import gi' 2>/dev/null || packages+=(python-gobject)
+    command -v python3 >/dev/null && python3 -I -c 'import cairo' 2>/dev/null || packages+=(python-cairo)
+    command -v python3 >/dev/null && python3 -I -c 'import gi; gi.require_version("Rsvg", "2.0")' 2>/dev/null ||
+        packages+=(librsvg)
+    [[ -d /usr/share/themes/adw-gtk3 || -d "$HOME/.local/share/themes/adw-gtk3" ]] || packages+=(adw-gtk-theme)
+    (( ${#packages[@]} )) && printf '%s\n' "${packages[@]}" | sort -u
+    return 0
+}
+
+check_deps() {
+    local packages
+    mapfile -t packages < <(missing_packages)
+    (( ${#packages[@]} )) || return 0
+    if ! command -v pacman >/dev/null; then
+        echo "Missing packages: ${packages[*]} (Arch names): install them, then run install.sh again." >&2
         exit 1
     fi
-    if [[ ! -d /usr/share/themes/adw-gtk3 && ! -d "$HOME/.local/share/themes/adw-gtk3" ]]; then
-        say note "adw-gtk3 is not installed: GTK3 apps will keep their base theme"
+    echo "Installing the missing packages: ${packages[*]} (the administrator password is needed)"
+    sudo pacman -S --needed --noconfirm "${packages[@]}"
+    mapfile -t packages < <(missing_packages)
+    if (( ${#packages[@]} )); then
+        echo "Still missing: ${packages[*]}" >&2
+        exit 1
     fi
+    say ok "packages installed"
 }
 
 # Values before the first install (a value that is already Material You counts as "default")
@@ -607,11 +630,26 @@ uninstall() {
     echo "To reinstall: $REPO/install.sh"
 }
 
-case "${1:-}" in
-    "")                           install ;;
-    --uninstall)                  uninstall "${2:-}" ;;
-    --gdm)                        install; install_gdm ;;
-    --browser)                    install; install_browser ;;
-    -h|--help)                    usage ;;
-    *)                            usage >&2; exit 2 ;;
-esac
+# Options combine (./install.sh --gdm --browser); --uninstall takes -y
+do_uninstall=false yes="" gdm=false browser=false
+for arg in "$@"; do
+    case "$arg" in
+        --uninstall)  do_uninstall=true ;;
+        -y|--yes)     yes=-y ;;
+        --gdm)        gdm=true ;;
+        --browser)    browser=true ;;
+        -h|--help)    usage; exit 0 ;;
+        *)            echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    esac
+done
+if $do_uninstall; then
+    if $gdm || $browser; then
+        echo "--uninstall removes everything (login screen and browsers included): no other option with it" >&2
+        exit 2
+    fi
+    uninstall "$yes"
+else
+    install
+    if $gdm; then install_gdm; fi
+    if $browser; then install_browser; fi
+fi

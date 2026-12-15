@@ -38,6 +38,7 @@ cd material-gnome
 ./install.sh --uninstall    # uninstall (-y: no confirmation)
 ./install.sh --gdm          # install, plus the login screen theme (asks for the administrator password)
 ./install.sh --browser      # install, plus Firefox and Zen
+./install.sh --gdm --browser  # options combine
 ```
 
 Log out and back in after the first install: GNOME Shell only loads a new extension at login.
@@ -46,7 +47,9 @@ install.sh also installs [ArcMenu](https://gitlab.com/arcmenu/ArcMenu) from exte
 is missing (GNOME asks for confirmation), for the dock's menu button (see [Dock](#dock)).
 
 Requirements: GNOME 51, `matugen`, `magick` (ImageMagick), `python3` with PyGObject, pycairo and librsvg
-(cursors), `git`, `adw-gtk3` (GTK3 apps), `msgfmt` (gettext, optional: translated extension settings).
+(cursors), `git`, `adw-gtk3` (GTK3 apps), `msgfmt` (gettext: translated extension settings). On Arch and
+its derivatives (CachyOS…), install.sh installs the missing ones with pacman (it asks for the administrator
+password); elsewhere it lists them.
 install.sh downloads Tela-circle and Bibata, each pinned to a reviewed commit. Do not use Dash to Dock at the same time: Material GNOME has its own dock.
 
 The installer replaces the installed files with symbolic links to this repository: edit the repository,
@@ -231,6 +234,8 @@ installs ArcMenu if it is missing, enables it, picks its Chromebook layout, hide
 bar and lets the menu follow its button. An ArcMenu installed this way is removed on uninstall; one that
 was already there is kept.
 
+- Right click on the dock's background: Material GNOME's settings, or the Extensions app (GNOME's, or
+  Extension Manager).
 - Hover an icon: previews of the windows of the active workspace (click to go there, cross to close), or
   the app name if it has none.
 - Click: launches the app or goes to its window; on the app in front, minimizes it (or goes to the next

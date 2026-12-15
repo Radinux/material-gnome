@@ -11,6 +11,12 @@ msgstr ""
 msgid "Never"
 msgstr "Jamais"
 
+msgid "Material GNOME Settings"
+msgstr "Paramètres de Material GNOME"
+
+msgid "Extensions"
+msgstr "Extensions"
+
 msgid "Maximized windows stop above the dock"
 msgstr "Les fenêtres maximisées s’arrêtent au-dessus du dock"
 
