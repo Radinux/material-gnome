@@ -4,7 +4,11 @@
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
 //   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
-// - battery: a simple bar and the percentage in the right island (hidden without a battery).
+// - battery: a simple bar and the percentage in the right island (hidden without a battery);
+// - privacy: a green chip with a camera and/or a microphone while one is in use (start of the
+//   right island; GNOME's own indicators are in the quick settings, which live in the dock).
+import Gvc from 'gi://Gvc';
+import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
@@ -17,16 +21,85 @@ import {loadInterfaceXML} from 'resource:///org/gnome/shell/misc/fileUtils.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
 const DIM_LIGHT = 0.35; // lightening in the light style
 const BATTERY_ROLE = 'materialBattery';
+const PRIVACY_ROLE = 'materialPrivacy';
+// They show the input level without recording: not counted (as in GNOME, status/volume.js)
+const LEVEL_APPS = ['org.gnome.VolumeControl', 'org.PulseAudio.pavucontrol'];
 const shellGettext = Gettext.domain('gnome-shell').gettext;
 const BATTERY_LOW = 15;  // %, discharging: the bar turns to the error color
 // The battery as GNOME's quick settings read it (status/system.js)
 const PowerProxy = Gio.DBusProxy.makeProxyWrapper(loadInterfaceXML('org.freedesktop.UPower.Device'));
+
+// Camera and microphone in use, read like GNOME's indicators: Shell.CameraMonitor for the
+// cameras, the mixer for the microphone (an app recording from a running source; a muted
+// microphone is no privacy concern and does not count)
+const PrivacyIndicator = GObject.registerClass(
+class MaterialPrivacyIndicator extends PanelMenu.Button {
+    _init() {
+        super._init(0.5, 'Privacy', true);
+        this.set({reactive: false, can_focus: false, track_hover: false});
+        this.add_style_class_name('material-privacy');
+        const chip = new St.BoxLayout({style_class: 'material-privacy-chip'});
+        this._camera = new St.Icon({
+            icon_name: 'camera-web-symbolic',
+            style_class: 'material-privacy-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._mic = new St.Icon({
+            icon_name: 'audio-input-microphone-symbolic',
+            style_class: 'material-privacy-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        chip.add_child(this._camera);
+        chip.add_child(this._mic);
+        this.add_child(chip);
+
+        this._cameraMonitor = new Shell.CameraMonitor();
+        this._cameraMonitor.connectObject('notify::cameras-in-use', () => this._sync(), this);
+        this._control = Volume.getMixerControl();
+        this._control.connectObject(
+            'state-changed', () => this._watchSource(),
+            'default-source-changed', () => this._watchSource(),
+            'stream-added', () => this._sync(),
+            'stream-removed', () => this._sync(),
+            'stream-changed', () => this._sync(), this);
+        this._source = null;
+        this._watchSource();
+        this.connect('destroy', () => {
+            this._cameraMonitor.disconnectObject(this);
+            this._control.disconnectObject(this);
+            this._source?.disconnectObject(this);
+            this._source = null;
+        });
+    }
+
+    _watchSource() {
+        this._source?.disconnectObject(this);
+        this._source = this._control.get_state() === Gvc.MixerControlState.READY
+            ? this._control.get_default_source() : null;
+        this._source?.connectObject('notify::is-muted', () => this._sync(), this);
+        this._sync();
+    }
+
+    _micInUse() {
+        if (!this._source || this._source.is_muted)
+            return false;
+        return this._control.get_sources().some(s => s.state === Gvc.MixerStreamState.RUNNING) &&
+            this._control.get_source_outputs().some(o => !LEVEL_APPS.includes(o.get_application_id()));
+    }
+
+    _sync() {
+        this._camera.visible = this._cameraMonitor.cameras_in_use;
+        this._mic.visible = this._micInUse();
+        this.visible = this._camera.visible || this._mic.visible;
+    }
+});
 
 // Battery level as a bar, then the percentage. The bar is drawn (a pill track, the level cut
 // inside it, so a low level stays a slice of the pill): its colors come from the theme, `color`
@@ -185,6 +258,9 @@ export class MaterialPanel {
         const index = qs && qs.get_parent() === right ? right.get_children().indexOf(qs) : -1;
         this._battery = new BatteryBar();
         Main.panel.addToStatusArea(BATTERY_ROLE, this._battery, index, 'right');
+        // Privacy chip: first in the right island
+        this._privacy = new PrivacyIndicator();
+        Main.panel.addToStatusArea(PRIVACY_ROLE, this._privacy, 0, 'right');
 
         // Active workspace dot
         this._indicators = findWorkspaceIndicators(Main.panel.statusArea.activities);
@@ -274,6 +350,8 @@ export class MaterialPanel {
         this._indicators = null;
         this._battery?.destroy();
         this._battery = null;
+        this._privacy?.destroy();
+        this._privacy = null;
         if (this._qsMenu)
             delete this._qsMenu._setDimmed; // back to GNOME's (prototype)
         this._qsMenu = null;

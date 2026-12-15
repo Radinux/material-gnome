@@ -359,6 +359,40 @@ async function testSettings(ext, move) {
     lines.push(`quick settings in the dock: ${dock.bar.contains(qs.container)}`);
     lines.push(`workspace indicator in the left island, visible: ${act.container.get_parent() === Main.panel._leftBox && act.visible}`);
     lines.push(`battery bar last in the right island: ${Main.panel._rightBox.get_last_child() === battery?.container}`);
+    // Privacy chip: hidden while nothing records; with the microphone in use (simulated), a chip
+    // first in the right island, 4 px from its edges
+    {
+        const privacy = Main.panel.statusArea.materialPrivacy;
+        const hidden = privacy && !privacy.visible;
+        let shown = false, first = false, insets = [];
+        if (privacy) {
+            privacy._micInUse = () => true;
+            privacy._sync();
+            await wait(500);
+            await shoot('privacy');
+            const right = Main.panel._rightBox;
+            const chip = privacy.get_first_child();
+            const [rx, ry] = right.get_transformed_position();
+            const [cx, cy] = chip.get_transformed_position();
+            shown = privacy.visible && privacy._mic.visible && !privacy._camera.visible;
+            first = right.get_children().find(c => c.visible && c.width > 0) === privacy.container;
+            insets = [Math.round(cx - rx), Math.round(cy - ry), Math.round(ry + right.height - cy - chip.height)];
+            delete privacy._micInUse;
+            privacy._sync();
+            await wait(300);
+        }
+        lines.push(`privacy chip: hidden at rest (${hidden}), shown for the microphone (${shown}), first in the right island (${first}), insets left/top/bottom ${insets}: ${hidden && shown && first && insets.every(i => i === 4) && !privacy.visible}`);
+        // Clock chip: 4 px from every edge of the center island
+        const center = Main.panel._centerBox;
+        const clock = Main.panel.statusArea.dateMenu?._clockDisplay;
+        if (clock) {
+            const [bx, by] = center.get_transformed_position();
+            const [kx, ky] = clock.get_transformed_position();
+            const clockInsets = [Math.round(kx - bx), Math.round(bx + center.width - kx - clock.width),
+                Math.round(ky - by), Math.round(by + center.height - ky - clock.height)];
+            lines.push(`clock chip insets left/right/top/bottom ${clockInsets}: ${center.get_n_children() !== 1 || clockInsets.every(i => i === 4)}`);
+        }
+    }
     {
         const chip = () => Math.round(qs.get_transformed_size()[1]);
         const h48 = chip();

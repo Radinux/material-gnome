@@ -58,7 +58,8 @@ EXTRA = """
   background-gradient-start: @SC@;
   background-gradient-end: @SC@;
   border-radius: 999px;  /* brought down by St to half of the real height */
-  padding: 0 3px;
+  /* With the chips' 2 px: a chip is 4 px from every edge of its island, ends included */
+  padding: 0 2px;
   transition-duration: 250ms;
 }
 
@@ -71,6 +72,24 @@ EXTRA = """
 #panel.material-attached #panelLeft, #panel.material-attached #panelCenter, #panel.material-attached #panelRight {
   background-color: transparent;
   background-gradient-direction: none;
+}
+
+/* Camera or microphone in use: a green chip at the start of the right island, like Android's
+   privacy chip (the same green in every palette, the color people know) */
+#panel .panel-button.material-privacy {
+  -natural-hpadding: 0;
+  -minimum-hpadding: 0;
+}
+.material-privacy-chip {
+  background-color: @PRIV@;
+  color: @OPRIV@;
+  border-radius: 999px;
+  margin: 4px 2px;
+  padding: 0 10px;
+  spacing: 6px;
+}
+.material-privacy-icon {
+  icon-size: 1.1em;
 }
 
 /* Lock and login screens: no islands */
@@ -120,7 +139,7 @@ EXTRA = """
   background-color: @PC@;
   color: @OPC@;
   box-shadow: none;
-  margin: 4px 1px;
+  margin: 4px 2px;
   border-radius: 999px;
 }
 #panel .panel-button.clock-display:hover .clock, #panel .panel-button.clock-display:focus .clock {
@@ -137,7 +156,7 @@ EXTRA = """
 #panel #panelCenter .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 4px 1px 4px 4px;
+  margin: 4px 2px;
   border-radius: 999px;
   -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
@@ -163,7 +182,7 @@ EXTRA = """
 #panel #panelLeft .panel-button {
   background-color: @SEC@;
   color: @OSEC@;
-  margin: 4px 1px 4px 4px;
+  margin: 4px 2px;
   border-radius: 999px;
   -natural-hpadding: 8px;
   -minimum-hpadding: 6px;
@@ -182,8 +201,8 @@ EXTRA = """
   color: @OS@;
   margin: 0;
   border-width: 0;
-  -natural-hpadding: 1px;
-  -minimum-hpadding: 1px;
+  -natural-hpadding: 2px;
+  -minimum-hpadding: 2px;
 }
 #panel #panelLeft .panel-button.arcmenu-panel-menu:checked {
   background-color: @SEC@;
@@ -1009,6 +1028,9 @@ ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_
          "PC": "primary_container", "OPC": "on_primary_container",
          "SEC": "secondary_container", "OSEC": "on_secondary_container", "ERR": "error"}
 
+# Privacy chip: Google's green (tone 80 on tone 20 in the dark style, tone 40 on white in the light one)
+PRIVACY = {"dark": {"PRIV": "#6dd58c", "OPRIV": "#00391a"}, "light": {"PRIV": "#146c2e", "OPRIV": "#ffffff"}}
+
 def build(variant):
     css = extract(variant)
     css = css.replace("-st-accent-fg-color", color("on_primary", variant)).replace("-st-accent-color", color("primary", variant))
@@ -1017,6 +1039,8 @@ def build(variant):
         css = re.sub(re.escape(hexa) + r"\b", color(role, colors), css, flags=re.I)
     css = re.sub(r"(#panel \{\s*background-color: )#000000;", r"\g<1>" + color("surface", variant) + ";", css)
     extra = EXTRA
+    for key, value in PRIVACY[variant].items():
+        extra = extra.replace("@%s@" % key, value)
     for key, role in ROLES.items():
         extra = extra.replace("@%s@" % key, color(role, variant))
     return ("/* Material You for GNOME Shell (%s) — rebuilt from the installed GNOME default theme */\n"

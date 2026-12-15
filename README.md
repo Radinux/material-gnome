@@ -145,7 +145,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -204,6 +204,9 @@ disables extensions there).
   The workspace indicator is on the left (kept visible even if ArcMenu hides the Activities button). The
   right island ends with the battery: a bar (on_surface, primary while charging, error under 15 %) and
   the percentage on its right, hidden on a computer without a battery. The quick settings are in the dock.
+  While the camera or the microphone is in use, a green chip with their icons opens the right island
+  (like Android's privacy chip; a muted microphone does not count). Chips sit 4 px from every edge of
+  their island, ends included.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
 - **Clock menu and notifications**: same family, Today / Clocks / Weather cards and notifications as
