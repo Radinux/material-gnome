@@ -985,6 +985,36 @@ async function testTiling(ext, move, pointer) {
     lines.push(`top edge (left of the picker): maximized: ${editor.is_maximized()}`);
     out();
 
+    // 5b. A maximized window dragged: the bar leaves the edge and becomes islands again, the tab
+    // follows the island; the picker opens from farther (60 px below the island, beside the picker)
+    let tabPlace = null, wide = null;
+    const pickerWidth = tiling._picker.actor.width;
+    const sideX = Math.round(cx + island.width / 2 + pickerWidth / 2 + 40);
+    await dragWindow(tiling, editor, sideX, 400, move, pointer, {
+        during: async i => {
+            if (i === 15) {
+                await wait(700);
+                const [, iy] = island.get_transformed_position();
+                tabPlace = {tab: tiling._picker._tab.y, island: Math.round(iy + island.height), attached: Main.panel.has_style_class_name('material-attached')};
+                await shoot('tiling-tab-unmaximized');
+            }
+        },
+        beforeRelease: async () => {
+            const [, iy] = island.get_transformed_position();
+            move(sideX, Math.round(iy + island.height + 60));
+            await wait(600);
+            wide = tiling._picker.shown;
+            await shoot('tiling-picker-wide');
+            move(sideX, 400);
+            await wait(400);
+        },
+    });
+    lines.push(`maximized window dragged: the tab under the island (${tabPlace?.tab} = ${tabPlace && tabPlace.island + 6}, bar attached ${tabPlace?.attached}): ` +
+        `${Boolean(tabPlace) && !tabPlace.attached && tabPlace.tab === tabPlace.island + 6}`);
+    lines.push(`picker opens 60 px below the island, beside the picker: ${Boolean(wide)}`);
+    tiling._closeAssist();
+    out();
+
     // 6. Turned off: GNOME's settings come back; on again: taken over again
     settings.set_boolean('tiling-enabled', false);
     await wait(500);

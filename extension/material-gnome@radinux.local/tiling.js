@@ -24,6 +24,8 @@ const EDGE = 16;         // pointer this close to a screen edge: tile
 const INNER_EDGE = 2;    // … to an edge shared with another monitor (just crossing it must not tile)
 const CORNER = 140;      // … this close to a corner, along a side edge: quarter
 const ISLAND_GAP = 6;    // between the center island and the layout picker (the bar's top margin)
+const OPEN_REACH = 72;   // the picker opens with the pointer this far around its tab (below the island)
+const STAY_REACH = 64;   // … and stays open this far around it
 const ANIMATION_TIME = 200;
 const CARD_WIDTH = 64;   // a layout of the picker (its height follows the screen)
 const CARD_GAP = 4;      // around and between the zones of a layout
@@ -261,18 +263,26 @@ class LayoutPicker {
         // Measured hidden: their style (spacing, padding) is only read when shown otherwise
         this.actor.ensure_style();
         this._tab.ensure_style();
+        const [, width] = this.actor.get_preferred_width(-1);
+        const [, pickerHeight] = this.actor.get_preferred_height(width);
+        this.actor.set_size(width, pickerHeight);
+        const [, tabWidth] = this._tab.get_preferred_width(-1);
+        const [, tabHeight] = this._tab.get_preferred_height(tabWidth);
+        this._tab.set_size(tabWidth, tabHeight);
+        this._position();
+    }
+
+    // Under the island, where it is now: it moves during a drag (a maximized window that is
+    // dragged leaves the maximized state, and the bar attached to the edge becomes islands again)
+    _position() {
         const island = Main.panel._centerBox;
         const [ix, iy] = island.get_transformed_position();
         const [iw, ih] = island.get_transformed_size();
         this._top = Math.round(iy + ih);
-        const [, width] = this.actor.get_preferred_width(-1);
-        const [, pickerHeight] = this.actor.get_preferred_height(width);
-        this.actor.set_size(width, pickerHeight);
-        this.actor.set_position(Math.round(ix + iw / 2 - width / 2), this._top + ISLAND_GAP);
-        const [, tabWidth] = this._tab.get_preferred_width(-1);
-        const [, tabHeight] = this._tab.get_preferred_height(tabWidth);
-        this._tab.set_size(tabWidth, tabHeight);
-        this._tab.set_position(Math.round(ix + iw / 2 - tabWidth / 2), this._top + ISLAND_GAP);
+        const center = ix + iw / 2;
+        this.actor.set_position(Math.round(center - this.actor.width / 2), this._top + ISLAND_GAP);
+        this._tab.set_position(Math.round(center - this._tab.width / 2), this._top + ISLAND_GAP);
+        this._clip();
     }
 
     _hiddenY() {
@@ -337,24 +347,45 @@ class LayoutPicker {
     track(x, y) {
         if (!this.active)
             return null;
+        this._position();
         const {x: left, y: top, width, height} = this.actor;
         const inside = this.shown
-            ? x >= left - 24 && x <= left + width + 24 && y <= top + height + 24
-            : x >= left - 16 && x <= left + width + 16 && y <= this._top + EDGE;
+            ? x >= left - STAY_REACH && x <= left + width + STAY_REACH && y <= top + height + STAY_REACH
+            : x >= left - OPEN_REACH && x <= left + width + OPEN_REACH && y <= this._top + ISLAND_GAP + this._tab.height + OPEN_REACH;
         if (inside !== this.shown)
             this._setShown(inside);
-        const hit = inside ? this._zones.find(({widget}) => {
-            const [zx, zy] = widget.get_transformed_position();
-            const [zw, zh] = widget.get_transformed_size();
-            const margin = CARD_GAP / 2 + 1;
-            return x >= zx - margin && x < zx + zw + margin && y >= zy - margin && y < zy + zh + margin;
-        }) : null;
+        const hit = inside ? this._hit(x, y) : null;
         if (hit !== this._hovered) {
             this._hovered?.widget.remove_style_pseudo_class('checked');
             hit?.widget.add_style_pseudo_class('checked');
             this._hovered = hit ?? null;
         }
         return hit?.zone ?? null;
+    }
+
+    // The layout under the pointer (its gaps and the picker's padding included), and in it the
+    // nearest zone: no dead spot between zones
+    _hit(x, y) {
+        const [, pickerY] = this.actor.get_transformed_position();
+        const card = this.actor.get_children().find(c => {
+            const [cx] = c.get_transformed_position();
+            const half = 4;
+            return x >= cx - half && x < cx + c.width + half && y >= pickerY && y < pickerY + this.actor.height;
+        });
+        if (!card)
+            return null;
+        let best = null, bestDistance = Infinity;
+        for (const zone of this._zones.filter(z => z.card === card)) {
+            const [zx, zy] = zone.widget.get_transformed_position();
+            const dx = Math.max(zx - x, 0, x - (zx + zone.widget.width));
+            const dy = Math.max(zy - y, 0, y - (zy + zone.widget.height));
+            const distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                best = zone;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 
     end() {
