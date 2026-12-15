@@ -24,11 +24,11 @@ const EDGE = 16;         // pointer this close to a screen edge: tile
 const INNER_EDGE = 2;    // … to an edge shared with another monitor (just crossing it must not tile)
 const CORNER = 140;      // … this close to a corner, along a side edge: quarter
 const ISLAND_GAP = 6;    // between the center island and the layout picker (the bar's top margin)
-const OPEN_REACH = 72;   // the picker opens with the pointer this far around its tab (below the island)
-const STAY_REACH = 64;   // … and stays open this far around it
+const OPEN_REACH = 24;   // the picker opens with the pointer on its tab, or this close to it
+const STAY_REACH = 24;   // … and stays open this far around it
 const ANIMATION_TIME = 200;
-const CARD_WIDTH = 64;   // a layout of the picker (its height follows the screen)
-const CARD_GAP = 4;      // around and between the zones of a layout
+const CARD_WIDTH = 96;   // a layout of the picker (its height follows the screen)
+const CARD_GAP = 6;      // around and between the zones of a layout
 const THUMB_MIN = 150;   // snap assist thumbnails
 const THUMB_MAX = 240;
 const FULL = [0, 0, 1, 1];
@@ -351,7 +351,8 @@ class LayoutPicker {
         const {x: left, y: top, width, height} = this.actor;
         const inside = this.shown
             ? x >= left - STAY_REACH && x <= left + width + STAY_REACH && y <= top + height + STAY_REACH
-            : x >= left - OPEN_REACH && x <= left + width + OPEN_REACH && y <= this._top + ISLAND_GAP + this._tab.height + OPEN_REACH;
+            : x >= this._tab.x - OPEN_REACH && x <= this._tab.x + this._tab.width + OPEN_REACH &&
+              y <= this._top + ISLAND_GAP + this._tab.height + OPEN_REACH;
         if (inside !== this.shown)
             this._setShown(inside);
         const hit = inside ? this._hit(x, y) : null;
@@ -369,7 +370,7 @@ class LayoutPicker {
         const [, pickerY] = this.actor.get_transformed_position();
         const card = this.actor.get_children().find(c => {
             const [cx] = c.get_transformed_position();
-            const half = 4;
+            const half = 5;
             return x >= cx - half && x < cx + c.width + half && y >= pickerY && y < pickerY + this.actor.height;
         });
         if (!card)

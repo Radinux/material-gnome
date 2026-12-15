@@ -986,8 +986,8 @@ async function testTiling(ext, move, pointer) {
     out();
 
     // 5b. A maximized window dragged: the bar leaves the edge and becomes islands again, the tab
-    // follows the island; the picker opens from farther (60 px below the island, beside the picker)
-    let tabPlace = null, wide = null;
+    // follows the island; the picker opens on the tab, not 60 px below the island beside the picker
+    let tabPlace = null, wide = null, onTab = null;
     const pickerWidth = tiling._picker.actor.width;
     const sideX = Math.round(cx + island.width / 2 + pickerWidth / 2 + 40);
     await dragWindow(tiling, editor, sideX, 400, move, pointer, {
@@ -1004,14 +1004,19 @@ async function testTiling(ext, move, pointer) {
             move(sideX, Math.round(iy + island.height + 60));
             await wait(600);
             wide = tiling._picker.shown;
-            await shoot('tiling-picker-wide');
+            const tab = tiling._picker._tab;
+            move(Math.round(tab.x + tab.width / 2), Math.round(tab.y + tab.height / 2));
+            await wait(600);
+            onTab = {shown: tiling._picker.shown, width: tab.width, height: tab.height};
+            await shoot('tiling-picker-tab');
             move(sideX, 400);
-            await wait(400);
+            await wait(600);
         },
     });
     lines.push(`maximized window dragged: the tab under the island (${tabPlace?.tab} = ${tabPlace && tabPlace.island + 6}, bar attached ${tabPlace?.attached}): ` +
         `${Boolean(tabPlace) && !tabPlace.attached && tabPlace.tab === tabPlace.island + 6}`);
-    lines.push(`picker opens 60 px below the island, beside the picker: ${Boolean(wide)}`);
+    lines.push(`picker stays in 60 px below the island beside it (${wide}), opens on the tab (${onTab?.shown}), tab ${onTab?.width}x${onTab?.height}: ` +
+        `${wide === false && Boolean(onTab?.shown) && onTab.width >= 120 && onTab.height >= 26}`);
     tiling._closeAssist();
     out();
 

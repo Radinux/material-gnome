@@ -275,7 +275,7 @@ Window tiling in the island design, in the spirit of Tiling Assistant (`tiling.j
 
 - drag a window to a side edge: half; near a corner: quarter; to the top edge: maximized. Where it will
   land is previewed as a see-through island outlined in the primary color;
-- while a window is dragged, a small tab comes out under the center island of the top bar; bring the
+- while a window is dragged, a tab comes out under the center island of the top bar; bring the
   window there and a layout picker slides out from under the island (halves, thirds, 2/3 + 1/3,
   quarters, top/bottom, full screen): the zone under the pointer is highlighted and previewed;
 - after a tile, the free space offers the other windows of the workspace (thumbnails): the one clicked

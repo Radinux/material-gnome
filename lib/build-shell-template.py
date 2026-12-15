@@ -731,35 +731,35 @@ EXTRA = """
   border: 2px solid @P@;
   border-radius: 16px;
 }
-/* Small tab under the center island while a window is dragged: the layout picker is there */
+/* Tab under the center island while a window is dragged: the layout picker is there */
 .material-layout-tab {
   background-color: @SC@;
   border-radius: 999px;
-  padding: 6px 16px;
+  padding: 11px 44px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 .material-layout-tab-grip {
-  width: 24px;
-  height: 4px;
-  border-radius: 2px;
+  width: 40px;
+  height: 6px;
+  border-radius: 3px;
   background-color: @OSV@;
 }
 /* Layout picker: an island that slides out from under the center island. Concentric corners:
-   picker 18 = layout 10 + padding 8, layout 10 = zone 6 + gap 4 (gap set by tiling.js) */
+   picker 24 = layout 14 + padding 10, layout 14 = zone 8 + gap 6 (gap set by tiling.js) */
 .material-layout-picker {
   background-color: @SC@;
-  border-radius: 18px;
-  padding: 8px;
-  spacing: 8px;
+  border-radius: 24px;
+  padding: 10px;
+  spacing: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 .material-layout {
   background-color: @SCHG@;
-  border-radius: 10px;
+  border-radius: 14px;
 }
 .material-layout-zone {
   background-color: @SEC@;
-  border-radius: 6px;
+  border-radius: 8px;
   transition-duration: 100ms;
 }
 .material-layout-zone:checked {
