@@ -691,6 +691,11 @@ export class MaterialTiling {
         return this._auto;
     }
 
+    // A window is being dragged or resized by the user
+    get grabbing() {
+        return Boolean(this._drag || this._resize);
+    }
+
     get indicator() {
         return this._indicator;
     }

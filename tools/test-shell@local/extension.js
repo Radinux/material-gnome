@@ -1140,7 +1140,7 @@ async function testAutoTiling(ext, move, pointer) {
             }, meddle);
         });
         app.open_new_window(-1);
-        await wait(3500);
+        await wait(8000);
         return app.get_windows().find(w => w !== editor);
     };
     for (const [what, meddle] of [
@@ -1149,12 +1149,17 @@ async function testAutoTiling(ext, move, pointer) {
             win.move_resize_frame(true, 200, 150, 900, 600);
             return GLib.SOURCE_REMOVE;
         })],
+        // Slow apps (OnlyOffice) set their saved geometry seconds after opening
+        ['set its own size 4.5 s after showing', win => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 4500, () => {
+            win.move_resize_frame(true, 200, 150, 900, 600);
+            return GLib.SOURCE_REMOVE;
+        })],
     ]) {
         const win = await openNew(meddle);
         const zone = win && tiling.auto.zones(ws, monitor).get(win);
         lines.push(`new window ${what}: tiled (${win && fmt(win.get_frame_rect())}, maximized ${Boolean(win?.get_maximize_flags())}): ` +
             `${Boolean(zone) && !win.get_maximize_flags() && placed(win, zr(zone))}`);
-        await shoot(`autotile-new-${what.split(' ')[0]}`);
+        await shoot(`autotile-new-${what.split(' ').slice(0, 2).join('-')}`);
         win?.delete(global.get_current_time());
         await wait(1500);
     }

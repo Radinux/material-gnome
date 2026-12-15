@@ -13,8 +13,9 @@ import Meta from 'gi://Meta';
 
 
 const MIN_RATIO = 0.15;
-const SETTLE_TIME = 3000000; // µs: a new window that maximizes itself or sets its own size meanwhile is tiled again
-const MAX_RETRIES = 4;       // … at most this many times (a window that keeps refusing its place is left alone)
+const SETTLE_TIME = 3000000; // µs: a new window that maximizes itself meanwhile (it remembered being maximized) is tiled
+const IN_FLIGHT = 1000000;   // µs: a window just sent to its place may not be there yet
+const MAX_RETRIES = 4;       // a window that keeps refusing its place (minimum size) is left alone after this many tries
 const near = (a, b, tolerance = 0.01) => Math.abs(a - b) < tolerance;
 const clampRatio = r => Math.min(Math.max(r, MIN_RATIO), 1 - MIN_RATIO);
 
@@ -101,6 +102,9 @@ export class AutoTiler {
         if (this._queueId)
             GLib.source_remove(this._queueId);
         this._queueId = 0;
+        if (this._recheckId)
+            GLib.source_remove(this._recheckId);
+        this._recheckId = 0;
         global.display.disconnectObject(this._owner);
         global.workspace_manager.disconnectObject(this._owner);
         for (const win of this._watched)
@@ -144,11 +148,27 @@ export class AutoTiler {
                 this.queue();
             },
             'notify::fullscreen', () => this.queue(),
-            'size-changed', () => {
-                if (this._isFresh(win))
-                    this.queue();
-            },
+            // The app moved or resized itself (some set their own geometry, even seconds after
+            // opening): back to its place. Not while the user drags or resizes windows.
+            'size-changed', () => this._moved(win),
+            'position-changed', () => this._moved(win),
             this._owner);
+    }
+
+    // Looked at again once the windows on their way had the time to get there
+    _recheck() {
+        if (this._recheckId)
+            return;
+        this._recheckId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, IN_FLIGHT / 1000, () => {
+            this._recheckId = 0;
+            this.queue();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _moved(win) {
+        if (win !== this.dragging && !this._tiling.grabbing && this._find(win))
+            this.queue();
     }
 
     _isFresh(win) {
@@ -273,18 +293,26 @@ export class AutoTiler {
                             continue;
                         win.unmaximize();
                     }
-                    // Already there (its size too: some apps set their own just after opening)
-                    const state = this._tiling.state(win);
-                    const same = state && state.monitor === monitor && state.zone.every((v, i) => near(v, zone[i], 0.001));
+                    // Already there, position and size, or on its way
+                    const key = `${monitor} ${zone.map(v => v.toFixed(4)).join(' ')}`;
+                    const rect = this._tiling.zoneRect(zone, win.get_work_area_for_monitor(monitor));
                     const frame = win.get_frame_rect();
-                    const there = same && state.rect && Math.abs(frame.width - state.rect.width) <= 8 &&
-                        Math.abs(frame.height - state.rect.height) <= 8;
-                    if (there || (same && !this._isFresh(win)))
+                    const there = !win.get_maximize_flags() && ['x', 'y', 'width', 'height'].every(k =>
+                        Math.abs(frame[k] - rect[k]) <= 8);
+                    const tries = win._materialAuto?.key === key ? win._materialAuto.tries : 0;
+                    const state = win._materialTile;
+                    if (there) {
+                        win._materialAuto = {key, tries: 0};
+                        if (this._tiling.state(win))
+                            continue;
+                    } else if (tries && state && GLib.get_monotonic_time() - state.time < IN_FLIGHT) {
+                        this._recheck();
                         continue;
-                    if (same && (win._materialAutoRetries = (win._materialAutoRetries ?? 0) + 1) > MAX_RETRIES)
+                    } else if (tries >= MAX_RETRIES) {
                         continue;
-                    if (!same)
-                        win._materialAutoRetries = 0;
+                    } else {
+                        win._materialAuto = {key, tries: tries + 1};
+                    }
                     this._tiling.tile(win, zone, monitor, {fill: true});
                 }
             }
