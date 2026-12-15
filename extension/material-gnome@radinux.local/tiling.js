@@ -24,8 +24,7 @@ const EDGE = 16;         // pointer this close to a screen edge: tile
 const INNER_EDGE = 2;    // … to an edge shared with another monitor (just crossing it must not tile)
 const CORNER = 140;      // … this close to a corner, along a side edge: quarter
 const ISLAND_GAP = 6;    // between the center island and the layout picker (the bar's top margin)
-const OPEN_REACH = 24;   // the picker opens with the pointer on its tab, or this close to it
-const STAY_REACH = 24;   // … and stays open this far around it
+const STAY_REACH = 24;   // the picker (opened by the pointer on its tab) stays open this far around it
 const ANIMATION_TIME = 200;
 const CARD_WIDTH = 96;   // a layout of the picker (its height follows the screen)
 const CARD_GAP = 6;      // around and between the zones of a layout
@@ -351,8 +350,8 @@ class LayoutPicker {
         const {x: left, y: top, width, height} = this.actor;
         const inside = this.shown
             ? x >= left - STAY_REACH && x <= left + width + STAY_REACH && y <= top + height + STAY_REACH
-            : x >= this._tab.x - OPEN_REACH && x <= this._tab.x + this._tab.width + OPEN_REACH &&
-              y <= this._top + ISLAND_GAP + this._tab.height + OPEN_REACH;
+            : x >= this._tab.x && x < this._tab.x + this._tab.width &&
+              y >= this._top + ISLAND_GAP && y < this._top + ISLAND_GAP + this._tab.height;
         if (inside !== this.shown)
             this._setShown(inside);
         const hit = inside ? this._hit(x, y) : null;

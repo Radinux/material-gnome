@@ -987,7 +987,7 @@ async function testTiling(ext, move, pointer) {
 
     // 5b. A maximized window dragged: the bar leaves the edge and becomes islands again, the tab
     // follows the island; the picker opens on the tab, not 60 px below the island beside the picker
-    let tabPlace = null, wide = null, onTab = null;
+    let tabPlace = null, wide = null, onTab = null, besideTab = null;
     const pickerWidth = tiling._picker.actor.width;
     const sideX = Math.round(cx + island.width / 2 + pickerWidth / 2 + 40);
     await dragWindow(tiling, editor, sideX, 400, move, pointer, {
@@ -1005,6 +1005,10 @@ async function testTiling(ext, move, pointer) {
             await wait(600);
             wide = tiling._picker.shown;
             const tab = tiling._picker._tab;
+            // Just above the tab (on the island): still in
+            move(Math.round(tab.x + tab.width / 2), tab.y - 4);
+            await wait(600);
+            besideTab = tiling._picker.shown;
             move(Math.round(tab.x + tab.width / 2), Math.round(tab.y + tab.height / 2));
             await wait(600);
             onTab = {shown: tiling._picker.shown, width: tab.width, height: tab.height};
@@ -1015,8 +1019,8 @@ async function testTiling(ext, move, pointer) {
     });
     lines.push(`maximized window dragged: the tab under the island (${tabPlace?.tab} = ${tabPlace && tabPlace.island + 6}, bar attached ${tabPlace?.attached}): ` +
         `${Boolean(tabPlace) && !tabPlace.attached && tabPlace.tab === tabPlace.island + 6}`);
-    lines.push(`picker stays in 60 px below the island beside it (${wide}), opens on the tab (${onTab?.shown}), tab ${onTab?.width}x${onTab?.height}: ` +
-        `${wide === false && Boolean(onTab?.shown) && onTab.width >= 120 && onTab.height >= 26}`);
+    lines.push(`picker stays in 60 px below the island beside it (${wide}) and 4 px above the tab (${besideTab}), opens on the tab (${onTab?.shown}), tab ${onTab?.width}x${onTab?.height}: ` +
+        `${wide === false && besideTab === false && Boolean(onTab?.shown) && onTab.width >= 120 && onTab.height >= 26}`);
     tiling._closeAssist();
     out();
 
