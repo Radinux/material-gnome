@@ -5,7 +5,8 @@ Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the 
 to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis terminal, to
 ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
 floating top bar islands with a battery bar, a ChromeOS-style floating dock (quick settings and ArcMenu in
-it) and an Alt+Tab switcher with large window previews.
+it), an Alt+Tab switcher with large window previews and window tiling with a layout picker that slides
+out from under the center island.
 
 ## Screenshots
 
@@ -145,7 +146,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab); settings in three tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -268,6 +269,29 @@ large thumbnails cropped to the window, app icon and title, selected card in sec
 only if `org.gnome.shell.window-switcher current-workspace-only`. Settings: enabled (otherwise GNOME's
 app switcher comes back), corner radius, padding.
 
+## Tiling
+
+Window tiling in the island design, in the spirit of Tiling Assistant (`tiling.js`):
+
+- drag a window to a side edge: half; near a corner: quarter; to the top edge: maximized. Where it will
+  land is previewed as a see-through island outlined in the primary color;
+- while a window is dragged, a small tab comes out under the center island of the top bar; bring the
+  window there and a layout picker slides out from under the island (halves, thirds, 2/3 + 1/3,
+  quarters, top/bottom, full screen): the zone under the pointer is highlighted and previewed;
+- after a tile, the free space offers the other windows of the workspace (thumbnails): the one clicked
+  fills it, and so on. Escape or a click elsewhere closes it;
+- tiled windows keep an 8 px gap around and between them (the islands' margin: they line up with the top
+  bar and the dock), resize together (the neighbors follow the dragged edge), and get their own size back
+  when dragged away, under the pointer at the same place;
+- Super+Left/Right: half (from the other half, back to its own size; from the edge, to the next monitor;
+  thirds and quarters move one step); Super+Up: maximize, or the top half of a tiled column; Super+Down:
+  own size back, bottom half, or minimize; Super+numpad: halves, quarters (1 3 7 9), maximize (5).
+
+While tiling is on, GNOME's own edge tiling and its Super+arrow shortcuts are turned off; their values are
+given back when it is turned off. Tiling Assistant and this tiling would fight over the same windows:
+while Tiling Assistant is enabled, Material GNOME leaves it the job (the settings say so). Settings:
+enabled, layout picker, fill the free space, gap.
+
 ## Development
 
 GNOME Shell does not reload the code of an extension that is already loaded: after changing
@@ -289,7 +313,8 @@ tools/screenshots.sh                  # README screenshots → docs/screenshots/
 
 `tools/test-shell@local` opens two apps, then with a virtual pointer and keyboard exercises the dock
 (hover, launcher, drag and drop, auto-hide), the top bar and battery bar, quick settings, menus, OSD,
-Alt+Tab and the theme lifecycle (light/dark switch with both variants kept, palette crossfade).
+Alt+Tab, the theme lifecycle (light/dark switch with both variants kept, palette crossfade) and tiling
+(edges, picker, snap assist, resizing together, shortcuts; `PREVIEW_SHELL_ONLY=tiling` runs only those).
 
 To translate the extension settings: `xgettext --from-code=UTF-8 -L JavaScript -k_ -o po/material-gnome.pot
 extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.

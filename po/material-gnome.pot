@@ -181,3 +181,54 @@ msgstr ""
 #: extension/material-gnome@radinux.local/prefs.js:115
 msgid "Padding"
 msgstr ""
+
+msgid "Tiling"
+msgstr ""
+
+msgid "Drag a window to an edge or a corner of the screen, or to the center island of the top bar to pick a layout"
+msgstr ""
+
+msgid "Tile windows"
+msgstr ""
+
+msgid "Tiling Assistant is enabled"
+msgstr ""
+
+msgid "Material GNOME tiling waits until it is turned off"
+msgstr ""
+
+msgid "Layout picker"
+msgstr ""
+
+msgid "Slides out from under the center island while a window is dragged"
+msgstr ""
+
+msgid "Fill the free space"
+msgstr ""
+
+msgid "After a tile, pick another window for the rest of the screen"
+msgstr ""
+
+msgid "Gap"
+msgstr ""
+
+msgid "In pixels, around and between tiled windows; 8 lines them up with the islands"
+msgstr ""
+
+msgid "Shortcuts"
+msgstr ""
+
+msgid "Left or right half; from the other half, back to its own size"
+msgstr ""
+
+msgid "Maximize, or the top half of a tiled column"
+msgstr ""
+
+msgid "Back to its own size, the bottom half of a tiled column, or minimize"
+msgstr ""
+
+msgid "Super+numpad"
+msgstr ""
+
+msgid "Halves, quarters (1 3 7 9) and maximize (5)"
+msgstr ""

@@ -1,16 +1,18 @@
 // Material GNOME (extension) — companion of the Material You theme.
 // - theme.js    : Material You shell theme, loaded while the extension is enabled (when disabled,
 //                 GNOME's default theme comes back);
-// then three independent parts, each with its own settings page:
+// then four independent parts, each with its own settings page:
 // - panel.js    : top bar (attached bar when a window is maximized, active workspace dot);
 // - dock.js     : floating ChromeOS-shelf-like dock (previews, drag and drop, quick settings);
-// - switcher.js : Alt+Tab with large window thumbnails.
+// - switcher.js : Alt+Tab with large window thumbnails;
+// - tiling.js   : window tiling (edges, layout picker under the center island, Super+arrows).
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {MaterialDock} from './dock.js';
 import {MaterialPanel} from './panel.js';
 import {MaterialSwitcher} from './switcher.js';
 import {MaterialTheme} from './theme.js';
+import {MaterialTiling} from './tiling.js';
 
 export default class MaterialGnomeExtension extends Extension {
     enable() {
@@ -21,6 +23,13 @@ export default class MaterialGnomeExtension extends Extension {
         this._settings.connectObject('changed::dock-enabled', () => this._syncDock(), this);
         this._syncDock();
         this._switcher = new MaterialSwitcher(this._settings);
+        // Newest part: if it fails, the rest of the extension still works
+        try {
+            this._tiling = new MaterialTiling(this._settings);
+        } catch (e) {
+            console.error(`Material GNOME: tiling disabled: ${e}\n${e.stack}`);
+            this._tiling = null;
+        }
     }
 
     // The dock is created and removed live with its setting
@@ -36,6 +45,8 @@ export default class MaterialGnomeExtension extends Extension {
 
     disable() {
         this._settings.disconnectObject(this);
+        this._tiling?.destroy();
+        this._tiling = null;
         this._switcher?.destroy();
         this._switcher = null;
         this._dock?.destroy();

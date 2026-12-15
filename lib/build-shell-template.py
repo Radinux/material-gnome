@@ -723,6 +723,81 @@ EXTRA = """
 .material-dock-preview-name {
   color: @OS@;
 }
+/* ===== Tiling (Material GNOME extension) ===== */
+/* Where the dragged window will land: a see-through island outlined in primary, with the
+   windows' rounding (readable on light and dark wallpapers alike) */
+.material-tile-preview {
+  background-color: st-transparentize(@SC@, 0.45);
+  border: 2px solid @P@;
+  border-radius: 16px;
+}
+/* Small tab under the center island while a window is dragged: the layout picker is there */
+.material-layout-tab {
+  background-color: @SC@;
+  border-radius: 999px;
+  padding: 6px 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.material-layout-tab-grip {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: @OSV@;
+}
+/* Layout picker: an island that slides out from under the center island. Concentric corners:
+   picker 18 = layout 10 + padding 8, layout 10 = zone 6 + gap 4 (gap set by tiling.js) */
+.material-layout-picker {
+  background-color: @SC@;
+  border-radius: 18px;
+  padding: 8px;
+  spacing: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.material-layout {
+  background-color: @SCHG@;
+  border-radius: 10px;
+}
+.material-layout-zone {
+  background-color: @SEC@;
+  border-radius: 6px;
+  transition-duration: 100ms;
+}
+.material-layout-zone:checked {
+  background-color: @P@;
+}
+/* Snap assist: the free space, with the other windows to fill it (sizes match tiling.js) */
+.material-snap-assist {
+  background-color: st-transparentize(@SC@, 0.08);
+  border: 2px solid @P@;
+  border-radius: 16px;
+  padding: 16px;
+}
+.material-snap-assist-grid, .material-snap-assist-row {
+  spacing: 8px;
+}
+.material-snap-assist-item {
+  border-radius: 16px;
+  padding: 4px 8px 8px 8px;
+  color: @OS@;
+  transition-duration: 150ms;
+}
+.material-snap-assist-item:hover {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-snap-assist-item:focus {
+  background-color: st-transparentize(@OS@, 0.88);
+}
+.material-snap-assist-item:active {
+  background-color: st-transparentize(@OS@, 0.84);
+}
+.material-snap-assist-header {
+  spacing: 6px;
+  padding-bottom: 6px;
+}
+.material-snap-assist-title {
+  font-size: 0.9em;
+  font-weight: 500;
+}
 /* ===== Dialogs and other surfaces under Blur my Shell =====
    Without these rules, its dark veil (rgba(30,30,33,0.5)) stays behind, including in the light style:
    dark text on a dark background (end session, password…). Translucent surface_container_high tint. */

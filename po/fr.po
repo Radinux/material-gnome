@@ -136,3 +136,54 @@ msgstr "Sinon, le sélecteur d’applications de GNOME"
 
 msgid "Padding"
 msgstr "Marge intérieure"
+
+msgid "Tiling"
+msgstr "Juxtaposition"
+
+msgid "Drag a window to an edge or a corner of the screen, or to the center island of the top bar to pick a layout"
+msgstr "Glissez une fenêtre vers un bord ou un coin de l’écran, ou vers l’îlot central de la barre supérieure pour choisir une disposition"
+
+msgid "Tile windows"
+msgstr "Juxtaposer les fenêtres"
+
+msgid "Tiling Assistant is enabled"
+msgstr "Tiling Assistant est activé"
+
+msgid "Material GNOME tiling waits until it is turned off"
+msgstr "La juxtaposition de Material GNOME attend qu’il soit désactivé"
+
+msgid "Layout picker"
+msgstr "Sélecteur de disposition"
+
+msgid "Slides out from under the center island while a window is dragged"
+msgstr "Sort de sous l’îlot central pendant qu’une fenêtre est déplacée"
+
+msgid "Fill the free space"
+msgstr "Remplir l’espace libre"
+
+msgid "After a tile, pick another window for the rest of the screen"
+msgstr "Après une juxtaposition, choisir une autre fenêtre pour le reste de l’écran"
+
+msgid "Gap"
+msgstr "Espacement"
+
+msgid "In pixels, around and between tiled windows; 8 lines them up with the islands"
+msgstr "En pixels, autour et entre les fenêtres juxtaposées ; 8 les aligne sur les îlots"
+
+msgid "Shortcuts"
+msgstr "Raccourcis"
+
+msgid "Left or right half; from the other half, back to its own size"
+msgstr "Moitié gauche ou droite ; depuis l’autre moitié, retour à sa propre taille"
+
+msgid "Maximize, or the top half of a tiled column"
+msgstr "Maximiser, ou moitié haute d’une colonne juxtaposée"
+
+msgid "Back to its own size, the bottom half of a tiled column, or minimize"
+msgstr "Retour à sa propre taille, moitié basse d’une colonne juxtaposée, ou réduire"
+
+msgid "Super+numpad"
+msgstr "Super+pavé numérique"
+
+msgid "Halves, quarters (1 3 7 9) and maximize (5)"
+msgstr "Moitiés, quarts (1 3 7 9) et maximiser (5)"

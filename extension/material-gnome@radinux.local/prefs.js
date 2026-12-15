@@ -1,9 +1,11 @@
-// Material GNOME settings (dock, top bar, Alt+Tab), in the Extensions app.
+// Material GNOME settings (dock, top bar, Alt+Tab, tiling), in the Extensions app.
 // Strings are translated with gettext (po/, compiled by install.sh).
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+const TILING_ASSISTANT = 'tiling-assistant@leleat-on-github';
 
 // Translated when the window is built (gettext is ready by then)
 const AUTOHIDE = () => [
@@ -41,6 +43,7 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         window.add(this._dockPage(settings));
         window.add(this._panelPage(settings));
         window.add(this._altTabPage(settings));
+        window.add(this._tilingPage(settings));
     }
 
     // ----- Dock -----
@@ -113,6 +116,51 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         const look = group(page, _('Appearance'), null, settings, 'alttab-enabled');
         look.add(spinRow(settings, 'alttab-radius', _('Corner radius'), _('In pixels'), 0, 48, 2));
         look.add(spinRow(settings, 'alttab-padding', _('Padding'), _('In pixels'), 0, 32, 1));
+        return page;
+    }
+
+    // ----- Tiling -----
+    _tilingPage(settings) {
+        const page = new Adw.PreferencesPage({title: _('Tiling'), icon_name: 'view-grid-symbolic'});
+        const main = group(page, null,
+            _('Drag a window to an edge or a corner of the screen, or to the center island of the top bar to pick a layout'),
+            settings);
+        main.add(switchRow(settings, 'tiling-enabled', _('Tile windows')));
+        // Tiling Assistant keeps the job while it is enabled (two tilers would fight)
+        const assistant = new Adw.ActionRow({
+            title: _('Tiling Assistant is enabled'),
+            subtitle: _('Material GNOME tiling waits until it is turned off'),
+        });
+        assistant.add_prefix(new Gtk.Image({icon_name: 'dialog-warning-symbolic'}));
+        const shell = new Gio.Settings({schema_id: 'org.gnome.shell'});
+        const syncAssistant = () => {
+            assistant.visible = shell.get_strv('enabled-extensions').includes(TILING_ASSISTANT) &&
+                !shell.get_strv('disabled-extensions').includes(TILING_ASSISTANT) &&
+                !shell.get_boolean('disable-user-extensions');
+        };
+        shell.connect('changed', syncAssistant);
+        syncAssistant();
+        main.add(assistant);
+
+        const behaviour = group(page, _('Behavior'), null, settings, 'tiling-enabled');
+        behaviour.add(switchRow(settings, 'tiling-layout-picker', _('Layout picker'),
+            _('Slides out from under the center island while a window is dragged')));
+        behaviour.add(switchRow(settings, 'tiling-snap-assist', _('Fill the free space'),
+            _('After a tile, pick another window for the rest of the screen')));
+        behaviour.add(spinRow(settings, 'tiling-gap', _('Gap'),
+            _('In pixels, around and between tiled windows; 8 lines them up with the islands'), 0, 32, 1));
+
+        const keys = group(page, _('Shortcuts'), null, settings, 'tiling-enabled');
+        for (const [accel, what] of [
+            ['Super+← →', _('Left or right half; from the other half, back to its own size')],
+            ['Super+↑', _('Maximize, or the top half of a tiled column')],
+            ['Super+↓', _('Back to its own size, the bottom half of a tiled column, or minimize')],
+            [_('Super+numpad'), _('Halves, quarters (1 3 7 9) and maximize (5)')],
+        ]) {
+            const row = new Adw.ActionRow({title: what});
+            row.add_suffix(new Gtk.Label({label: accel, css_classes: ['dim-label']}));
+            keys.add(row);
+        }
         return page;
     }
 }

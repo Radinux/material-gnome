@@ -737,6 +737,269 @@ async function screenshots(move) {
     }
 }
 
+
+// Tiling: rectangle of a zone (same formula as tiling.js)
+function zoneRect([fx, fy, fw, fh], area, gap) {
+    const px = f => area.x + gap + f * (area.width - gap);
+    const py = f => area.y + gap + f * (area.height - gap);
+    const x = Math.round(px(fx));
+    const y = Math.round(py(fy));
+    return {x, y, width: Math.round(px(fx + fw)) - gap - x, height: Math.round(py(fy + fh)) - gap - y};
+}
+
+const closeTo = (a, b, tolerance = 3) => Math.abs(a - b) <= tolerance;
+const placed = (win, r, size = true) => {
+    const f = win.get_frame_rect();
+    return closeTo(f.x, r.x) && closeTo(f.y, r.y) && (!size || (closeTo(f.width, r.width) && closeTo(f.height, r.height)));
+};
+const fmt = r => `${r.x},${r.y} ${r.width}x${r.height}`;
+
+// Window drags with the virtual pointer: pressed in the title bar (where GTK starts a move), moved
+// in steps like a real mouse. `during(i)` runs at each step, `beforeRelease` just before the drop.
+async function dragWindow(tiling, win, toX, toY, move, pointer, {during = null, beforeRelease = null} = {}) {
+    const time = () => GLib.get_monotonic_time();
+    let started = false, fromX = 0, fromY = 0;
+    for (const at of [0.5, 0.4, 0.62, 0.3]) {
+        const f = win.get_frame_rect();
+        fromX = Math.round(f.x + f.width * at);
+        fromY = f.y + 14;
+        move(fromX, fromY);
+        await wait(300);
+        pointer.notify_button(time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(100);
+        for (let i = 1; i <= 4; i++) {
+            move(fromX + i * 6, fromY + i * 3);
+            await wait(40);
+        }
+        await wait(200);
+        if (tiling._drag) {
+            started = true;
+            break;
+        }
+        pointer.notify_button(time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await wait(400);
+    }
+    if (!started)
+        return false;
+    const steps = 30;
+    const [sx, sy] = global.get_pointer();
+    for (let i = 1; i <= steps; i++) {
+        move(Math.round(sx + (toX - sx) * i / steps), Math.round(sy + (toY - sy) * i / steps));
+        await wait(30);
+        if (during)
+            await during(i);
+    }
+    await wait(500);
+    if (beforeRelease)
+        await beforeRelease();
+    pointer.notify_button(time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(1200);
+    return true;
+}
+
+async function testTiling(ext, move, pointer) {
+    const tiling = ext._tiling;
+    const settings = ext._settings;
+    const lines = [];
+    const out = () => GLib.file_set_contents(`${OUT}/tiling.txt`, lines.join('\n') + '\n');
+    const windows = APPS.map(id => Shell.AppSystem.get_default().lookup_app(id)?.get_windows()[0]);
+    const [calc, editor] = windows;
+    if (!tiling?.active || !calc || !editor) {
+        lines.push(`tiling active (${tiling?.active}) with two windows (${Boolean(calc)}, ${Boolean(editor)}): false`);
+        out();
+        return;
+    }
+    const gap = settings.get_int('tiling-gap');
+    const area = () => editor.get_work_area_for_monitor(editor.get_monitor());
+    const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+    const mutterKeys = new Gio.Settings({schema_id: 'org.gnome.mutter.keybindings'});
+    const wmKeys = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'});
+    lines.push(`GNOME edge tiling off (${mutter.get_boolean('edge-tiling')}), Super+Left free (${mutterKeys.get_strv('toggle-tiled-left')}), Super+Down free, Alt+F5 kept (${wmKeys.get_strv('unmaximize')}): ` +
+        `${!mutter.get_boolean('edge-tiling') && mutterKeys.get_strv('toggle-tiled-left').length === 0 &&
+            JSON.stringify(wmKeys.get_strv('unmaximize')) === '["<Alt>F5"]'}`);
+
+    // 1. Edge: drag to the left edge, preview then left half; the other window is offered for the rest
+    calc.minimize();
+    editor.activate(global.get_current_time());
+    editor.move_resize_frame(true, 400, 200, 700, 500);
+    await wait(800);
+    const own = {width: editor.get_frame_rect().width, height: editor.get_frame_rect().height};
+    let preview = null;
+    const left = zoneRect([0, 0, 0.5, 1], area(), gap);
+    let tab = null;
+    const dragged = await dragWindow(tiling, editor, 3, 450, move, pointer, {
+        during: async i => {
+            if (i === 3) {
+                await wait(400);
+                tab = {visible: tiling._picker._tab.visible && tiling._picker._tab.opacity === 255, shown: tiling._picker.shown};
+                await shoot('tiling-tab');
+            }
+        },
+        beforeRelease: async () => {
+            preview = tiling._preview.rect && {...tiling._preview.rect};
+            await shoot('tiling-preview');
+        },
+    });
+    lines.push(`a window drag starts (title bar): ${dragged}`);
+    lines.push(`while dragging: the tab under the center island, picker still in: ${Boolean(tab?.visible) && !tab.shown}`);
+    lines.push(`left edge: preview ${preview && fmt(preview)} = left half ${fmt(left)}: ${Boolean(preview) && fmt(preview) === fmt(left)}`);
+    lines.push(`left edge: the window is in the left half (${fmt(editor.get_frame_rect())}): ${placed(editor, left)}`);
+    const assist = tiling.assist;
+    const offered = assist?.items.map(i => i._window) ?? [];
+    await shoot('tiling-assist');
+    lines.push(`snap assist opens in the right half with the other window: ${Boolean(assist) && offered.includes(calc)}`);
+    // Pick the calculator with a click
+    const item = assist?.items.find(i => i._window === calc);
+    const right = zoneRect([0.5, 0, 0.5, 1], area(), gap);
+    if (item) {
+        const [ix, iy] = item.get_transformed_position();
+        move(Math.round(ix + item.width / 2), Math.round(iy + item.height / 2));
+        await wait(300);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        await wait(60);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await wait(1200);
+    }
+    lines.push(`picked from the assist: the calculator fills the right half (${fmt(calc.get_frame_rect())} for ${fmt(right)}): ${!calc.minimized && placed(calc, right, false)}`);
+    lines.push(`assist closed afterwards: ${!tiling.assist}`);
+    tiling._closeAssist();
+    out();
+
+    // 2. Resizing together: the editor's right edge pushes the calculator's left edge
+    const startEditor = editor.get_frame_rect();
+    const startCalc = calc.get_frame_rect();
+    const [, , calcMinWidth] = [0, 0, startCalc.width];
+    move(startEditor.x + startEditor.width + 4, startEditor.y + Math.round(startEditor.height / 2));
+    await wait(400);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(150);
+    for (let i = 1; i <= 20; i++) {
+        move(startEditor.x + startEditor.width + 4 - i * 5, startEditor.y + Math.round(startEditor.height / 2));
+        await wait(40);
+    }
+    await wait(400);
+    const resizing = Boolean(tiling._resize);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(1000);
+    const editorNow = editor.get_frame_rect();
+    const calcNow = calc.get_frame_rect();
+    lines.push(`resize together: grab on the editor's right edge (${resizing}), editor ${startEditor.width} → ${editorNow.width}, calculator x ${startCalc.x} → ${calcNow.x} (min width ${calcMinWidth}): ` +
+        `${resizing && editorNow.width < startEditor.width - 50 && closeTo(calcNow.x, editorNow.x + editorNow.width + gap, 4)}`);
+    out();
+
+    // 3. Dragged away: own size back under the pointer, then the picker under the center island
+    let restored = null;
+    let picker = null;
+    const island = Main.panel._centerBox;
+    const [cx, cy] = island.get_transformed_position();
+    const pickerX = Math.round(cx + island.width / 2);
+    const pickerY = Math.round(cy + island.height + 4);
+    const third = zoneRect([1 / 3, 0, 1 / 3, 1], area(), gap);
+    const dragged2 = await dragWindow(tiling, editor, pickerX, pickerY, move, pointer, {
+        during: async i => {
+            if (i === 12) {
+                await wait(400);
+                const f = editor.get_frame_rect();
+                const [px, py] = global.get_pointer();
+                restored = {f, px, py};
+            }
+        },
+        beforeRelease: async () => {
+            // Over the middle zone of the thirds layout
+            const zone = tiling._picker._zones.find(z => z.zone[0] > 0.3 && z.zone[0] < 0.4 && z.zone[2] < 0.34);
+            const [zx, zy] = zone.widget.get_transformed_position();
+            move(Math.round(zx + zone.widget.width / 2), Math.round(zy + zone.widget.height / 2));
+            await wait(600);
+            const cards = tiling._picker.actor.get_children();
+            const [pickerX] = tiling._picker.actor.get_transformed_position();
+            const [lastX] = cards.at(-1).get_transformed_position();
+            picker = {
+                fits: lastX + cards.at(-1).width <= pickerX + tiling._picker.actor.width - 8,
+                shown: tiling._picker.shown,
+                y: tiling._picker.actor.y,
+                bottom: Math.round(cy + island.height),
+                hovered: zone.widget.has_style_pseudo_class('checked'),
+                preview: tiling._preview.rect && {...tiling._preview.rect},
+            };
+            await shoot('tiling-picker');
+        },
+    });
+    lines.push(`dragging a tiled window away: drag (${dragged2}), own size back ${restored && `${restored.f.width}x${restored.f.height}`} (${own.width}x${own.height}), under the pointer (${restored?.px} in ${restored?.f.x}…${restored && restored.f.x + restored.f.width}): ` +
+        `${Boolean(restored) && closeTo(restored.f.width, own.width) && restored.px > restored.f.x && restored.px < restored.f.x + restored.f.width}`);
+    lines.push(`picker: open (${picker?.shown}) below the center island (${picker?.y} = ${picker && picker.bottom + 6}), zone highlighted (${picker?.hovered}), preview ${picker?.preview && fmt(picker.preview)} = middle third ${fmt(third)}: ` +
+        `${Boolean(picker?.shown) && picker.y === picker.bottom + 6 && picker.hovered && Boolean(picker.preview) && fmt(picker.preview) === fmt(third)}`);
+    lines.push(`picker: every layout inside it, with its padding: ${Boolean(picker?.fits)}`);
+    lines.push(`picker: the window lands in the middle third (${fmt(editor.get_frame_rect())}): ${placed(editor, third)}`);
+    lines.push(`picker hidden after the drop: ${!tiling._picker.actor.visible || tiling._picker.actor.translation_y < 0}`);
+    tiling._closeAssist();
+    out();
+
+    // 4. Shortcuts (virtual keyboard), Windows style
+    const seat = global.stage.context.get_backend().get_default_seat();
+    const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const key = async keyval => {
+        const t = () => GLib.get_monotonic_time();
+        keyboard.notify_keyval(t(), Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
+        await wait(50);
+        keyboard.notify_keyval(t(), keyval, Clutter.KeyState.PRESSED);
+        keyboard.notify_keyval(t(), keyval, Clutter.KeyState.RELEASED);
+        await wait(50);
+        keyboard.notify_keyval(t(), Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+        await wait(1100);
+    };
+    editor.activate(global.get_current_time());
+    await wait(300);
+    await key(Clutter.KEY_Right);
+    lines.push(`Super+Right from the middle third: right third: ${placed(editor, zoneRect([2 / 3, 0, 1 / 3, 1], area(), gap))}`);
+    const assistAfterKey = Boolean(tiling.assist);
+    await key(Clutter.KEY_Up);
+    lines.push(`Super+Up (snap assist open: ${assistAfterKey}): its top half: ${placed(editor, zoneRect([2 / 3, 0, 1 / 3, 1 / 2], area(), gap)) && !tiling.assist}`);
+    await key(Clutter.KEY_Down);
+    lines.push(`Super+Down: the full column again: ${placed(editor, zoneRect([2 / 3, 0, 1 / 3, 1], area(), gap))}`);
+    tiling._closeAssist();
+    await key(Clutter.KEY_Left);
+    await key(Clutter.KEY_Left);
+    lines.push(`Super+Left twice: left third: ${placed(editor, zoneRect([0, 0, 1 / 3, 1], area(), gap))}`);
+    tiling._closeAssist();
+    editor.move_resize_frame(true, 400, 200, 700, 500);
+    await wait(800);
+    await key(Clutter.KEY_Left);
+    tiling._closeAssist();
+    await key(Clutter.KEY_Right);
+    const back = editor.get_frame_rect();
+    lines.push(`Super+Left then Super+Right: back to its own size (${back.width}x${back.height}): ${closeTo(back.width, own.width) && closeTo(back.height, own.height)}`);
+    await key(Clutter.KEY_Up);
+    lines.push(`Super+Up: maximized: ${editor.is_maximized()}`);
+    await key(Clutter.KEY_Down);
+    const unmax = editor.get_frame_rect();
+    lines.push(`Super+Down: own size again (${unmax.width}x${unmax.height}): ${!editor.get_maximize_flags() && closeTo(unmax.width, own.width)}`);
+    await key(Clutter.KEY_Up);
+    await key(Clutter.KEY_Left);
+    lines.push(`maximized then Super+Left: left half (${fmt(editor.get_frame_rect())}): ${!editor.get_maximize_flags() && placed(editor, zoneRect([0, 0, 0.5, 1], area(), gap))}`);
+    tiling._closeAssist();
+    tiling._closeAssist();
+    out();
+
+    // 5. Top edge outside the picker: maximized
+    await dragWindow(tiling, editor, 200, 2, move, pointer);
+    lines.push(`top edge (left of the picker): maximized: ${editor.is_maximized()}`);
+    out();
+
+    // 6. Turned off: GNOME's settings come back; on again: taken over again
+    settings.set_boolean('tiling-enabled', false);
+    await wait(500);
+    const restoredSettings = mutter.get_boolean('edge-tiling') && mutterKeys.get_strv('toggle-tiled-left').includes('<Super>Left') &&
+        wmKeys.get_strv('unmaximize').includes('<Super>Down');
+    lines.push(`off: GNOME edge tiling and Super+arrows back (${mutter.get_boolean('edge-tiling')}, ${mutterKeys.get_strv('toggle-tiled-left')}, ${wmKeys.get_strv('unmaximize')}): ${restoredSettings && !tiling.active}`);
+    settings.reset('tiling-enabled');
+    await wait(500);
+    lines.push(`on again: ${tiling.active && !mutter.get_boolean('edge-tiling')}`);
+    if (editor.get_maximize_flags())
+        editor.unmaximize();
+    move(800, 500);
+    out();
+}
+
 async function run() {
     try {
         // Virtual pointer. Absolute motion gets lost without a screen, and large jumps off the
@@ -756,6 +1019,12 @@ async function run() {
         for (const id of APPS)
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
+        // PREVIEW_SHELL_ONLY=tiling: only the tiling checks
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'tiling') {
+            await testTiling(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move, pointer);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         if (GLib.getenv('PREVIEW_SHELL_SCREENSHOTS') === '1') {
             await screenshots(move);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
@@ -933,14 +1202,25 @@ async function run() {
         const ext = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj;
         if (ext?._dock)
             await testSettings(ext, move);
+        // The extension was disabled and enabled again by testSettings: its new instance
+        const fresh = Main.extensionManager.lookup('material-gnome@radinux.local')?.stateObj;
+        if (fresh)
+            await testTiling(fresh, move, pointer);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }
     GLib.file_set_contents(`${OUT}/done`, 'ok');
 }
 
+// Once per shell: disabling Material GNOME (testSettings) makes GNOME disable and enable again
+// the extensions enabled after it, this one included; the checks must not start a second time
+let started = false;
+
 export default class TestShell extends Extension {
     enable() {
+        if (started)
+            return;
+        started = true;
         if (Main.layoutManager._startingUp)
             Main.layoutManager.connect('startup-complete', () => run());
         else

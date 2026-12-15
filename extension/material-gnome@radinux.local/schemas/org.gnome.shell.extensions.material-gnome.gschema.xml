@@ -85,5 +85,73 @@
       <default>true</default>
       <summary>Attach the top bar to the edge when a window is maximized</summary>
     </key>
+    <key name="tiling-enabled" type="b">
+      <default>true</default>
+      <summary>Tile windows</summary>
+      <description>Drag a window to a side edge (half), near a corner (quarter), to the top edge (maximized) or to the center island of the top bar (layout picker); Super+arrows. Off while Tiling Assistant is enabled.</description>
+    </key>
+    <key name="tiling-layout-picker" type="b">
+      <default>true</default>
+      <summary>Layout picker under the center island</summary>
+    </key>
+    <key name="tiling-snap-assist" type="b">
+      <default>true</default>
+      <summary>Offer the other windows for the free space after a tile</summary>
+    </key>
+    <key name="tiling-gap" type="i">
+      <range min="0" max="32"/>
+      <default>8</default>
+      <summary>Gap around and between tiled windows (px)</summary>
+      <description>8 = the islands' margin: tiled windows line up with the top bar and the dock.</description>
+    </key>
+    <key name="tiling-overridden" type="s">
+      <default>''</default>
+      <summary>GNOME settings replaced while tiling is on (internal)</summary>
+      <description>Their own values, given back when tiling stops: Mutter's edge tiling and the Super+arrow shortcuts.</description>
+    </key>
+    <key name="tiling-left" type="as">
+      <default>['&lt;Super&gt;Left', '&lt;Super&gt;KP_4']</default>
+      <summary>Left half (Windows style: from the right half, back to its own size)</summary>
+    </key>
+    <key name="tiling-right" type="as">
+      <default>['&lt;Super&gt;Right', '&lt;Super&gt;KP_6']</default>
+      <summary>Right half (Windows style: from the left half, back to its own size)</summary>
+    </key>
+    <key name="tiling-up" type="as">
+      <default>['&lt;Super&gt;Up']</default>
+      <summary>Maximize, or the top half of a tiled column</summary>
+    </key>
+    <key name="tiling-down" type="as">
+      <default>['&lt;Super&gt;Down']</default>
+      <summary>Back to its own size, the bottom half of a tiled column, or minimize</summary>
+    </key>
+    <key name="tiling-maximize" type="as">
+      <default>['&lt;Super&gt;KP_5']</default>
+      <summary>Maximize or restore</summary>
+    </key>
+    <key name="tiling-top-half" type="as">
+      <default>['&lt;Super&gt;KP_8']</default>
+      <summary>Top half</summary>
+    </key>
+    <key name="tiling-bottom-half" type="as">
+      <default>['&lt;Super&gt;KP_2']</default>
+      <summary>Bottom half</summary>
+    </key>
+    <key name="tiling-top-left" type="as">
+      <default>['&lt;Super&gt;KP_7']</default>
+      <summary>Top left quarter</summary>
+    </key>
+    <key name="tiling-top-right" type="as">
+      <default>['&lt;Super&gt;KP_9']</default>
+      <summary>Top right quarter</summary>
+    </key>
+    <key name="tiling-bottom-left" type="as">
+      <default>['&lt;Super&gt;KP_1']</default>
+      <summary>Bottom left quarter</summary>
+    </key>
+    <key name="tiling-bottom-right" type="as">
+      <default>['&lt;Super&gt;KP_3']</default>
+      <summary>Bottom right quarter</summary>
+    </key>
   </schema>
 </schemalist>
