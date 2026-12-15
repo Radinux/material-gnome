@@ -1262,7 +1262,9 @@ const MPRIS_XML = `<node>
 </node>`;
 
 class FakePlayer {
-    constructor(name, identity, tracks, cover) {
+    // late: takes its bus name first and exports its objects a second later, then only announces
+    // what changes (seen with a Java player: GNOME's own list never shows it)
+    constructor(name, identity, tracks, cover, {late = false} = {}) {
         this.calls = [];
         this.status = 'Playing';
         this.track = 0;
@@ -1276,10 +1278,23 @@ class FakePlayer {
         this._bus = Gio.DBusConnection.new_for_address_sync(
             Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, null),
             Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, null, null);
-        this._root.export(this._bus, '/org/mpris/MediaPlayer2');
-        this._player.export(this._bus, '/org/mpris/MediaPlayer2');
+        const exportObjects = () => {
+            this._root.export(this._bus, '/org/mpris/MediaPlayer2');
+            this._player.export(this._bus, '/org/mpris/MediaPlayer2');
+        };
+        if (!late)
+            exportObjects();
         this._owner = Gio.bus_own_name_on_connection(this._bus, `org.mpris.MediaPlayer2.${name}`,
             Gio.BusNameOwnerFlags.NONE, null, null);
+        if (late) {
+            this.status = 'Paused';
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                exportObjects();
+                this.status = 'Playing';
+                this._changed('PlaybackStatus', 'Metadata');
+                return GLib.SOURCE_REMOVE;
+            });
+        }
     }
 
     get CanRaise() { return false; }
@@ -1416,6 +1431,16 @@ async function testMedia(ext, move, pointer) {
     ind.menu.close(false);
     await wait(400);
     other.close();
+    await wait(1500);
+
+    // A player that exports its objects after taking its name
+    player.Pause();
+    await wait(800);
+    const late = new FakePlayer('materiallate', 'Late Player', [['Late song', 'Late Artist']], '', {late: true});
+    await wait(3000);
+    const known = ind._order.some(p => p.trackTitle === 'Late song');
+    lines.push(`player exporting its objects late: found (${known}), shown as it started playing ("${ind._chipTitle.text}"): ${known && ind.visible && ind._chipTitle.text === 'Late song'}`);
+    late.close();
     await wait(1500);
 
     // Setting off: gone

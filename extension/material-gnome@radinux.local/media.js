@@ -1,29 +1,37 @@
-// Media controls in the center island of the top bar (setting panel-media), with GNOME's own MPRIS
-// player list (ui/mpris.js):
+// Media controls in the center island of the top bar (setting panel-media), for every MPRIS player
+// on the session bus:
 // - a chip after the clock while something plays or is paused: round cover, title, play/pause;
 // - its menu: large cover, title and artist (a click raises the app), progress (seekable when the
 //   player allows it), previous / play-pause / next, and the other players to switch to.
 // The player shown is the last one that started playing (or the one picked in the menu).
+// Players are followed here rather than with GNOME's list (ui/mpris.js), which drops for good a
+// player whose properties it could not read when it appeared (some take their bus name before
+// exporting their objects: a Java player, for one).
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {MprisSource} from 'resource:///org/gnome/shell/ui/mpris.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
+Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
 const ROLE = 'materialMedia';
 const PLAYER_PATH = '/org/mpris/MediaPlayer2';
 const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player';
+const ROOT_IFACE = 'org.mpris.MediaPlayer2';
+const PREFIX = 'org.mpris.MediaPlayer2.';
+const RETRY = 1000; // ms, properties asked again while a player does not answer yet
+const RETRIES = 15;
 const COVER_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'material-gnome', 'covers']);
 const COVER_KEEP = 40; // covers kept in the cache
 const TICK = 1000;     // ms, progress while the menu is open
@@ -38,6 +46,235 @@ function time(us) {
     const m = Math.floor(s / 60) % 60;
     const ss = String(s % 60).padStart(2, '0');
     return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+// One player: its properties (read with GetAll, then kept up to date with PropertiesChanged)
+const Player = GObject.registerClass({
+    Signals: {'changed': {}},
+}, class MaterialMediaPlayer extends GObject.Object {
+    _init(busName, owner) {
+        super._init();
+        this.busName = busName;
+        this._props = {};
+        this._root = {};
+        this._retries = 0;
+        this._retryId = 0;
+        this._cancellable = new Gio.Cancellable();
+        this._signalId = Gio.DBus.session.signal_subscribe(owner, 'org.freedesktop.DBus.Properties',
+            'PropertiesChanged', PLAYER_PATH, null, Gio.DBusSignalFlags.NONE,
+            (connection, sender, path, iface, signal, params) => this._onChanged(...params.deepUnpack()));
+        this._refresh();
+    }
+
+    async _getAll(iface) {
+        const reply = await Gio.DBus.session.call(this.busName, PLAYER_PATH, 'org.freedesktop.DBus.Properties',
+            'GetAll', new GLib.Variant('(s)', [iface]), new GLib.VariantType('(a{sv})'),
+            Gio.DBusCallFlags.NONE, 2000, this._cancellable);
+        return reply.recursiveUnpack()[0];
+    }
+
+    async _refresh() {
+        try {
+            this._props = await this._getAll(PLAYER_IFACE);
+            this._root = await this._getAll(ROOT_IFACE).catch(() => ({}));
+            this._retries = 0;
+            this.emit('changed');
+        } catch (e) {
+            if (this._cancellable.is_cancelled())
+                return;
+            // Not exported yet: asked again
+            if (this._retries++ < RETRIES && !this._retryId) {
+                this._retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RETRY, () => {
+                    this._retryId = 0;
+                    this._refresh();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+        }
+    }
+
+    _onChanged(iface, changed, invalidated) {
+        if (iface === ROOT_IFACE) {
+            for (const [key, value] of Object.entries(changed))
+                this._root[key] = value.recursiveUnpack();
+            return;
+        }
+        if (iface !== PLAYER_IFACE)
+            return;
+        for (const [key, value] of Object.entries(changed))
+            this._props[key] = value.recursiveUnpack();
+        // Invalidated values, or a player first heard of through its changes: everything read again
+        if (invalidated.length || !('CanGoNext' in this._props))
+            this._refresh();
+        this.emit('changed');
+    }
+
+    get _metadata() {
+        return this._props.Metadata ?? {};
+    }
+
+    get status() {
+        return this._props.PlaybackStatus ?? '';
+    }
+
+    get trackTitle() {
+        const title = this._metadata['xesam:title'];
+        return typeof title === 'string' ? title : '';
+    }
+
+    get trackArtists() {
+        const artists = this._metadata['xesam:artist'];
+        if (Array.isArray(artists))
+            return artists.filter(a => typeof a === 'string');
+        return typeof artists === 'string' ? [artists] : [];
+    }
+
+    get trackCoverUrl() {
+        const url = this._metadata['mpris:artUrl'];
+        return typeof url === 'string' ? url : '';
+    }
+
+    get length() {
+        return Number(this._metadata['mpris:length'] ?? 0);
+    }
+
+    get trackId() {
+        const id = this._metadata['mpris:trackid'];
+        return typeof id === 'string' ? id : null;
+    }
+
+    get canGoNext() {
+        return Boolean(this._props.CanGoNext);
+    }
+
+    get canGoPrevious() {
+        return Boolean(this._props.CanGoPrevious);
+    }
+
+    get canSeek() {
+        return Boolean(this._props.CanSeek);
+    }
+
+    get identity() {
+        return typeof this._root.Identity === 'string' ? this._root.Identity : '';
+    }
+
+    get app() {
+        const entry = this._root.DesktopEntry;
+        if (typeof entry !== 'string' || !entry)
+            return null;
+        const apps = Shell.AppSystem.get_default();
+        return apps.lookup_app(`${entry}.desktop`) ?? apps.lookup_desktop_wmclass(entry);
+    }
+
+    _call(method, params = null) {
+        Gio.DBus.session.call(this.busName, PLAYER_PATH, PLAYER_IFACE, method, params, null,
+            Gio.DBusCallFlags.NONE, 2000, null, (connection, result) => {
+                try {
+                    connection.call_finish(result);
+                } catch {}
+            });
+    }
+
+    playPause() {
+        this._call('PlayPause');
+    }
+
+    next() {
+        this._call('Next');
+    }
+
+    previous() {
+        this._call('Previous');
+    }
+
+    setPosition(position) {
+        if (this.trackId)
+            this._call('SetPosition', new GLib.Variant('(ox)', [this.trackId, position]));
+    }
+
+    // The app's own window when it has one (Raise may be refused by focus stealing prevention)
+    raise() {
+        const app = this.app;
+        if (app) {
+            app.activate();
+            return;
+        }
+        Gio.DBus.session.call(this.busName, PLAYER_PATH, ROOT_IFACE, 'Raise', null, null,
+            Gio.DBusCallFlags.NONE, 2000, null, null);
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        if (this._retryId)
+            GLib.source_remove(this._retryId);
+        this._retryId = 0;
+        Gio.DBus.session.signal_unsubscribe(this._signalId);
+    }
+});
+
+// Every org.mpris.MediaPlayer2.* name on the bus
+class Players {
+    constructor(onAdded, onRemoved) {
+        this._players = new Map();
+        this._onAdded = onAdded;
+        this._onRemoved = onRemoved;
+        this._cancellable = new Gio.Cancellable();
+        this._signalId = Gio.DBus.session.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus',
+            'NameOwnerChanged', '/org/freedesktop/DBus', null, Gio.DBusSignalFlags.NONE,
+            (connection, sender, path, iface, signal, params) => {
+                const [name, oldOwner, newOwner] = params.deepUnpack();
+                if (!name.startsWith(PREFIX))
+                    return;
+                if (oldOwner)
+                    this._remove(name);
+                if (newOwner)
+                    this._add(name, newOwner);
+            });
+        this._list();
+    }
+
+    async _list() {
+        try {
+            const [names] = (await Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                'org.freedesktop.DBus', 'ListNames', null, new GLib.VariantType('(as)'),
+                Gio.DBusCallFlags.NONE, -1, this._cancellable)).deepUnpack();
+            for (const name of names.filter(n => n.startsWith(PREFIX))) {
+                const [owner] = (await Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                    'org.freedesktop.DBus', 'GetNameOwner', new GLib.Variant('(s)', [name]),
+                    new GLib.VariantType('(s)'), Gio.DBusCallFlags.NONE, -1, this._cancellable)).deepUnpack();
+                this._add(name, owner);
+            }
+        } catch (e) {
+            if (!this._cancellable.is_cancelled())
+                console.debug(`Material GNOME: media players: ${e.message}`);
+        }
+    }
+
+    _add(name, owner) {
+        if (this._players.has(name))
+            return;
+        const player = new Player(name, owner);
+        this._players.set(name, player);
+        this._onAdded(player);
+    }
+
+    _remove(name) {
+        const player = this._players.get(name);
+        if (!player)
+            return;
+        this._players.delete(name);
+        this._onRemoved(player);
+        player.destroy();
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        Gio.DBus.session.signal_unsubscribe(this._signalId);
+        for (const player of this._players.values())
+            player.destroy();
+        this._players.clear();
+    }
 }
 
 // Covers as local files: St draws a background image with rounded corners (an icon is not clipped)
@@ -231,13 +468,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
 
         this.menu.connect('open-state-changed', (menu, open) => this._tick(open));
 
-        this._source = new MprisSource();
-        this._source.connectObject(
-            'player-added', (source, player) => this._added(player),
-            'player-removed', (source, player) => this._removed(player),
-            this);
-        for (const player of this._source.players)
-            this._added(player);
+        this._source = new Players(player => this._added(player), player => this._removed(player));
         this._sync();
     }
 
@@ -293,7 +524,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._title.text = player.trackTitle;
         this._artist.text = player.trackArtists.join(', ');
         this._appIcon.gicon = player.app?.get_icon() ?? new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
-        this._appName.text = player.app?.get_name() ?? player._mprisProxy?.Identity ?? '';
+        this._appName.text = player.app?.get_name() ?? player.identity;
         this._prev.reactive = Boolean(player.canGoPrevious);
         this._next.reactive = Boolean(player.canGoNext);
         this._syncCover(player);
@@ -334,21 +565,13 @@ class MaterialMediaIndicator extends PanelMenu.Button {
                     icon_size: 18,
                 }),
             });
-            button.accessible_name = player.app?.get_name() ?? '';
+            button.accessible_name = player.app?.get_name() ?? player.identity;
             button.connect('clicked', () => this._pick(player));
             this._players.add_child(button);
         }
     }
 
     // ----- Progress -----
-    _metadata() {
-        const metadata = this._player?._playerProxy?.Metadata ?? {};
-        return {
-            length: Number(unpack(metadata['mpris:length']) ?? 0),
-            trackId: unpack(metadata['mpris:trackid']) ?? null,
-        };
-    }
-
     _tick(open) {
         if (this._tickId)
             GLib.source_remove(this._tickId);
@@ -365,14 +588,13 @@ class MaterialMediaIndicator extends PanelMenu.Button {
     // Position is not announced by the players: asked while the menu is open
     _syncProgress() {
         const player = this._player;
-        const {length} = this._metadata();
+        const length = player?.length ?? 0;
         this._progress.visible = length > 0;
         if (!player || !(length > 0) || !this.menu.isOpen)
             return;
-        // Not in GNOME's interface description, but the proxy has every property the player sent
-        this._slider.reactive = Boolean(player._playerProxy?.get_cached_property('CanSeek')?.deepUnpack());
+        this._slider.reactive = player.canSeek;
         this._length.text = time(length);
-        Gio.DBus.session.call(player._busName, PLAYER_PATH, 'org.freedesktop.DBus.Properties', 'Get',
+        Gio.DBus.session.call(player.busName, PLAYER_PATH, 'org.freedesktop.DBus.Properties', 'Get',
             new GLib.Variant('(ss)', [PLAYER_IFACE, 'Position']), new GLib.VariantType('(v)'),
             Gio.DBusCallFlags.NONE, 1000, null, (connection, result) => {
                 try {
@@ -387,18 +609,12 @@ class MaterialMediaIndicator extends PanelMenu.Button {
 
     _seek(value) {
         const player = this._player;
-        const {length, trackId} = this._metadata();
-        if (!player || !(length > 0) || !trackId)
+        const length = player?.length ?? 0;
+        if (!player || !(length > 0) || !player.trackId)
             return;
         const position = Math.round(value * length);
         this._elapsed.text = time(position);
-        Gio.DBus.session.call(player._busName, PLAYER_PATH, PLAYER_IFACE, 'SetPosition',
-            new GLib.Variant('(ox)', [trackId, position]), null,
-            Gio.DBusCallFlags.NONE, 1000, null, (connection, result) => {
-                try {
-                    connection.call_finish(result);
-                } catch {}
-            });
+        player.setPosition(position);
     }
 
     destroy() {
@@ -406,7 +622,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         for (const player of this._order)
             player.disconnectObject(this);
         this._order = [];
-        this._source.disconnectObject(this);
+        this._source.destroy();
         this._source = null;
         this._covers.destroy();
         super.destroy();

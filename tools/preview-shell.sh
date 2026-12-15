@@ -5,6 +5,7 @@
 # check) go to the given folder or $XDG_RUNTIME_DIR/preview-shell.
 # PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp;
 # PREVIEW_SHELL_SCHEME=dark|light: force the style (default: the session's).
+# PREVIEW_SHELL_ALL=1: with every extension enabled in the session, and their settings.
 # PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -53,6 +54,19 @@ lamp="$HOME/.local/share/gnome-shell/extensions/compiz-alike-magic-lamp-effect@h
 if [[ ${PREVIEW_SHELL_LAMP:-} == 1 && -d $lamp ]]; then
   ln -s "$lamp" "$tmp/data/gnome-shell/extensions/"
   sed -i "s/'test-shell@local'\]/'test-shell@local', 'compiz-alike-magic-lamp-effect@hermes83.github.com']/" "$tmp/config/glib-2.0/settings/keyfile"
+fi
+# PREVIEW_SHELL_ALL=1: the session's extensions (user ones linked, system ones found in /usr/share)
+if [[ ${PREVIEW_SHELL_ALL:-} == 1 ]]; then
+  for ext in "$HOME"/.local/share/gnome-shell/extensions/*; do
+    name=$(basename "$ext")
+    [[ $name == material-gnome@radinux.local || -e "$tmp/data/gnome-shell/extensions/$name" ]] ||
+      ln -s "$ext" "$tmp/data/gnome-shell/extensions/"
+  done
+  enabled=$(gsettings get org.gnome.shell enabled-extensions | sed "s/\]$/, 'test-shell@local']/")
+  sed -i "s|^enabled-extensions=.*|enabled-extensions=$enabled|" "$tmp/config/glib-2.0/settings/keyfile"
+  dconf dump /org/gnome/shell/extensions/ |
+    sed -E 's|^\[/\]$|[org/gnome/shell/extensions]|; s|^\[([^/].*)\]$|[org/gnome/shell/extensions/\1]|' \
+    >> "$tmp/config/glib-2.0/settings/keyfile"
 fi
 
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" \

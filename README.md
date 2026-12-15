@@ -209,7 +209,7 @@ disables extensions there).
   (like Android's privacy chip; a muted microphone does not count). While something plays or is paused,
   a media chip follows the clock in the center island (round cover, title, play/pause); its menu has
   the large cover, artist, a seekable progress bar, previous / play-pause / next and the other players
-  (GNOME's own MPRIS list, no other extension needed; `media.js`, can be turned off). Chips sit 4 px
+  (every MPRIS player on the session bus, no other extension needed; `media.js`, can be turned off). Chips sit 4 px
   from every edge of their island, ends included.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
