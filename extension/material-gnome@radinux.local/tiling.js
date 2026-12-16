@@ -34,6 +34,8 @@ const ANIMATION_TIME = 200;
 const FOLLOW_SLACK = 32; // a window dragged out of its tile: Mutter's own anchor is kept this close to ours
 const CARD_WIDTH = 96;   // a layout of the picker (its height follows the screen)
 const CARD_GAP = 6;      // around and between the zones of a layout
+const ZONE_RADIUS = 8;   // px: a zone's corners at the layout's corners (concentric with it)…
+const ZONE_INNER = 3;    // … and where it meets another zone (nearly square, a connected group)
 const THUMB_MIN = 150;   // snap assist thumbnails
 const THUMB_MAX = 240;
 const FULL = [0, 0, 1, 1];
@@ -243,7 +245,13 @@ class LayoutPicker {
             const card = new St.Widget({style_class: 'material-layout', layout_manager: new Clutter.FixedLayout()});
             this.actor.add_child(card);
             for (const zone of layout) {
-                const widget = new St.Widget({style_class: 'material-layout-zone'});
+                const [x, y, w, h] = zone;
+                const left = x < 0.01, top = y < 0.01, right = x + w > 0.99, bottom = y + h > 0.99;
+                const corner = on => `${on ? ZONE_RADIUS : ZONE_INNER}px`;
+                const widget = new St.Widget({
+                    style_class: 'material-layout-zone',
+                    style: `border-radius: ${corner(top && left)} ${corner(top && right)} ${corner(bottom && right)} ${corner(bottom && left)};`,
+                });
                 card.add_child(widget);
                 this._zones.push({widget, zone, card});
             }

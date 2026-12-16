@@ -288,7 +288,8 @@ Window tiling in the island design, in the spirit of Tiling Assistant (`tiling.j
   land is previewed as a see-through island outlined in the primary color;
 - while a window is dragged, a tab comes out under the center island of the top bar; bring the
   window there and a layout picker slides out from under the island (halves, thirds, 2/3 + 1/3,
-  quarters, top/bottom, full screen): the zone under the pointer is highlighted and previewed;
+  quarters, top/bottom, full screen): the zone under the pointer is highlighted and previewed. Zones
+  are round at the layout's corners and nearly square where they meet, like a connected group;
 - after a tile, the free space offers the other windows of the workspace (thumbnails): the one clicked
   fills it, and so on. Escape or a click elsewhere closes it;
 - tiled windows keep an 8 px gap around and between them (the islands' margin: they line up with the top
