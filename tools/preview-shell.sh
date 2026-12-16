@@ -6,7 +6,7 @@
 # PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp;
 # PREVIEW_SHELL_SCHEME=dark|light: force the style (default: the session's).
 # PREVIEW_SHELL_ALL=1: with every extension enabled in the session, and their settings.
-# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt.
+# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt; =dock: dockfit.txt.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$XDG_RUNTIME_DIR/preview-shell}

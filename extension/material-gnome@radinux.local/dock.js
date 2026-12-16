@@ -28,6 +28,9 @@ const PREVIEW_GAP = 8;     // px between the dock and the previews
 const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
 const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
 const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
+const MIN_ICON_SIZE = 24;  // px: too many apps, their icons shrink down to this, then the space
+const MIN_ICON_PADDING = 2; // around them down to this (then the row is cut)
+const SIDE_GAP = 8;        // px kept between the apps and the launcher / the quick settings
 const SLIDE_TIME = 200;    // ms of the show and hide animation
 const ARCMENU_UUID = 'arcmenu@arcmenu.com';
 const ARCMENU_BUTTON_KEYS = ['menu-button', 'position-in-panel', 'multi-monitor', 'dash-to-panel-standalone'];
@@ -53,7 +56,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
         this.add_style_class_name('material-dock-icon');
         this._dock = dock;
         this._updateRunningStyle();
-        this.icon.setIconSize(dock.iconSize);
+        this.icon.setIconSize(dock.appIconSize);
         // The icon moves (added, removed, drag and drop, size): the windows must know
         this.connect('notify::allocation', () => dock.queueIconGeometry());
         this.syncPadding();
@@ -75,7 +78,7 @@ class MaterialDockIcon extends AppDisplay.AppIcon {
 
     // Padding around the icon (setting); the running-app dot stays inside this padding
     syncPadding() {
-        const padding = this._dock.iconPadding;
+        const padding = this._dock.appIconPadding;
         this.set_style(`padding: ${padding}px;`);
         this._dot.set_style(`offset-y: ${Math.max(padding - 1, 0)}px;`);
     }
@@ -339,6 +342,9 @@ export class MaterialDock {
         this._workspaceLaterId = 0;
         this._windowSignals = new Map();
         this._shown = true;
+        this._appSize = null;      // icon size of the apps when they would not fit at the set size
+        this._appPadding = null;   // … and the space around them, when even the smallest size does not fit
+        this._fitLaterId = 0;
 
         // The container tracks the pointer for auto-hide (its margin counts too)
         this.actor = new St.Widget({
@@ -398,6 +404,9 @@ export class MaterialDock {
         this.bar.add_child(this._box);
         this.bar.add_child(this._launcher);
         this.bar.add_child(this._status);
+        // The apps stay between the launcher and the quick settings
+        for (const actor of [this.bar, this._launcher, this._status])
+            actor.connect('notify::width', () => this._queueFit());
 
         this.previews = new Previews(this);
         this._buildMenu();
@@ -460,8 +469,11 @@ export class MaterialDock {
 
         settings.connectObject(
             'changed::dock-icon-size', () => {
+                this._appSize = null;
+                this._appPadding = null;
                 for (const icon of this._icons.values())
-                    icon.icon.setIconSize(this.iconSize);
+                    icon.icon.setIconSize(this.appIconSize);
+                this._queueFit();
                 this._sizeQuickSettings();
                 this._syncLauncherSize();
             },
@@ -469,8 +481,10 @@ export class MaterialDock {
             'changed::dock-isolate-workspaces', () => this._redisplay(),
             'changed::dock-radius', () => this._syncShape(),
             'changed::dock-icon-padding', () => {
+                this._appPadding = null;
                 for (const icon of this._icons.values())
                     icon.syncPadding();
+                this._queueFit();
                 this._sizeQuickSettings();
                 this._syncLauncherSize();
             },
@@ -710,6 +724,64 @@ export class MaterialDock {
         return this.settings.get_int('dock-icon-size');
     }
 
+    // The apps' icon size: the set one, smaller when they would not fit (see _fit)
+    get appIconSize() {
+        return this._appSize ?? this.iconSize;
+    }
+
+    get appIconPadding() {
+        return this._appPadding ?? this.iconPadding;
+    }
+
+    _queueFit() {
+        if (this._fitLaterId || this._destroyed)
+            return;
+        this._fitLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._fitLaterId = 0;
+            this._fit();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Too many apps for the room between the launcher and the quick settings (kept the same on
+    // both sides: the apps stay centered): their icons shrink, down to MIN_ICON_SIZE; past that
+    // the row is cut rather than going under the quick settings
+    _fit() {
+        const icons = this.icons().filter(icon => icon.visible);
+        // Run before the new layout (icons just added): the bar's width does not change with them,
+        // its last one is used; the launcher and the quick settings are measured
+        if (!icons.length || this.bar.width <= 0)
+            return;
+        const content = this.bar.get_theme_node().get_content_box(this.bar.get_allocation_box());
+        const sides = this.bar.get_children().filter(child => child !== this._box && child.visible)
+            .map(child => child.get_preferred_width(-1)[1]);
+        const room = Math.floor(content.get_width() - 2 * (Math.max(0, ...sides) + SIDE_GAP));
+        const spacing = this._box.get_theme_node().get_length('spacing');
+        const count = icons.length + (this._placeholder ? 1 : 0);
+        // Width of one app: its icon, the space around it (set padding) and what the style adds
+        const extra = icons[0].get_preferred_width(-1)[1] - this.appIconSize - 2 * this.appIconPadding;
+        const perApp = Math.floor((room - (count - 1) * spacing) / count) - extra;
+        const size = Math.max(MIN_ICON_SIZE, Math.min(perApp - 2 * this.iconPadding, this.iconSize));
+        const padding = Math.max(MIN_ICON_PADDING, Math.min(Math.floor((perApp - size) / 2), this.iconPadding));
+        if (size !== this.appIconSize) {
+            this._appSize = size === this.iconSize ? null : size;
+            for (const icon of this._icons.values())
+                icon.icon.setIconSize(size);
+        }
+        if (padding !== this.appIconPadding) {
+            this._appPadding = padding === this.iconPadding ? null : padding;
+            for (const icon of this._icons.values())
+                icon.syncPadding();
+        }
+        if (this._placeholder) {
+            const tile = size + 2 * padding;
+            this._placeholder.set_size(tile, tile);
+        }
+        const overflow = count * (size + 2 * padding + extra) + (count - 1) * spacing > room;
+        this._box.clip_to_allocation = overflow;
+        this._box.width = overflow ? room : -1;
+    }
+
     get iconPadding() {
         return this.settings.get_int('dock-icon-padding');
     }
@@ -918,6 +990,8 @@ export class MaterialDock {
     }
 
     _clearPlaceholder() {
+        if (this._placeholder)
+            this._queueFit();
         this._placeholder?.destroy();
         this._placeholder = null;
         this._dropPos = -1;
@@ -959,13 +1033,14 @@ export class MaterialDock {
             this._dropPos = pos;
             const animate = !this._placeholder;
             if (!this._placeholder) {
-                const size = this.iconSize + 2 * this.iconPadding;
+                const size = this.appIconSize + 2 * this.appIconPadding;
                 this._placeholder = new St.Widget({
                     style_class: 'material-dock-placeholder',
                     width: size,
                     height: size,
                 });
                 this._box.add_child(this._placeholder);
+                this._queueFit();
             }
             // Before the next favorite, otherwise before the first unpinned app
             const after = favIcons[pos] ?? this._box.get_children().find(c =>
@@ -1041,6 +1116,7 @@ export class MaterialDock {
             icon._updateRunningStyle();
         this._syncFocus();
         this.queueIconGeometry();
+        this._queueFit();
     }
 
     get isolated() {
@@ -1328,6 +1404,10 @@ export class MaterialDock {
         this._releaseArcMenu();
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
+        this._destroyed = true;
+        if (this._fitLaterId)
+            global.compositor.get_laters().remove(this._fitLaterId);
+        this._fitLaterId = 0;
         if (this._hideTimeoutId)
             GLib.source_remove(this._hideTimeoutId);
         if (this._overlapLaterId)

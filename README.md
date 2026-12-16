@@ -230,8 +230,10 @@ extensions precedence over the theme's.
 
 A floating ChromeOS-like shelf (`dock.js`) on the main screen: menu button on the left, favorites then
 running apps in the center, quick settings on the right. A line under running apps (longer, in primary,
-for the active app). Without auto-hide it reserves its space: maximized windows stop above it. It hides
-in fullscreen and, by default, in the overview. The overview dash is hidden.
+for the active app). Too many apps for the room between the menu button and the quick settings: their
+icons shrink (down to 24 px, then the space around them), and grow back when apps go away. Without
+auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen and, by default,
+in the overview. The overview dash is hidden.
 
 The menu button is ArcMenu's own: when ArcMenu is enabled, its button leaves the top bar for the dock
 and takes the look of the dock's ring launcher, as big as an app icon. ArcMenu opens, closes and places

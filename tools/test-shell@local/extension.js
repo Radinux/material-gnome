@@ -1514,6 +1514,47 @@ async function testMedia(ext, move, pointer) {
     out();
 }
 
+// Dock with too many apps: the icons shrink between the launcher and the quick settings
+async function testDockFit(ext) {
+    const dock = ext._dock;
+    const lines = [];
+    const out = () => GLib.file_set_contents(`${OUT}/dockfit.txt`, lines.join('\n') + '\n');
+    const saved = global.settings.get_strv('favorite-apps');
+    const set = dock.iconSize;
+    const edges = () => {
+        const visible = dock.icons().filter(i => i.visible);
+        const [fx] = visible[0].get_transformed_position();
+        const [lx] = visible.at(-1).get_transformed_position();
+        const sides = dock.bar.get_children().filter(c => c !== dock._box && c.visible);
+        const left = Math.max(...sides.filter(c => c.x < dock.bar.width / 2).map(c => c.get_transformed_position()[0] + c.width));
+        const right = Math.min(...sides.filter(c => c.x >= dock.bar.width / 2).map(c => c.get_transformed_position()[0]));
+        return {first: Math.round(fx), last: Math.round(lx + visible.at(-1).width), left: Math.round(left), right: Math.round(right), count: visible.length};
+    };
+    const many = Shell.AppSystem.get_default().get_installed()
+        .filter(info => info.should_show()).map(info => info.get_id())
+        .filter(id => Shell.AppSystem.get_default().lookup_app(id)).slice(0, 34);
+    global.settings.set_strv('favorite-apps', many);
+    await wait(2500);
+    let e = edges();
+    await shoot('dock-many');
+    lines.push(`${e.count} apps: icons ${dock.appIconSize} px (set ${set}), ${dock.appIconPadding} px around, cut ${dock._box.clip_to_allocation}, between the launcher (${e.left} ≤ ${e.first}) and the quick settings (${e.last} ≤ ${e.right}): ` +
+        `${dock.appIconSize < set && e.first >= e.left && e.last <= e.right}`);
+    out();
+    // A number that fits by shrinking the icons only
+    global.settings.set_strv('favorite-apps', many.slice(0, 24));
+    await wait(2500);
+    e = edges();
+    await shoot('dock-24');
+    lines.push(`${e.count} apps: icons ${dock.appIconSize} px, ${dock.appIconPadding} px around (set ${dock.iconPadding}), fits (${e.left} ≤ ${e.first}, ${e.last} ≤ ${e.right}): ` +
+        `${dock.appIconSize < set && dock.appIconPadding === dock.iconPadding && e.first >= e.left && e.last <= e.right}`);
+    global.settings.set_strv('favorite-apps', many.slice(0, 5));
+    await wait(1500);
+    lines.push(`back to 5 apps: icons ${dock.appIconSize} px again: ${dock.appIconSize === set && dock.appIconPadding === dock.iconPadding && !dock._box.clip_to_allocation}`);
+    global.settings.set_strv('favorite-apps', saved);
+    await wait(1000);
+    out();
+}
+
 async function run() {
     try {
         // Virtual pointer. Absolute motion gets lost without a screen, and large jumps off the
@@ -1534,6 +1575,11 @@ async function run() {
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
         // PREVIEW_SHELL_ONLY=tiling: only the tiling checks
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'dock') {
+            await testDockFit(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'media') {
             await testMedia(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move, pointer);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
@@ -1726,6 +1772,7 @@ async function run() {
         if (fresh)
             await testTiling(fresh, move, pointer);
             await testMedia(fresh, move, pointer);
+            await testDockFit(fresh);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }
