@@ -105,7 +105,11 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         g.add(switchRow(settings, 'panel-attach-maximized', _('Attach the bar to the edge'),
             _('When a window is maximized, the islands merge into a full-width bar')));
         g.add(switchRow(settings, 'panel-media', _('Media controls'),
-            _('After the clock while something plays: cover, title, play/pause; the rest in its menu')));
+            _('After the clock while something plays: cover, title, controls; the rest in its menu')));
+        const lyrics = switchRow(settings, 'panel-media-lyrics', _('Lyrics'),
+            _('Synced lyrics in its menu, from lrclib.net (the song title and artist are sent there)'));
+        settings.bind('panel-media', lyrics, 'sensitive', Gio.SettingsBindFlags.GET);
+        g.add(lyrics);
         return page;
     }
 

@@ -1258,6 +1258,8 @@ const MPRIS_XML = `<node>
     <property name="CanGoNext" type="b" access="read"/><property name="CanGoPrevious" type="b" access="read"/>
     <property name="CanPlay" type="b" access="read"/><property name="CanPause" type="b" access="read"/>
     <property name="CanSeek" type="b" access="read"/><property name="CanControl" type="b" access="read"/>
+    <property name="Shuffle" type="b" access="readwrite"/><property name="LoopStatus" type="s" access="readwrite"/>
+    <property name="Volume" type="d" access="readwrite"/>
   </interface>
 </node>`;
 
@@ -1266,6 +1268,9 @@ class FakePlayer {
     // what changes (seen with a Java player: GNOME's own list never shows it)
     constructor(name, identity, tracks, cover, {late = false} = {}) {
         this.calls = [];
+        this.shuffle = false;
+        this.loop = 'None';
+        this.volume = 0.8;
         this.status = 'Playing';
         this.track = 0;
         this.position = 42000000;
@@ -1309,12 +1314,19 @@ class FakePlayer {
     get CanPause() { return true; }
     get CanSeek() { return true; }
     get CanControl() { return true; }
+    get Shuffle() { return this.shuffle; }
+    set Shuffle(v) { this.shuffle = v; this.calls.push(`Shuffle ${v}`); this._changed('Shuffle'); }
+    get LoopStatus() { return this.loop; }
+    set LoopStatus(v) { this.loop = v; this.calls.push(`LoopStatus ${v}`); this._changed('LoopStatus'); }
+    get Volume() { return this.volume; }
+    set Volume(v) { this.volume = v; this.calls.push(`Volume ${v.toFixed(2)}`); this._changed('Volume'); }
     get Metadata() {
         const [title, artist] = this.tracks[this.track];
         return {
             'mpris:trackid': new GLib.Variant('o', `/test/track${this.track}`),
             'xesam:title': new GLib.Variant('s', title),
             'xesam:artist': new GLib.Variant('as', [artist]),
+            'xesam:album': new GLib.Variant('s', 'Test Album'),
             'mpris:artUrl': new GLib.Variant('s', this.cover),
             'mpris:length': new GLib.Variant('x', 200000000),
         };
@@ -1324,7 +1336,7 @@ class FakePlayer {
         const values = {};
         for (const prop of props)
             values[prop] = prop === 'Metadata' ? new GLib.Variant('a{sv}', this.Metadata)
-                : new GLib.Variant(prop === 'PlaybackStatus' ? 's' : 'b', this[prop]);
+                : new GLib.Variant({PlaybackStatus: 's', LoopStatus: 's', Volume: 'd'}[prop] ?? 'b', this[prop]);
         for (const prop of props)
             this._player.emit_property_changed(prop, values[prop]);
     }
@@ -1397,18 +1409,65 @@ async function testMedia(ext, move, pointer) {
         `${player.status === 'Paused' && ind._chipPlay.child.icon_name === 'media-playback-start-symbolic' && !ind.menu.isOpen}`);
     out();
 
+    lines.push(`chip: "${ind._chipTitle.text}" "${ind._chipArtist.text}", previous / play-pause / next: ` +
+        `${ind._chipArtist.text === '· First Artist' && [ind._chipPrev, ind._chipPlay, ind._chipNext].every(b => b.visible && b.reactive)}`);
+    out();
+
     // Menu: cover, title, artist, progress
     await click(ind._chipTitle);
     await wait(1500);
-    lines.push(`menu: open (${ind.menu.isOpen}), "${ind._title.text}" by "${ind._artist.text}", ${ind._elapsed.text} / ${ind._length.text}, slider ${ind._slider.value.toFixed(2)}: ` +
-        `${ind.menu.isOpen && ind._artist.text === 'First Artist' && ind._elapsed.text === '0:42' && ind._length.text === '3:20' && Math.abs(ind._slider.value - 0.21) < 0.01}`);
+    lines.push(`menu: open (${ind.menu.isOpen}), "${ind._title.text}" by "${ind._artist.text}" on "${ind._album.text}", ${ind._elapsed.text} / ${ind._length.text}, slider ${ind._slider.value.toFixed(2)}: ` +
+        `${ind.menu.isOpen && ind._artist.text === 'First Artist' && ind._album.text === 'Test Album' && ind._elapsed.text === '0:42' && ind._length.text === '-2:38' && Math.abs(ind._slider.value - 0.21) < 0.01}`);
     lines.push(`big cover: ${(ind._art.style ?? '').includes('background-image')}`);
+    lines.push(`card in the cover's colors (${ind.menu.box.style}; play ${ind._play.style}): ` +
+        `${(ind.menu.box.style ?? '').includes('background-color: rgb(') && (ind._play.style ?? '').includes('background-color: rgb(')}`);
     await shoot('media-menu');
+
+    // Shuffle, repeat (none → playlist → track), volume
+    await click(ind._shuffle);
+    await click(ind._repeat);
+    await click(ind._repeat);
+    await wait(500);
+    lines.push(`shuffle on (${player.shuffle}, ${ind._shuffle.checked}), repeat one track (${player.loop}, ${ind._repeat.child.icon_name}): ` +
+        `${player.shuffle && ind._shuffle.checked && player.loop === 'Track' && ind._repeat.child.icon_name === 'media-playlist-repeat-song-symbolic'}`);
+    const [vx, vy] = ind._volume.get_transformed_position();
+    move(Math.round(vx + ind._volume.width * 0.25), Math.round(vy + ind._volume.height / 2));
+    await wait(300);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+    await wait(60);
+    pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    await wait(600);
+    lines.push(`volume: shown at 0.80 first, a click at a quarter of the slider (${player.volume.toFixed(2)}): ${player.volume > 0.1 && player.volume < 0.4}`);
+
+    // Lyrics (the search is replaced: no network in the checks): the line being sung, a click on another
+    ind._lyrics.find = async () => ({synced: [
+        {time: 0, text: 'Line one'}, {time: 30000000, text: 'Line two'},
+        {time: 40000000, text: 'Line three'}, {time: 60000000, text: 'Line four'}, {time: 90000000, text: 'Line five'}]});
+    await click(ind._lyricsButton);
+    await wait(1200);
+    const current = () => ind._lines.findIndex(l => l.button.has_style_pseudo_class('checked'));
+    lines.push(`lyrics on (${settings.get_boolean('panel-media-lyrics')}): ${ind._lines.length} lines, the one at 0:42 highlighted (${current()}): ` +
+        `${ind._lyricsView.visible && ind._lines.length === 5 && current() === 2}`);
+    await shoot('media-lyrics');
+    await click(ind._lines[3].button);
+    await wait(800);
+    lines.push(`click on a line: seek there (${player.calls.filter(c => c.startsWith('SetPosition')).at(-1)}), highlighted (${current()}): ` +
+        `${player.position === 60000000 && current() === 3}`);
+    settings.reset('panel-media-lyrics');
+    await wait(400);
     await click(ind._play);
     lines.push(`play from the menu: playing again (${player.status}): ${player.status === 'Playing'}`);
     await click(ind._next);
     await wait(500);
     lines.push(`next: "${ind._title.text}" in the menu and the chip: ${ind._title.text === 'Second song' && ind._chipTitle.text === 'Second song'}`);
+    // Next from the chip, menu closed: the menu does not open
+    ind.menu.close(false);
+    await wait(400);
+    await click(ind._chipNext);
+    await wait(500);
+    lines.push(`next from the chip: "${ind._chipTitle.text}", menu closed (${ind.menu.isOpen}): ${ind._chipTitle.text === 'A rather long song title for the chip' && !ind.menu.isOpen}`);
+    await click(ind._chipTitle);
+    await wait(800);
     // Seek: a click halfway along the slider
     const [sx, sy] = ind._slider.get_transformed_position();
     move(Math.round(sx + ind._slider.width / 2), Math.round(sy + ind._slider.height / 2));
@@ -1417,9 +1476,9 @@ async function testMedia(ext, move, pointer) {
     await wait(60);
     pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
     await wait(800);
-    const seek = player.calls.find(c => c.startsWith('SetPosition'));
+    const seek = player.calls.filter(c => c.startsWith('SetPosition')).at(-1);
     const seekPos = seek ? Number(seek.split(' ')[2]) : -1;
-    lines.push(`seek halfway (${seek}): ${Boolean(seek) && seek.includes('/test/track1') && Math.abs(seekPos - 100000000) < 15000000}`);
+    lines.push(`seek halfway (${seek}): ${Boolean(seek) && seek.includes(`/test/track${player.track}`) && Math.abs(seekPos - 100000000) < 15000000}`);
     out();
 
     // A second player: both offered in the menu

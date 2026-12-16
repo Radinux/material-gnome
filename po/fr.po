@@ -212,8 +212,27 @@ msgstr "Paramètres de juxtaposition"
 msgid "Media controls"
 msgstr "Contrôles multimédias"
 
-msgid "After the clock while something plays: cover, title, play/pause; the rest in its menu"
-msgstr "Après l'horloge quand quelque chose joue : pochette, titre, lecture/pause ; le reste dans son menu"
 
 msgid "Media"
 msgstr "Multimédia"
+
+msgid "After the clock while something plays: cover, title, controls; the rest in its menu"
+msgstr "Après l'horloge quand quelque chose joue : pochette, titre, commandes ; le reste dans son menu"
+
+msgid "Lyrics"
+msgstr "Paroles"
+
+msgid "Synced lyrics in its menu, from lrclib.net (the song title and artist are sent there)"
+msgstr "Paroles synchronisées dans son menu, depuis lrclib.net (le titre et l'artiste du morceau y sont envoyés)"
+
+msgid "Looking for lyrics…"
+msgstr "Recherche des paroles…"
+
+msgid "No lyrics for this song"
+msgstr "Pas de paroles pour ce morceau"
+
+msgid "Shuffle"
+msgstr "Aléatoire"
+
+msgid "Repeat"
+msgstr "Répéter"

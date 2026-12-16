@@ -257,8 +257,27 @@ msgstr ""
 msgid "Media controls"
 msgstr ""
 
-msgid "After the clock while something plays: cover, title, play/pause; the rest in its menu"
-msgstr ""
 
 msgid "Media"
+msgstr ""
+
+msgid "After the clock while something plays: cover, title, controls; the rest in its menu"
+msgstr ""
+
+msgid "Lyrics"
+msgstr ""
+
+msgid "Synced lyrics in its menu, from lrclib.net (the song title and artist are sent there)"
+msgstr ""
+
+msgid "Looking for lyrics…"
+msgstr ""
+
+msgid "No lyrics for this song"
+msgstr ""
+
+msgid "Shuffle"
+msgstr ""
+
+msgid "Repeat"
 msgstr ""

@@ -89,6 +89,11 @@
       <default>true</default>
       <summary>Media controls in the center island of the top bar</summary>
     </key>
+    <key name="panel-media-lyrics" type="b">
+      <default>false</default>
+      <summary>Synced lyrics in the media card</summary>
+      <description>Looked up on lrclib.net: the title, artist, album and length of the song are sent to it.</description>
+    </key>
     <key name="tiling-enabled" type="b">
       <default>true</default>
       <summary>Tile windows</summary>

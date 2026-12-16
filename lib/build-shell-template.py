@@ -93,7 +93,7 @@ EXTRA = """
 }
 
 /* Media (Material GNOME extension): a chip after the clock while something plays — round cover at
-   the chip's start (3 px inset), title, play/pause — and a card in its menu */
+   the chip's start (3 px inset), title · artist, previous / play-pause / next — and a card in its menu */
 #panel #panelCenter .panel-button.material-media {
   -natural-hpadding: 0;
   -minimum-hpadding: 0;
@@ -111,9 +111,19 @@ EXTRA = """
   background-size: cover;
   background-position: center;
 }
+.material-media-chip-text {
+  spacing: 5px;
+}
 .material-media-chip-title {
-  max-width: 14em;
+  max-width: 13em;
   font-weight: bold;
+}
+.material-media-chip-artist {
+  max-width: 9em;
+  color: st-transparentize(@OSEC@, 0.3);
+}
+.material-media-chip-buttons {
+  spacing: 0;
 }
 .material-media-chip-button {
   width: 26px;
@@ -130,28 +140,35 @@ EXTRA = """
 .material-media-chip-button:active {
   background-color: st-transparentize(@OSEC@, 0.8);
 }
+.material-media-chip-button:insensitive {
+  color: st-transparentize(@OSEC@, 0.62);
+}
 .material-media-item, .material-media-item:hover {
-  padding: 4px;
+  padding: 6px;
   background-color: transparent;
 }
+/* The card: in the cover's colors (set by media.js), the theme's without a cover */
 .material-media-card {
-  width: 22em;
-  spacing: 14px;
+  width: 26em;
+  spacing: 12px;
+}
+.material-media-head-row {
+  spacing: 4px;
 }
 .material-media-head {
-  border-radius: 20px;
-  padding: 6px;
+  border-radius: 22px;
+  padding: 4px;
 }
 .material-media-head:hover, .material-media-head:focus {
   background-color: st-transparentize(@OS@, 0.92);
 }
 .material-media-head > StBoxLayout {
-  spacing: 14px;
+  spacing: 16px;
 }
 .material-media-art {
-  width: 88px;
-  height: 88px;
-  border-radius: 16px;
+  width: 104px;
+  height: 104px;
+  border-radius: 18px;
   background-color: @SCHG@;
   color: @OSV@;
   background-size: cover;
@@ -162,18 +179,58 @@ EXTRA = """
 }
 .material-media-title {
   font-weight: bold;
-  font-size: 1.15em;
+  font-size: 1.25em;
   color: @OS@;
 }
 .material-media-artist {
   color: @OSV@;
 }
-.material-media-app {
-  spacing: 6px;
-  padding-top: 6px;
-}
-.material-media-app-name {
+.material-media-album {
   font-size: 0.85em;
+  color: @OSV@;
+}
+.material-media-toggle {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: @OS@;
+}
+.material-media-toggle StIcon {
+  icon-size: 18px;
+}
+.material-media-toggle:hover, .material-media-toggle:focus {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+}
+.material-media-toggle:checked {
+  background-color: @SEC@;
+  color: @OSEC@;
+}
+/* Lyrics: the line being sung bold, the others dimmed; faded at the top and bottom */
+.material-media-lyrics {
+  height: 260px;
+  -st-vfade-offset: 64px;
+}
+.material-media-lyrics-box {
+  spacing: 2px;
+  padding: 40px 0;
+}
+.material-media-lyric {
+  border-radius: 12px;
+  padding: 4px 12px;
+  font-size: 1.1em;
+  font-weight: bold;
+  color: @OSV@;
+  transition-duration: 200ms;
+}
+.material-media-lyric:hover {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.94);
+}
+.material-media-lyric:checked {
+  font-size: 1.3em;
+  color: @OS@;
+}
+.material-media-lyrics-empty {
+  padding-top: 90px;
   color: @OSV@;
 }
 .material-media-progress {
@@ -193,8 +250,10 @@ EXTRA = """
   color: @OSV@;
 }
 .material-media-controls {
-  spacing: 18px;
-  padding-bottom: 4px;
+  padding: 0 6px;
+}
+.material-media-controls-middle {
+  spacing: 16px;
 }
 .material-media-control {
   width: 44px;
@@ -206,20 +265,47 @@ EXTRA = """
   icon-size: 20px;
 }
 .material-media-control:hover, .material-media-control:focus {
-  background-color: st-transparentize(@OS@, 0.92);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
 }
 .material-media-control:insensitive {
   color: st-transparentize(@OS@, 0.62);
 }
 .material-media-control.material-media-play {
-  width: 64px;
+  width: 68px;
   height: 52px;
   border-radius: 18px;
   background-color: @P@;
   color: @OP@;
 }
 .material-media-control.material-media-play:hover, .material-media-control.material-media-play:focus {
-  background-color: st-mix(@OP@, @P@, 8%);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OP@, 0.9);
+}
+/* The app and its volume, under a thin line */
+.material-media-footer {
+  spacing: 12px;
+  padding: 10px 2px 0 2px;
+  border-top: 1px solid st-transparentize(@OS@, 0.88);
+}
+.material-media-app {
+  border-radius: 999px;
+  padding: 4px 10px 4px 6px;
+  color: @OS@;
+}
+.material-media-app:hover, .material-media-app:focus {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+}
+.material-media-app-box {
+  spacing: 8px;
+}
+.material-media-app-name {
+  font-weight: bold;
+}
+.material-media-volume {
+  spacing: 10px;
+}
+.material-media-volume-icon {
+  icon-size: 16px;
+  color: @OSV@;
 }
 .material-media-players {
   spacing: 6px;

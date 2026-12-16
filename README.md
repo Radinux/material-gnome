@@ -207,9 +207,12 @@ disables extensions there).
   the percentage on its right, hidden on a computer without a battery. The quick settings are in the dock.
   While the camera or the microphone is in use, a green chip with their icons opens the right island
   (like Android's privacy chip; a muted microphone does not count). While something plays or is paused,
-  a media chip follows the clock in the center island (round cover, title, play/pause); its menu has
-  the large cover, artist, a seekable progress bar, previous / play-pause / next and the other players
-  (every MPRIS player on the session bus, no other extension needed; `media.js`, can be turned off). Chips sit 4 px
+  a media chip follows the clock in the center island (round cover, title · artist, previous /
+  play-pause / next). Its menu is a card in the cover's colors (like Android's media player): large
+  cover, title, artist, album, a seekable progress bar with the remaining time, shuffle · previous /
+  play-pause / next · repeat, the app and its volume, the other players; synced lyrics from lrclib.net
+  when turned on (off by default: the song's title and artist are sent there), a click on a line goes
+  there. Every MPRIS player on the session bus, no other extension needed (`media.js`, can be turned off). Chips sit 4 px
   from every edge of their island, ends included.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
