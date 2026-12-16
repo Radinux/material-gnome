@@ -25,6 +25,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {reveal} from './reveal.js';
+
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 
@@ -782,8 +784,8 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         if (player !== this._player)
             this._position = {value: 0, at: 0, playing: false};
         this._player = player;
-        this.visible = Boolean(player);
         if (!player) {
+            reveal(this, false);
             this.menu.close();
             return;
         }
@@ -834,6 +836,8 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._syncPlayers(players);
         this._syncProgress();
         this._syncLyrics();
+        // Once filled: it opens at its width
+        reveal(this, true);
     }
 
     async _syncCover(player) {

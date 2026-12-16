@@ -146,7 +146,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -213,7 +213,8 @@ disables extensions there).
   play-pause / next · repeat, the app and its volume, the other players; synced lyrics from lrclib.net
   when turned on (off by default: the song's title and artist are sent there), a click on a line goes
   there. Every MPRIS player on the session bus, no other extension needed (`media.js`, can be turned off). Chips sit 4 px
-  from every edge of their island, ends included.
+  from every edge of their island, ends included. These two chips open in width from their place, the
+  island growing with them, and close the same way (`reveal.js`; instant with animations off).
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
 - **Clock menu and notifications**: same family, Today / Clocks / Weather cards and notifications as

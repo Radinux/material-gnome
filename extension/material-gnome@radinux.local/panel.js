@@ -23,6 +23,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 
+import {reveal} from './reveal.js';
+
 const ATTACHED = 'material-attached';
 const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
@@ -97,7 +99,7 @@ class MaterialPrivacyIndicator extends PanelMenu.Button {
     _sync() {
         this._camera.visible = this._cameraMonitor.cameras_in_use;
         this._mic.visible = this._micInUse();
-        this.visible = this._camera.visible || this._mic.visible;
+        reveal(this, this._camera.visible || this._mic.visible);
     }
 });
 

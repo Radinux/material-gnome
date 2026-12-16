@@ -364,11 +364,17 @@ async function testSettings(ext, move) {
     {
         const privacy = Main.panel.statusArea.materialPrivacy;
         const hidden = privacy && !privacy.visible;
-        let shown = false, first = false, insets = [];
+        let shown = false, first = false, insets = [], opening = [], full = 0, closing = [];
         if (privacy) {
+            const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+            const animations = iface.get_boolean('enable-animations');
+            iface.set_boolean('enable-animations', true);
             privacy._micInUse = () => true;
             privacy._sync();
+            await wait(90);
+            opening = [privacy.visible, Math.round(privacy.width)];
             await wait(500);
+            full = Math.round(privacy.width);
             await shoot('privacy');
             const right = Main.panel._rightBox;
             const chip = privacy.get_first_child();
@@ -379,9 +385,15 @@ async function testSettings(ext, move) {
             insets = [Math.round(cx - rx), Math.round(cy - ry), Math.round(ry + right.height - cy - chip.height)];
             delete privacy._micInUse;
             privacy._sync();
+            await wait(60);
+            closing = [privacy.visible, Math.round(privacy.width)];
             await wait(300);
+            iface.set_boolean('enable-animations', animations);
         }
         lines.push(`privacy chip: hidden at rest (${hidden}), shown for the microphone (${shown}), first in the right island (${first}), insets left/top/bottom ${insets}: ${hidden && shown && first && insets.every(i => i === 4) && !privacy.visible}`);
+        // It opens and closes in width (not popping in and out)
+        lines.push(`privacy chip animated: opening ${opening}, full ${full}, closing ${closing}: ` +
+            `${opening[0] && opening[1] > 0 && opening[1] < full && closing[0] && closing[1] > 0 && closing[1] < full}`);
         // Clock chip: 4 px from every edge of the center island
         const center = Main.panel._centerBox;
         const clock = Main.panel.statusArea.dateMenu?._clockDisplay;
@@ -1575,6 +1587,32 @@ async function run() {
             Shell.AppSystem.get_default().lookup_app(id)?.activate();
         await wait(5000);
         // PREVIEW_SHELL_ONLY=tiling: only the tiling checks
+        // PREVIEW_SHELL_ONLY=drag: a window dragged floating, then maximized, shot halfway
+        // (to compare with other extensions: PREVIEW_SHELL_EXTRA, PREVIEW_SHELL_NO_MATERIAL)
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'drag') {
+            new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', true);
+            const win = Shell.AppSystem.get_default().lookup_app(APPS[1])?.get_windows()[0];
+            const grabbed = {get _drag() {
+                return global.display.is_grabbed();
+            }};
+            const trace = [`extensions: ${Main.extensionManager.getUuids().filter(u => Main.extensionManager.lookup(u)?.state === 1)}`];
+            for (const [name, prep] of [['floating', () => win.move_frame(true, 800, 200)], ['maximized', () => win.maximize()]]) {
+                win.activate(global.get_current_time());
+                prep();
+                await wait(1500);
+                await dragWindow(grabbed, win, 700, 500, move, pointer, {during: async i => {
+                    if (i === 18) {
+                        await shoot(`drag-${name}`);
+                        const f = win.get_frame_rect();
+                        const a = win.get_compositor_private();
+                        trace.push(`${name}: frame ${f.x},${f.y} ${f.width}x${f.height} actor scale ${a.scale_x.toFixed(2)} translation ${a.translation_x},${a.translation_y} effects ${a.get_effects().map(e => e.constructor.name)}`);
+                    }
+                }});
+            }
+            GLib.file_set_contents(`${OUT}/drag-compare.txt`, trace.join('\n'));
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'dock') {
             await testDockFit(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
             GLib.file_set_contents(`${OUT}/done`, 'ok');

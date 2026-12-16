@@ -6,7 +6,7 @@
 # PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp;
 # PREVIEW_SHELL_SCHEME=dark|light: force the style (default: the session's).
 # PREVIEW_SHELL_ALL=1: with every extension enabled in the session, and their settings.
-# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt; =dock: dockfit.txt.
+# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt; =dock: dockfit.txt; =drag: a window dragged floating and maximized, shot halfway (drag-compare.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$XDG_RUNTIME_DIR/preview-shell}
@@ -54,6 +54,22 @@ lamp="$HOME/.local/share/gnome-shell/extensions/compiz-alike-magic-lamp-effect@h
 if [[ ${PREVIEW_SHELL_LAMP:-} == 1 && -d $lamp ]]; then
   ln -s "$lamp" "$tmp/data/gnome-shell/extensions/"
   sed -i "s/'test-shell@local'\]/'test-shell@local', 'compiz-alike-magic-lamp-effect@hermes83.github.com']/" "$tmp/config/glib-2.0/settings/keyfile"
+fi
+# PREVIEW_SHELL_EXTRA="uuid …": these user extensions too, with their settings;
+# PREVIEW_SHELL_NO_MATERIAL=1: without Material GNOME (to compare)
+for uuid in ${PREVIEW_SHELL_EXTRA:-}; do
+  ext="$HOME/.local/share/gnome-shell/extensions/$uuid"
+  [[ -d $ext ]] || continue
+  ln -s "$ext" "$tmp/data/gnome-shell/extensions/"
+  sed -i "s/^\(enabled-extensions=.*\)\]$/\1, '$uuid']/" "$tmp/config/glib-2.0/settings/keyfile"
+  schema=$(sed -n 's/.*"settings-schema": *"\([^"]*\)".*/\1/p' "$ext/metadata.json")
+  path=/org/gnome/shell/extensions/$(echo "${schema#org.gnome.shell.extensions.}" | tr . /)/
+  [[ -n $schema ]] && dconf dump "$path" |
+    sed -E "s|^\[/\]\$|[${path:1:-1}]|; s|^\[([^/].*)\]\$|[${path:1:-1}/\1]|" \
+    >> "$tmp/config/glib-2.0/settings/keyfile"
+done
+if [[ ${PREVIEW_SHELL_NO_MATERIAL:-} == 1 ]]; then
+  sed -i "s/'material-gnome@radinux.local', //" "$tmp/config/glib-2.0/settings/keyfile"
 fi
 # PREVIEW_SHELL_ALL=1: the session's extensions (user ones linked, system ones found in /usr/share)
 if [[ ${PREVIEW_SHELL_ALL:-} == 1 ]]; then
