@@ -34,6 +34,7 @@ const SIDE_GAP = 8;        // px kept between the apps and the launcher / the qu
 const SLIDE_TIME = 200;    // ms of the show and hide animation
 const ARRIVE_TIME = 350;   // ms: a new icon makes its room and grows in (emphasized decelerate)
 const ARRIVE_SCALE = 0.4;  // … from this scale
+const LEAVE_TIME = 250;    // ms: a removed icon shrinks to this scale and its room closes
 const ARCMENU_UUID = 'arcmenu@arcmenu.com';
 const ARCMENU_BUTTON_KEYS = ['menu-button', 'position-in-panel', 'multi-monitor', 'dash-to-panel-standalone'];
 // GNOME's Extensions app, or Extension Manager (Flathub)
@@ -1048,7 +1049,7 @@ export class MaterialDock {
             }
             // Before the next favorite, otherwise before the first unpinned app
             const after = favIcons[pos] ?? this._box.get_children().find(c =>
-                c !== this._placeholder && c.visible && !favorites.includes(c.app));
+                c !== this._placeholder && c.visible && !c._leaving && !favorites.includes(c.app));
             this._box.remove_child(this._placeholder);
             const index = after ? this._box.get_children().indexOf(after) : this._box.get_n_children();
             this._box.insert_child_at_index(this._placeholder, index);
@@ -1101,29 +1102,72 @@ export class MaterialDock {
             if (!ids.includes(id)) {
                 if (this.previews._icon === icon)
                     this.previews.close();
-                icon._destroyed = true;
-                icon.destroy();
                 this._icons.delete(id);
+                this._leave(icon);
             }
         }
-        apps.forEach((app, index) => {
+        // In order, each after the previous app (icons still leaving keep their place meanwhile)
+        let previous = null;
+        for (const app of apps) {
             let icon = this._icons.get(app.get_id());
             if (!icon) {
                 icon = new DockIcon(app, this);
                 this._icons.set(app.get_id(), icon);
-                this._box.insert_child_at_index(icon, index);
+                if (previous)
+                    this._box.insert_child_above(icon, previous);
+                else
+                    this._box.insert_child_below(icon, null);
                 if (this._populated)
                     this._arrive(icon);
-            } else if (this._box.get_child_at_index(index) !== icon) {
-                this._box.set_child_at_index(icon, index);
+            } else {
+                let before = icon.get_previous_sibling();
+                while (before?._leaving)
+                    before = before.get_previous_sibling();
+                if (before !== previous) {
+                    if (previous)
+                        this._box.set_child_above_sibling(icon, previous);
+                    else
+                        this._box.set_child_below_sibling(icon, null);
+                }
             }
-        });
+            previous = icon;
+        }
         for (const icon of this._icons.values())
             icon._updateRunningStyle();
         this._populated = true;
         this._syncFocus();
         this.queueIconGeometry();
         this._queueFit();
+    }
+
+    // An app gone (closed, unpinned, not on this workspace): it shrinks to its center, fading out,
+    // and the icons beside it close its room
+    _leave(icon) {
+        icon._destroyed = true;
+        icon._menu?.close();
+        if (!this._box.mapped || !icon.mapped || !St.Settings.get().enable_animations) {
+            icon.destroy();
+            return;
+        }
+        icon._leaving = true;
+        icon.reactive = false;
+        icon.remove_all_transitions();
+        icon.set_pivot_point(0.5, 0.5);
+        icon.width = icon.width;
+        let disposed = false;
+        icon.connect('destroy', () => (disposed = true));
+        icon.ease({
+            width: 0,
+            opacity: 0,
+            scale_x: ARRIVE_SCALE,
+            scale_y: ARRIVE_SCALE,
+            duration: LEAVE_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onStopped: () => {
+                if (!disposed)
+                    icon.destroy();
+            },
+        });
     }
 
     // A new app (opened, pinned, its workspace shown): its room opens, the icons beside it slide

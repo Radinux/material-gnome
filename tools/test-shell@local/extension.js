@@ -1575,9 +1575,19 @@ async function testDockFit(ext) {
         await wait(700);
         const full = icon ? [Math.round(icon.width), icon.scale_x, icon.opacity, icon.natural_width_set] : [];
         await shoot('dock-arrived');
-        iface.set_boolean('enable-animations', animations);
         lines.push(`new icon grows in: halfway ${mid} (width, scale, opacity), then ${full}: ` +
             `${Boolean(icon) && mid[0] > 0 && mid[0] < full[0] && mid[1] < 1 && mid[2] < 255 && full[1] === 1 && full[2] === 255 && !full[3]}`);
+        // … and shrinks out when it goes, its room closing; the others stay in order
+        global.settings.set_strv('favorite-apps', many.slice(0, 5));
+        await wait(80);
+        const leaving = icon ? [icon.get_parent() === dock._box, Math.round(icon.width), icon.scale_x.toFixed(2), icon.opacity] : [];
+        const counted = dock.icons().includes(icon);
+        await wait(600);
+        const gone = !dock._box.get_children().includes(icon);
+        const order = dock._box.get_children().slice(0, 5).map(c => c.app?.get_id()).join() === many.slice(0, 5).join();
+        iface.set_boolean('enable-animations', animations);
+        lines.push(`icon leaving: halfway ${leaving} (in the row, width, scale, opacity), counted ${counted}, then gone ${gone}, order kept ${order}: ` +
+            `${leaving[0] && leaving[1] > 0 && leaving[1] < full[0] && leaving[2] < 1 && leaving[3] < 255 && !counted && gone && order}`);
     }
     global.settings.set_strv('favorite-apps', saved);
     await wait(1000);

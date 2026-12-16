@@ -233,7 +233,8 @@ A floating ChromeOS-like shelf (`dock.js`) on the main screen: menu button on th
 running apps in the center, quick settings on the right. A line under running apps (longer, in primary,
 for the active app). Too many apps for the room between the menu button and the quick settings: their
 icons shrink (down to 24 px, then the space around them), and grow back when apps go away. A new
-app's icon makes its room, the others sliding apart, and grows in from its center. Without
+app's icon makes its room, the others sliding apart, and grows in from its center; a gone one shrinks
+out and its room closes. Without
 auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen and, by default,
 in the overview. The overview dash is hidden.
 
