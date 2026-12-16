@@ -32,6 +32,8 @@ const MIN_ICON_SIZE = 24;  // px: too many apps, their icons shrink down to this
 const MIN_ICON_PADDING = 2; // around them down to this (then the row is cut)
 const SIDE_GAP = 8;        // px kept between the apps and the launcher / the quick settings
 const SLIDE_TIME = 200;    // ms of the show and hide animation
+const ARRIVE_TIME = 350;   // ms: a new icon makes its room and grows in (emphasized decelerate)
+const ARRIVE_SCALE = 0.4;  // … from this scale
 const ARCMENU_UUID = 'arcmenu@arcmenu.com';
 const ARCMENU_BUTTON_KEYS = ['menu-button', 'position-in-panel', 'multi-monitor', 'dash-to-panel-standalone'];
 // GNOME's Extensions app, or Extension Manager (Flathub)
@@ -759,7 +761,9 @@ export class MaterialDock {
         const spacing = this._box.get_theme_node().get_length('spacing');
         const count = icons.length + (this._placeholder ? 1 : 0);
         // Width of one app: its icon, the space around it (set padding) and what the style adds
-        const extra = icons[0].get_preferred_width(-1)[1] - this.appIconSize - 2 * this.appIconPadding;
+        // (measured on one at its own width, not one growing in)
+        const measured = icons.find(icon => !icon.natural_width_set) ?? icons[0];
+        const extra = measured.get_preferred_width(-1)[1] - this.appIconSize - 2 * this.appIconPadding;
         const perApp = Math.floor((room - (count - 1) * spacing) / count) - extra;
         const size = Math.max(MIN_ICON_SIZE, Math.min(perApp - 2 * this.iconPadding, this.iconSize));
         const padding = Math.max(MIN_ICON_PADDING, Math.min(Math.floor((perApp - size) / 2), this.iconPadding));
@@ -1108,15 +1112,43 @@ export class MaterialDock {
                 icon = new DockIcon(app, this);
                 this._icons.set(app.get_id(), icon);
                 this._box.insert_child_at_index(icon, index);
+                if (this._populated)
+                    this._arrive(icon);
             } else if (this._box.get_child_at_index(index) !== icon) {
                 this._box.set_child_at_index(icon, index);
             }
         });
         for (const icon of this._icons.values())
             icon._updateRunningStyle();
+        this._populated = true;
         this._syncFocus();
         this.queueIconGeometry();
         this._queueFit();
+    }
+
+    // A new app (opened, pinned, its workspace shown): its room opens, the icons beside it slide
+    // apart, and it grows in from its center
+    _arrive(icon) {
+        if (!this._box.mapped || !St.Settings.get().enable_animations)
+            return;
+        const [, width] = icon.get_preferred_width(-1);
+        icon.set_pivot_point(0.5, 0.5);
+        icon.set({width: 0, opacity: 0, scale_x: ARRIVE_SCALE, scale_y: ARRIVE_SCALE});
+        icon.ease({
+            width,
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            duration: ARRIVE_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+            onStopped: () => {
+                if (icon._destroyed)
+                    return;
+                // Its own width again (the icons may have been resized meanwhile)
+                icon.set({width: -1, opacity: 255, scale_x: 1, scale_y: 1});
+                this.queueIconGeometry();
+            },
+        });
     }
 
     get isolated() {

@@ -1562,6 +1562,23 @@ async function testDockFit(ext) {
     global.settings.set_strv('favorite-apps', many.slice(0, 5));
     await wait(1500);
     lines.push(`back to 5 apps: icons ${dock.appIconSize} px again: ${dock.appIconSize === set && dock.appIconPadding === dock.iconPadding && !dock._box.clip_to_allocation}`);
+    // A new app grows in: its room opens and it scales up from its center
+    {
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const animations = iface.get_boolean('enable-animations');
+        iface.set_boolean('enable-animations', true);
+        const before = dock.icons().filter(i => i.visible).map(i => i);
+        global.settings.set_strv('favorite-apps', many.slice(0, 6));
+        await wait(90);
+        const icon = dock.icons().find(i => !before.includes(i));
+        const mid = icon ? [Math.round(icon.width), icon.scale_x.toFixed(2), icon.opacity] : [];
+        await wait(700);
+        const full = icon ? [Math.round(icon.width), icon.scale_x, icon.opacity, icon.natural_width_set] : [];
+        await shoot('dock-arrived');
+        iface.set_boolean('enable-animations', animations);
+        lines.push(`new icon grows in: halfway ${mid} (width, scale, opacity), then ${full}: ` +
+            `${Boolean(icon) && mid[0] > 0 && mid[0] < full[0] && mid[1] < 1 && mid[2] < 255 && full[1] === 1 && full[2] === 255 && !full[3]}`);
+    }
     global.settings.set_strv('favorite-apps', saved);
     await wait(1000);
     out();
