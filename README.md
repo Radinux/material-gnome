@@ -345,7 +345,7 @@ extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
 
 ## Credits and license
 
-- Wallpapers: **Rutger Paulusse**. They are not covered by the MIT license; all rights remain with their
+- Wallpapers: **Rutger Paulusse**. They are not covered by the GPL; all rights remain with their
   author (see `wallpapers/README.md`).
 - Icons: [Tela-circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice (GPL-3.0),
   downloaded by install.sh, not included here.
@@ -357,4 +357,5 @@ extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
   the dock), [Dash to Dock](https://github.com/micheleg/dash-to-dock) (icon geometry) and the Magnetic GTK
   theme (panes).
 
-The code of this repository is under the [MIT license](LICENSE).
+The code of this repository is free software under the [GNU General Public License](LICENSE), version 3
+or (at your option) any later version.

@@ -2,7 +2,7 @@
 
 The seven "glass" wallpapers in this folder are the work of **Rutger Paulusse**. They were shared
 publicly on Reddit about six years ago and are included here with credit to their author. They are not
-covered by the MIT license of this repository; all rights remain with Rutger Paulusse. If you are the
+covered by the GPL of this repository; all rights remain with Rutger Paulusse. If you are the
 author and would like them credited differently or removed, please open an issue.
 
 They were converted to JPEG XL (like GNOME's own wallpapers) and renamed:
