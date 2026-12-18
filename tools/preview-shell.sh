@@ -6,7 +6,7 @@
 # PREVIEW_SHELL_BLUR=1: with Blur my Shell; PREVIEW_SHELL_LAMP=1: with Compiz alike magic lamp;
 # PREVIEW_SHELL_SCHEME=dark|light: force the style (default: the session's).
 # PREVIEW_SHELL_ALL=1: with every extension enabled in the session, and their settings.
-# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt; =dock: dockfit.txt; =drag: a window dragged floating and maximized, shot halfway (drag-compare.txt).
+# PREVIEW_SHELL_ONLY=tiling: only the tiling checks (tiling.txt, autotile.txt); =media: media.txt; =weather: weather.txt; =panel: the islands and the full bar frame by frame while it unfolds and folds back (panel.txt); =dock: dockfit.txt; =drag: a window dragged floating and maximized, shot halfway (drag-compare.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$XDG_RUNTIME_DIR/preview-shell}
@@ -91,7 +91,7 @@ unset WAYLAND_DISPLAY DISPLAY
 dbus-run-session -- bash -c '
   gnome-shell --headless --no-x11 --wayland-display=preview-shell-$$ --virtual-monitor 1600x900 >"'"$out"'/log.txt" 2>&1 &
   pid=$!
-  for _ in $(seq 420); do [[ -e "'"$out"'/done" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 600); do [[ -e "'"$out"'/done" ]] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
   kill $pid 2>/dev/null; wait $pid 2>/dev/null || true'
 ls "$out"
 grep -i "material\|test-shell\|JS ERROR\|error" "$out/log.txt" | grep -v "^$" | head -20 || true

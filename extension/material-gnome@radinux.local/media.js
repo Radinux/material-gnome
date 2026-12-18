@@ -9,10 +9,12 @@
 // Players are followed here rather than with GNOME's list (ui/mpris.js), which drops for good a
 // player whose properties it could not read when it appeared (some take their bus name before
 // exporting their objects: a Java player, for one).
+import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
@@ -40,8 +42,21 @@ const RETRIES = 15;
 const COVER_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'material-gnome', 'covers']);
 const COVER_KEEP = 40; // covers kept in the cache
 const TICK = 1000;     // ms, position asked while the menu is open
+const CHIP_TICK = 1000;        // ms, the chip's progress moves on while something plays
+const CHIP_ASK = 5;            // the position is asked again every that many chip ticks
 const LYRICS_TICK = 200;      // ms, progress and lyrics follow the estimated position in between
 const LYRICS_AHEAD = 200000;  // µs, a line is highlighted that much before it is sung
+const WAVE_LENGTH = 40;    // px, the played part of the progress waves (as on Android) while playing: long, soft waves
+const WAVE_AMPLITUDE = 3;  // px
+const WAVE_SPEED = 24;     // px a second, toward the handle
+const WAVE_FADE = 300;     // ms, the waves grow when playing starts and flatten when it stops
+const THUMB_WIDTH = 4;     // px, the handle: a rounded vertical bar…
+const THUMB_GAP = 4;       // px, with a gap on each side (Material 3 expressive)
+const MARQUEE_SPEED = 40;  // px a second, text too long for its place scrolls…
+const MARQUEE_PAUSE = 2500; // ms, … after this long at its start
+const MARQUEE_GAP = 48;    // px, at least, between the end of the text and its start coming back
+                           // (as wide as the place: the end is gone before the start comes back)
+const MARQUEE_FADE = 16;   // px, the text fades out at the edges it is cut at
 const ICONS = GLib.build_filenamev([GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]), 'icons']);
 
 const unpack = v => v instanceof GLib.Variant ? v.deepUnpack() : v;
@@ -450,29 +465,46 @@ function coverHue(path) {
     return {hue: (Math.atan2(best.y, best.x) * 180 / Math.PI + 360) % 360, sat: best.sat / best.weight};
 }
 
-function hsl(h, s, l) {
+function hsl(h, s, l, alpha = 1) {
     const k = n => (n + h / 30) % 12;
     const a = s * Math.min(l, 1 - l);
     const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
-    return `rgb(${f(0)},${f(8)},${f(4)})`;
+    return alpha < 1 ? `rgba(${f(0)},${f(8)},${f(4)},${alpha})` : `rgb(${f(0)},${f(8)},${f(4)})`;
 }
 
-function palette({hue, sat}, dark) {
+// Blur my Shell blurs the popups (its style class on Main.uiGroup): the card's surface lets its
+// blur through, as the theme's menus (60 % opaque)
+const BLURRED_SURFACE = 0.6;
+
+function popupsBlurred() {
+    return /\bbms-popup-(background|surface)-/.test(Main.uiGroup.get_style_class_name() ?? '');
+}
+
+function palette({hue, sat}, dark, blurred) {
     const tint = Math.min(sat, 0.5);
     const accent = sat ? Math.min(Math.max(sat, 0.45), 0.8) : 0;
+    const surface = blurred ? BLURRED_SURFACE : 1;
     return dark ? {
-        surface: hsl(hue, tint * 0.7, 0.16),
+        surface: hsl(hue, tint * 0.7, 0.16, surface),
+        chip: hsl(hue, tint * 0.7, 0.2),
+        fill: hsl(hue, tint * 0.8, 0.3),
         high: hsl(hue, tint * 0.6, 0.25),
         accent: hsl(hue, accent, 0.74),
         onAccent: hsl(hue, accent * 0.7, 0.16),
         text: hsl(hue, tint * 0.4, 0.94),
+        hover: hsl(hue, tint * 0.4, 0.94, 0.18),
+        accentHover: hsl(hue, accent, 0.86),
         variant: hsl(hue, tint * 0.35, 0.74),
     } : {
-        surface: hsl(hue, tint * 0.8, 0.92),
+        surface: hsl(hue, tint * 0.8, 0.92, surface),
+        chip: hsl(hue, tint * 0.8, 0.88),
+        fill: hsl(hue, tint * 0.8, 0.78),
         high: hsl(hue, tint * 0.6, 0.84),
         accent: hsl(hue, accent, 0.36),
         onAccent: hsl(hue, accent * 0.4, 0.97),
         text: hsl(hue, tint * 0.5, 0.12),
+        hover: hsl(hue, tint * 0.5, 0.12, 0.12),
+        accentHover: hsl(hue, accent, 0.46),
         variant: hsl(hue, tint * 0.4, 0.34),
     };
 }
@@ -548,6 +580,235 @@ function parseLrc(text) {
     return lines.sort((a, b) => a.time - b.time);
 }
 
+// ----- Text that scrolls (in a loop, as Android's marquee) when it is too long for its place -----
+const Marquee = GObject.registerClass(
+class MaterialMarquee extends St.Widget {
+    _init(styleClass) {
+        super._init({style_class: styleClass, y_align: Clutter.ActorAlign.CENTER});
+        // In a scroll view for its fading edges (only where the text is cut)
+        this._view = new St.ScrollView({
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            style: `-st-hfade-offset: ${MARQUEE_FADE}px;`,
+        });
+        this._track = new St.BoxLayout({style: `spacing: ${MARQUEE_GAP}px;`});
+        this._first = new St.Label();
+        this._second = new St.Label({visible: false}); // the start coming back
+        // Whole (not ellipsized): the view scrolls over all of it
+        for (const label of [this._first, this._second]) {
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            this._track.add_child(label);
+        }
+        this._view.set_child(this._track);
+        this.add_child(this._view);
+        this._overflow = false;
+        this._gap = MARQUEE_GAP;
+        this._place = 0;
+        this._laterId = 0;
+        this.connect('notify::mapped', () => this._queueSync());
+        this.connect('destroy', () => {
+            if (this._laterId)
+                global.compositor.get_laters().remove(this._laterId);
+            this._laterId = 0;
+        });
+    }
+
+    get text() {
+        return this._text ?? '';
+    }
+
+    set text(text) {
+        this.setText(text);
+    }
+
+    // markup: Pango markup shown for that text (the text is what is read)
+    setText(text, markup = null) {
+        text ??= '';
+        if (text === this._text && markup === this._markup)
+            return;
+        this._text = text;
+        this._markup = markup;
+        for (const label of [this._first, this._second]) {
+            if (markup)
+                label.clutter_text.set_markup(markup);
+            else
+                label.text = text;
+        }
+        this._restart = true;
+        this.queue_relayout();
+        this._queueSync();
+    }
+
+    vfunc_get_preferred_width(forHeight) {
+        const node = this.get_theme_node();
+        const [, natural] = this._first.get_preferred_width(node.adjust_for_height(forHeight));
+        return node.adjust_preferred_width(0, natural);
+    }
+
+    vfunc_get_preferred_height(forWidth) {
+        const node = this.get_theme_node();
+        const [min, natural] = this._first.get_preferred_height(-1);
+        return node.adjust_preferred_height(min, natural);
+    }
+
+    vfunc_allocate(box) {
+        this.set_allocation(box);
+        const content = this.get_theme_node().get_content_box(box);
+        const [, height] = this._track.get_preferred_height(-1);
+        const child = new Clutter.ActorBox();
+        child.set_origin(content.x1, content.y1 + Math.floor((content.get_height() - height) / 2));
+        child.set_size(content.get_width(), height);
+        this._view.allocate(child);
+        this._place = content.get_width();
+        const overflow = this._first.get_preferred_width(-1)[1] > content.get_width() + 0.5;
+        if (overflow !== this._overflow) {
+            this._overflow = overflow;
+            this._restart = true;
+            this._queueSync();
+        }
+    }
+
+    _queueSync() {
+        if (this._laterId)
+            return;
+        this._laterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._laterId = 0;
+            this._sync();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // From its start: a pause, then the text goes by until its copy is where it started, and again
+    _sync() {
+        const moving = this._overflow && this.mapped && St.Settings.get().enable_animations;
+        this._second.visible = this._overflow;
+        const adjustment = this._view.hadjustment;
+        if (moving && adjustment.get_transition('value') && !this._restart)
+            return;
+        this._restart = false;
+        adjustment.remove_transition('value');
+        adjustment.value = 0;
+        if (!moving)
+            return;
+        const gap = Math.max(MARQUEE_GAP, Math.ceil(this._place));
+        if (gap !== this._gap) {
+            this._gap = gap;
+            this._track.style = `spacing: ${gap}px;`;
+        }
+        const distance = this._first.get_preferred_width(-1)[1] + gap;
+        adjustment.ease(distance, {
+            delay: MARQUEE_PAUSE,
+            duration: Math.round(distance / MARQUEE_SPEED * 1000),
+            mode: Clutter.AnimationMode.LINEAR,
+            onComplete: () => {
+                this._restart = true;
+                this._sync();
+            },
+        });
+    }
+});
+
+// ----- Progress: waves on the played part while playing -----
+const WavySlider = GObject.registerClass(
+class MaterialWavySlider extends Slider {
+    _init(value) {
+        super._init(value);
+        this._playing = false;
+        this._amplitude = 0;
+        this._phase = 0;
+        this._last = 0;
+        this._timeline = new Clutter.Timeline({actor: this, duration: 1000, repeat_count: -1});
+        this._timeline.connect('new-frame', () => this._step());
+        this.connect('notify::mapped', () => this._syncTimeline());
+        this.connect('destroy', () => this._timeline.stop());
+    }
+
+    setPlaying(playing) {
+        this._playing = playing;
+        // Without animations: still waves while playing
+        if (!St.Settings.get().enable_animations) {
+            this._amplitude = playing ? WAVE_AMPLITUDE : 0;
+            this.queue_repaint();
+        }
+        this._syncTimeline();
+    }
+
+    // The waves move only while they are seen (and grow or flatten)
+    _syncTimeline() {
+        const moving = this.mapped && St.Settings.get().enable_animations &&
+            (this._playing || this._amplitude > 0);
+        if (moving && !this._timeline.is_playing()) {
+            this._last = GLib.get_monotonic_time();
+            this._timeline.start();
+        } else if (!moving && this._timeline.is_playing()) {
+            this._timeline.stop();
+        }
+    }
+
+    _step() {
+        const now = GLib.get_monotonic_time();
+        const dt = Math.min((now - this._last) / 1000000, 0.1);
+        this._last = now;
+        this._phase = (this._phase + 2 * Math.PI * dt * WAVE_SPEED / WAVE_LENGTH) % (2 * Math.PI);
+        const target = this._playing ? WAVE_AMPLITUDE : 0;
+        const change = WAVE_AMPLITUDE * dt * 1000 / WAVE_FADE;
+        this._amplitude = target > this._amplitude ? Math.min(target, this._amplitude + change)
+            : Math.max(target, this._amplitude - change);
+        this.queue_repaint();
+        if (!this._playing && this._amplitude === 0)
+            this._syncTimeline();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [width, height] = this.get_surface_size();
+        if (this.get_text_direction() === Clutter.TextDirection.RTL) {
+            cr.translate(width, 0);
+            cr.scale(-1, 1);
+        }
+        const radius = this._handleRadius;
+        const mid = height / 2;
+        const line = this._barLevelHeight;
+        const progress = this._maxValue > 0 ? Math.min(Math.max(this._value / this._maxValue, 0), 1) : 0;
+        const thumbX = radius + (width - 2 * radius) * progress;
+        const gap = THUMB_GAP + THUMB_WIDTH / 2 + line / 2;
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineWidth(line);
+
+        // The rest: straight
+        const restStart = thumbX + gap;
+        const restEnd = width - line / 2;
+        if (restEnd > restStart) {
+            cr.moveTo(restStart, mid);
+            cr.lineTo(restEnd, mid);
+            cr.setSourceColor(this._barLevelColor);
+            cr.stroke();
+        }
+
+        // The played part: waves up to the handle, up and down to the very end (every half pixel:
+        // round, not a broken line)
+        const start = line / 2;
+        const end = thumbX - gap;
+        if (end > start) {
+            const y = x => mid + this._amplitude * Math.sin(2 * Math.PI * x / WAVE_LENGTH - this._phase);
+            cr.moveTo(start, y(start));
+            for (let x = Math.ceil(start); x < end; x += 0.5)
+                cr.lineTo(x, y(x));
+            cr.lineTo(end, y(end));
+            cr.setSourceColor(this._barLevelActiveColor);
+            cr.stroke();
+        }
+
+        // The handle
+        cr.setLineWidth(THUMB_WIDTH);
+        cr.moveTo(thumbX, mid - radius + THUMB_WIDTH / 2);
+        cr.lineTo(thumbX, mid + radius - THUMB_WIDTH / 2);
+        cr.setSourceColor(this.get_theme_node().get_foreground_color());
+        cr.stroke();
+        cr.$dispose();
+    }
+});
+
 function controlButton(iconName, styleClass, callback) {
     const button = new St.Button({
         style_class: styleClass,
@@ -558,9 +819,13 @@ function controlButton(iconName, styleClass, callback) {
     return button;
 }
 
+function roundIcon(file) {
+    return Gio.FileIcon.new(Gio.File.new_for_path(GLib.build_filenamev([ICONS, file])));
+}
+
 function iconButton(file, styleClass, callback) {
     const button = controlButton('', styleClass, callback);
-    button.child.gicon = Gio.FileIcon.new(Gio.File.new_for_path(GLib.build_filenamev([ICONS, file])));
+    button.child.gicon = roundIcon(file);
     return button;
 }
 
@@ -585,27 +850,36 @@ class MaterialMediaIndicator extends PanelMenu.Button {
 
         // Chip
         const chip = new St.BoxLayout({style_class: 'material-media-chip', y_align: Clutter.ActorAlign.CENTER});
-        this._chipCover = new Cover('material-media-chip-cover', 14);
-        this._chipTitle = new St.Label({style_class: 'material-media-chip-title', y_align: Clutter.ActorAlign.CENTER});
-        this._chipArtist = new St.Label({style_class: 'material-media-chip-artist', y_align: Clutter.ActorAlign.CENTER});
-        for (const label of [this._chipTitle, this._chipArtist])
-            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        const text = new St.BoxLayout({style_class: 'material-media-chip-text', y_align: Clutter.ActorAlign.CENTER});
-        text.add_child(this._chipTitle);
-        text.add_child(this._chipArtist);
-        this._chipPrev = controlButton('media-skip-backward-symbolic', 'material-media-chip-button',
+        this._chipCover = new Cover('material-media-chip-cover', 18);
+        // Title then artist (lighter), scrolling when too long: the chip has a set width
+        this._chipTitle = new Marquee('material-media-chip-title');
+        this._chipTitle.x_expand = true;
+        const text = this._chipTitle;
+        // Rounded icons of our own (Adwaita's have sharp corners)
+        this._chipPrev = iconButton('material-media-previous-symbolic.svg', 'material-media-chip-button',
             () => this._player?.previous());
-        this._chipPlay = controlButton('media-playback-start-symbolic', 'material-media-chip-button',
+        this._chipPlay = iconButton('material-media-play-symbolic.svg', 'material-media-chip-button material-media-chip-play',
             () => this._player?.playPause());
-        this._chipNext = controlButton('media-skip-forward-symbolic', 'material-media-chip-button',
+        this._chipNext = iconButton('material-media-next-symbolic.svg', 'material-media-chip-button',
             () => this._player?.next());
         const buttons = new St.BoxLayout({style_class: 'material-media-chip-buttons', y_align: Clutter.ActorAlign.CENTER});
-        for (const button of [this._chipPrev, this._chipPlay, this._chipNext])
+        for (const button of [this._chipPrev, this._chipPlay, this._chipNext]) {
             buttons.add_child(button);
+            button.connect('notify::hover', () => this._styleChipButtons());
+        }
         chip.add_child(this._chipCover);
         chip.add_child(text);
         chip.add_child(buttons);
-        this.add_child(chip);
+        // The part played fills the chip from behind the cover
+        this._chipFill = new St.Widget({style_class: 'material-media-chip-fill',
+            x_align: Clutter.ActorAlign.START, x_expand: true, y_expand: true});
+        this._chipFrame = new St.Widget({layout_manager: new Clutter.BinLayout(), y_expand: true});
+        this._chipFrame.add_child(this._chipFill);
+        this._chipFrame.add_child(chip);
+        this._chipFrame.connect('notify::width', () => this._chipProgress(false));
+        this._chipTickId = 0;
+        this._chipTicks = 0;
+        this.add_child(this._chipFrame);
         // The menu opens on press: not on the chip's buttons, which have their own click
         this._clickGesture.connect('may-recognize',
             () => ![this._chipPrev, this._chipPlay, this._chipNext].some(button => button.hover));
@@ -627,11 +901,11 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._art = new Cover('material-media-art', 40);
         const info = new St.BoxLayout({style_class: 'material-media-info', orientation: Clutter.Orientation.VERTICAL,
             y_align: Clutter.ActorAlign.CENTER, x_expand: true});
-        this._title = new St.Label({style_class: 'material-media-title'});
-        this._artist = new St.Label({style_class: 'material-media-artist'});
-        this._album = new St.Label({style_class: 'material-media-album'});
+        this._title = new Marquee('material-media-title');
+        this._artist = new Marquee('material-media-artist');
+        this._album = new Marquee('material-media-album');
         for (const label of [this._title, this._artist, this._album]) {
-            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            label.y_align = Clutter.ActorAlign.START;
             info.add_child(label);
         }
         headBox.add_child(this._art);
@@ -654,10 +928,16 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._lyricsBox = new St.BoxLayout({style_class: 'material-media-lyrics-box', orientation: Clutter.Orientation.VERTICAL, x_expand: true});
         this._lyricsView.set_child(this._lyricsBox);
         card.add_child(this._lyricsView);
+        this._lyricsShown = false;
+        this._lyricsView.hide();
+        // Laid out again (lines added, menu reopened, view growing): back on the current line at once,
+        // not at the top
+        for (const property of ['upper', 'page-size'])
+            this._lyricsView.vadjustment.connect(`notify::${property}`, () => this._scrollLyrics(false));
 
         // Progress: elapsed, remaining
         this._progress = new St.BoxLayout({style_class: 'material-media-progress', orientation: Clutter.Orientation.VERTICAL});
-        this._slider = new Slider(0);
+        this._slider = new WavySlider(0);
         this._slider.add_style_class_name('material-media-slider');
         this._slider.connect('drag-begin', () => (this._seeking = true));
         this._slider.connect('drag-end', () => {
@@ -728,10 +1008,16 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._players = new St.BoxLayout({style_class: 'material-media-players', x_align: Clutter.ActorAlign.CENTER});
         card.add_child(this._players);
 
-        this.menu.connect('open-state-changed', (menu, open) => this._tick(open));
+        this.menu.connect('open-state-changed', (menu, open) => {
+            this._tick(open);
+            this._fitMenu();
+        });
+        // The card is as wide as the chip
+        this.connect('notify::width', () => this._fitMenu());
         settings.connectObject('changed::panel-media-lyrics', () => this._syncLyrics(), this);
         this._interface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._interface.connectObject('changed::color-scheme', () => this._applyPalette(), this);
+        Main.uiGroup.connectObject('notify::style-class', () => this._applyPalette(), this);
 
         this._source = new Players(player => this._added(player), player => this._removed(player));
         this._sync();
@@ -785,17 +1071,21 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             this._position = {value: 0, at: 0, playing: false};
         this._player = player;
         if (!player) {
-            reveal(this, false);
+            this._chipTick(false);
+            this._slider.setPlaying(false);
+            this._reveal(false);
             this.menu.close();
             return;
         }
         const playIcon = player.playing ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
-        this._chipPlay.child.icon_name = playIcon;
+        this._slider.setPlaying(player.playing);
+        this._chipPlay.child.gicon = roundIcon(player.playing ? 'material-media-pause-symbolic.svg' : 'material-media-play-symbolic.svg');
         this._play.child.icon_name = playIcon;
         const artists = player.trackArtists.join(', ');
-        this._chipTitle.text = player.trackTitle;
-        this._chipArtist.text = artists ? `· ${artists}` : '';
-        this._chipArtist.visible = Boolean(artists);
+        const escape = t => GLib.markup_escape_text(t, -1);
+        this._chipTitle.setText(artists ? `${player.trackTitle} · ${artists}` : player.trackTitle,
+            `<span weight="600">${escape(player.trackTitle)}</span>` +
+            (artists ? `<span alpha="70%">\u2002${escape(artists)}</span>` : ''));
         this._title.text = player.trackTitle;
         this._artist.text = artists;
         this._artist.visible = Boolean(artists);
@@ -836,8 +1126,16 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._syncPlayers(players);
         this._syncProgress();
         this._syncLyrics();
+        this._chipTick(player.playing);
         // Once filled: it opens at its width
-        reveal(this, true);
+        this._reveal(true);
+    }
+
+    // The chip and the dot before it open and close together
+    _reveal(shown) {
+        reveal(this, shown);
+        if (this._dot)
+            reveal(this._dot, shown);
     }
 
     async _syncCover(player) {
@@ -868,7 +1166,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
     // The card in the cover's colors (the theme's own without a cover)
     _applyPalette() {
         const dark = this._interface.get_string('color-scheme') === 'prefer-dark';
-        const p = this._hue ? palette(this._hue, dark) : null;
+        const p = this._hue ? palette(this._hue, dark, popupsBlurred()) : null;
         this._palette = p;
         const set = (actor, style) => (actor.style = p ? style : null);
         set(this.menu.box, `background-color: ${p?.surface}; color: ${p?.text};`);
@@ -878,12 +1176,26 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         for (const button of [this._prev, this._next, this._shuffle, this._repeat, this._lyricsButton, this._appButton])
             set(button, `color: ${p?.text};`);
         set(this._play, `background-color: ${p?.accent}; color: ${p?.onAccent};`);
+        set(this, `background-color: ${p?.chip}; color: ${p?.text};`);
+        set(this._chipFill, `background-color: ${p?.fill};`);
+        this._styleChipButtons();
         const slider = `-barlevel-active-background-color: ${p?.accent}; -barlevel-background-color: ${p?.high}; color: ${p?.accent};`;
         set(this._slider, slider);
         set(this._volume, slider);
         set(this._volumeIcon, `color: ${p?.variant};`);
         this._syncToggles();
         this._styleLines();
+    }
+
+    // The chip's buttons light up under the pointer (in the cover's colors when there is one;
+    // the theme's :hover otherwise)
+    _styleChipButtons() {
+        const p = this._palette;
+        for (const button of [this._chipPrev, this._chipNext]) {
+            button.style = p ? `color: ${p.text};${button.hover ? ` background-color: ${p.hover};` : ''}` : null;
+        }
+        this._chipPlay.style = p
+            ? `background-color: ${this._chipPlay.hover ? p.accentHover : p.accent}; color: ${p.onAccent};` : null;
     }
 
     // Toggles on: the accent (checked style from the theme without a cover)
@@ -916,6 +1228,11 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             button.connect('clicked', () => this._pick(player));
             this._players.add_child(button);
         }
+    }
+
+    _fitMenu() {
+        if (this.menu.isOpen && this.width > 0 && !this.get_transition('width'))
+            this.menu.box.width = this.width;
     }
 
     // ----- Progress -----
@@ -954,6 +1271,13 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         if (!player || !this.menu.isOpen)
             return;
         this._slider.reactive = player.canSeek;
+        this._askPosition();
+    }
+
+    _askPosition() {
+        const player = this._player;
+        if (!player)
+            return;
         Gio.DBus.session.call(player.busName, PLAYER_PATH, 'org.freedesktop.DBus.Properties', 'Get',
             new GLib.Variant('(ss)', [PLAYER_IFACE, 'Position']), new GLib.VariantType('(v)'),
             Gio.DBusCallFlags.NONE, 1000, null, (connection, result) => {
@@ -964,8 +1288,45 @@ class MaterialMediaIndicator extends PanelMenu.Button {
                     this._position = {value: position, at: GLib.get_monotonic_time(), playing: player.playing};
                     this._showTime();
                     this._followLyrics();
+                    this._chipProgress(false);
                 } catch {}
             });
+    }
+
+    // The chip: its fill follows the estimated position, the real one is asked now and then
+    _chipTick(playing) {
+        if (this._chipTickId)
+            GLib.source_remove(this._chipTickId);
+        this._chipTickId = 0;
+        this._chipTicks = 0;
+        this._askPosition();
+        this._chipProgress(false);
+        if (!playing)
+            return;
+        this._chipTickId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CHIP_TICK, () => {
+            if (++this._chipTicks % CHIP_ASK === 0 && !this.menu.isOpen)
+                this._askPosition();
+            this._chipProgress(true);
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _chipProgress(smooth) {
+        const length = this._player?.length ?? 0;
+        const fill = this._chipFill;
+        fill.visible = length > 0;
+        if (!fill.visible)
+            return;
+        // At 0 it is hidden behind the cover (and its inset), at the end it covers the whole chip
+        const start = this._chipCover.x + this._chipCover.width + this._chipCover.x;
+        const full = this._chipFrame.width;
+        const ratio = Math.min(Math.max(this._estimate() / length, 0), 1);
+        const width = Math.round(Math.min(start + ratio * (full - start), full));
+        fill.remove_transition('width');
+        if (smooth && this.mapped && St.Settings.get().enable_animations)
+            fill.ease({width, duration: CHIP_TICK, mode: Clutter.AnimationMode.LINEAR});
+        else
+            fill.width = width;
     }
 
     _showTime() {
@@ -986,6 +1347,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         position = Math.round(Math.min(Math.max(position, 0), length));
         this._position = {value: position, at: GLib.get_monotonic_time(), playing: player.playing};
         this._showTime();
+        this._chipProgress(false);
         player.setPosition(position);
         this._followLyrics();
     }
@@ -996,7 +1358,7 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._lyricsButton.checked = on;
         this._syncToggles();
         const player = this._player;
-        this._lyricsView.visible = on && Boolean(player);
+        this._revealLyrics(on && Boolean(player));
         if (!on || !player || !this.menu.isOpen)
             return;
         const key = `${player.trackArtists.join(', ')}\n${player.trackTitle}`;
@@ -1035,9 +1397,47 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             this._lyricsBox.add_child(button);
             this._lines.push({time: line.time, button});
         }
-        this._lyricsView.vadjustment.value = 0;
         this._styleLines();
         this._followLyrics();
+        this._scrollLyrics(false);
+    }
+
+    // The lyrics open and close in height (and fade), when they are turned on or off with the menu open
+    _revealLyrics(shown) {
+        if (shown === this._lyricsShown)
+            return;
+        this._lyricsShown = shown;
+        const view = this._lyricsView;
+        const from = view.visible ? view.height : 0;
+        view.remove_transition('height');
+        view.remove_transition('opacity');
+        const done = () => {
+            view.height = -1;
+            view.clip_to_allocation = false;
+        };
+        if (!this.menu.isOpen || !view.get_parent()?.mapped || !St.Settings.get().enable_animations) {
+            done();
+            view.opacity = 255;
+            view.visible = shown;
+            return;
+        }
+        view.clip_to_allocation = true;
+        if (shown) {
+            view.opacity = 0;
+            view.show();
+            const [, natural] = view.get_preferred_height(view.width);
+            view.height = from;
+            view.ease({height: natural, opacity: 255, duration: 350, mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+                onStopped: done});
+        } else {
+            view.height = from;
+            view.ease({height: 0, opacity: 0, duration: 200, mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                onStopped: finished => {
+                    done();
+                    if (finished)
+                        view.hide();
+                }});
+        }
     }
 
     // The line being sung in the middle, the others dimmed
@@ -1052,13 +1452,29 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             return;
         this._current = index;
         this._styleLines();
-        const line = this._lines[Math.max(index, 0)].button;
+        this._scrollLyrics(true);
+    }
+
+    // The current line in the middle (smooth when it changes, at once when the view is laid out
+    // again). Not before the lines have their place: they would all be at the top.
+    _scrollLyrics(smooth) {
+        if (!this._synced || !this._lines.length || !this._lyricsView.visible)
+            return;
+        // (has_allocation() is false while a relayout is pending: the current line's new style
+        // asks for one. Its last place is good enough, a new layout moves it again)
+        const line = this._lines[Math.max(this._current, 0)].button;
+        const {y1, y2} = line.get_allocation_box();
+        if (!(y2 > y1))
+            return;
         const adjustment = this._lyricsView.vadjustment;
-        const target = line.y + line.height / 2 - adjustment.page_size / 2;
-        adjustment.ease(Math.max(0, Math.min(target, adjustment.upper - adjustment.page_size)), {
-            duration: 350,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        });
+        const target = Math.max(0, Math.min(line.y + line.height / 2 - adjustment.page_size / 2,
+            adjustment.upper - adjustment.page_size));
+        if (smooth) {
+            adjustment.ease(target, {duration: 350, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        } else {
+            adjustment.remove_transition('value');
+            adjustment.value = target;
+        }
     }
 
     _styleLines() {
@@ -1079,6 +1495,9 @@ class MaterialMediaIndicator extends PanelMenu.Button {
 
     destroy() {
         this._tick(false);
+        if (this._chipTickId)
+            GLib.source_remove(this._chipTickId);
+        this._chipTickId = 0;
         for (const player of this._order)
             player.disconnectObject(this);
         this._order = [];
@@ -1113,6 +1532,16 @@ export class MaterialMedia {
             const clock = Main.panel.statusArea.dateMenu?.container;
             const index = clock?.get_parent() === center ? center.get_children().indexOf(clock) + 1 : -1;
             Main.panel.addToStatusArea(ROLE, this._indicator, index, 'center');
+            // The dot between the clock and the chip, shown with the chip
+            const dot = new St.Bin({
+                style_class: 'material-media-dot-box',
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Widget({style_class: 'material-media-dot'}),
+            });
+            center.insert_child_below(dot, this._indicator.container);
+            reveal(dot, this._indicator._materialShown === true);
+            this._indicator._dot = dot;
+            this._indicator.connect('destroy', () => dot.destroy());
         } else if (!on && this._indicator) {
             this._indicator.destroy();
             this._indicator = null;

@@ -4,9 +4,9 @@ Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the 
 [matugen](https://github.com/InioX/matugen) and applied to the shell, to GTK4/libadwaita and GTK3 apps,
 to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis terminal, to
 ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
-floating top bar islands with a battery bar, a ChromeOS-style floating dock (quick settings and ArcMenu in
-it), an Alt+Tab switcher with large window previews and window tiling with a layout picker that slides
-out from under the center island.
+floating top bar islands with a battery bar, media controls and the weather, a ChromeOS-style floating
+dock (quick settings and ArcMenu in it), an Alt+Tab switcher that shuffles the windows like a deck of
+cards and window tiling with a layout picker that slides out from under the center island.
 
 ## Screenshots
 
@@ -146,7 +146,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `weather.js` (weather), `popups.js` (menus unfolding from their button), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -201,24 +201,42 @@ when its content changes. A light/dark switch only redoes what depends on the st
 login screen are updated after the crossfade, not during it. On the lock screen the theme stays (GNOME
 disables extensions there).
 
-- **Top bar**: floating islands; they merge into a bar attached to the edge when a window is maximized.
+- **Top bar**: floating islands; a full bar from edge to edge, darker than the windows' header bars,
+  unfolds behind them (the islands fade out on it, their chips stay) while a window is maximized (setting: automatic, always islands, or always the full bar). The islands never move nor
+  change size, and neither does the space kept for the bar: maximized windows are not resized.
   The workspace indicator is on the left (kept visible even if ArcMenu hides the Activities button). The
   right island ends with the battery: a bar (on_surface, primary while charging, error under 15 %) and
   the percentage on its right, hidden on a computer without a battery. The quick settings are in the dock.
   While the camera or the microphone is in use, a green chip with their icons opens the right island
   (like Android's privacy chip; a muted microphone does not count). While something plays or is paused,
-  a media chip follows the clock in the center island (round cover, title · artist, previous /
-  play-pause / next). Its menu is a card in the cover's colors (like Android's media player): large
-  cover, title, artist, album, a seekable progress bar with the remaining time, shuffle · previous /
+  a media chip follows the clock in the center island, after a dot, in the cover's colors and of a set width: round
+  cover, title and artist (scrolling when too long, as Android's marquee: the text goes out whole
+  before its start comes back), rounded previous /
+  play-pause / next buttons that light up under the pointer, and the part played filling the chip from
+  behind the cover. Its menu is a card as wide as the chip, in the cover's colors (like Android's media
+  player; translucent over the blur when Blur my Shell blurs the popups): large cover, title, artist, album, a seekable progress bar with the remaining time (its
+  played part waving up and down to the handle while it plays, in long soft waves as on Android), shuffle · previous /
   play-pause / next · repeat, the app and its volume, the other players; synced lyrics from lrclib.net
-  when turned on (off by default: the song's title and artist are sent there), a click on a line goes
-  there. Every MPRIS player on the session bus, no other extension needed (`media.js`, can be turned off). Chips sit 4 px
+  when turned on (off by default: the song's title and artist are sent there), unrolling when turned
+  on, the line being sung kept in the middle, a click on a line goes there. Every MPRIS player on the session bus, no other extension needed (`media.js`, can be turned off). Chips sit 4 px
   from every edge of their island, ends included. These two chips open in width from their place, the
   island growing with them, and close the same way (`reveal.js`; instant with animations off).
+  The weather sits just before the clock, the two as one pill cut in two (M3 split button: same color
+  and height, 2 px apart, 8 px corners where they meet): icon and temperature. Its menu is a card
+  centered on the screen, as the clock menu: the place (a click opens
+  GNOME Weather), when it was updated and a refresh button; now (icon, temperature, condition; feels
+  like, today's high and low on one line); one strip with the wind, the humidity and the next sunrise
+  or sunset; the next 24 hours scrolled sideways and the next 5 days with their range of temperatures,
+  the chance of rain only from 30 %. Kept light: the rest is in GNOME Weather. The card scrolls on a screen too short for it. Data from [Open-Meteo](https://open-meteo.com)
+  (free, no key; the place's coordinates are sent there), updated every 15 minutes, when the network
+  comes back and when the menu opens on old data. The place is GNOME Weather's, or a city searched for
+  in the settings; units automatic (from the region), metric or imperial (`weather.js`, can be turned
+  off). It replaces a weather extension such as SimpleWeather: disable that one to avoid two.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
   tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
-- **Clock menu and notifications**: same family, Today / Clocks / Weather cards and notifications as
-  rounded surface_container_highest cards, tonal Clear button, matching banners.
+- **Clock menu and notifications**: same family, Today / Clocks cards and notifications as rounded
+  surface_container_highest cards, tonal Clear button, matching banners. No weather card, and the menu
+  is centered on the screen even when the media chip pushes the clock aside (`panel.js`).
 - **Menus, dialogs, OSD**: tinted surface, rounded items with M3 state layers, tonal submenus; OSD
   (volume, brightness) and workspace switcher as surface_container_high pills, lifted above the dock.
 
@@ -344,10 +362,13 @@ tools/screenshots.sh                  # README screenshots → docs/screenshots/
 `tools/test-shell@local` opens two apps, then with a virtual pointer and keyboard exercises the dock
 (hover, launcher, drag and drop, auto-hide), the top bar and battery bar, quick settings, menus, OSD,
 Alt+Tab, the theme lifecycle (light/dark switch with both variants kept, palette crossfade) and tiling
-(edges, picker, snap assist, resizing together, shortcuts; `PREVIEW_SHELL_ONLY=tiling` runs only those).
+(edges, picker, snap assist, resizing together, shortcuts; `PREVIEW_SHELL_ONLY=tiling` runs only those),
+the media chip and card with a fake MPRIS player (`=media`) and the weather with a fake Open-Meteo
+answer, without network (`=weather`).
 
-To translate the extension settings: `xgettext --from-code=UTF-8 -L JavaScript -k_ -o po/material-gnome.pot
-extension/material-gnome@radinux.local/prefs.js`, then add `po/<lang>.po`.
+To translate the extension (its settings and the weather): `xgettext --from-code=UTF-8 -L JavaScript -k_
+--add-comments=Translators -o po/material-gnome.pot extension/material-gnome@radinux.local/{prefs,weather}.js`,
+then add `po/<lang>.po`.
 
 ## Credits and license
 

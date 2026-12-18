@@ -63,11 +63,12 @@ EXTRA = """
   transition-duration: 250ms;
 }
 
-/* Maximized window (Material GNOME extension): the islands merge into a bar attached to the edge */
-#panel.material-attached {
-  margin: 0;
-  border-radius: 0;
-  background-color: @SC@;
+/* Full bar (Material GNOME extension, setting panel-style): behind the islands, in surface (one
+   tone below the windows' surface_container header bars: the bar stays apart from a maximized
+   window); the islands, which neither move nor change size, fade out on it (only their chips are
+   left); the extension unfolds it from the bar's shape to the edges and sets its corners */
+.material-panel-bar {
+  background-color: @S@;
 }
 #panel.material-attached #panelLeft, #panel.material-attached #panelCenter, #panel.material-attached #panelRight {
   background-color: transparent;
@@ -92,42 +93,49 @@ EXTRA = """
   icon-size: 1.1em;
 }
 
-/* Media (Material GNOME extension): a chip after the clock while something plays — round cover at
-   the chip's start (3 px inset), title · artist, previous / play-pause / next — and a card in its menu */
+/* Media (Material GNOME extension): a chip after the clock while something plays, in the cover's
+   colors (set by the extension; the theme's below until a cover is there), of a set width (its
+   menu's card is as wide): round cover at the chip's start (3 px inset), title and artist (scrolling
+   when too long), previous / play-pause (filled) / next, and the part
+   played filling the chip from behind the cover. A card in its menu. */
+/* A dot between the clock and the media chip (opens and closes with it) */
+.material-media-dot-box {
+  padding: 0 6px;
+}
+.material-media-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: @OSV@;
+}
 #panel #panelCenter .panel-button.material-media {
   -natural-hpadding: 0;
   -minimum-hpadding: 0;
 }
 .material-media-chip {
+  width: 25em;
   padding: 0 3px;
-  spacing: 8px;
+  spacing: 10px;
+}
+.material-media-chip-fill {
+  border-radius: 999px;
+  background-color: st-transparentize(@P@, 0.78);
 }
 .material-media-chip-cover {
-  width: 26px;
-  height: 26px;
+  width: 29px;
+  height: 29px;
   border-radius: 999px;
   background-color: @SCHG@;
   color: @OS@;
   background-size: cover;
   background-position: center;
 }
-.material-media-chip-text {
-  spacing: 5px;
-}
-.material-media-chip-title {
-  max-width: 13em;
-  font-weight: bold;
-}
-.material-media-chip-artist {
-  max-width: 9em;
-  color: st-transparentize(@OSEC@, 0.3);
-}
 .material-media-chip-buttons {
-  spacing: 0;
+  spacing: 8px;
 }
 .material-media-chip-button {
-  width: 26px;
-  height: 26px;
+  width: 29px;
+  height: 29px;
   border-radius: 999px;
   color: @OSEC@;
 }
@@ -135,13 +143,25 @@ EXTRA = """
   icon-size: 16px;
 }
 .material-media-chip-button:hover {
-  background-color: st-transparentize(@OSEC@, 0.88);
+  background-color: st-transparentize(@OSEC@, 0.82);
 }
 .material-media-chip-button:active {
-  background-color: st-transparentize(@OSEC@, 0.8);
+  background-color: st-transparentize(@OSEC@, 0.72);
 }
 .material-media-chip-button:insensitive {
   color: st-transparentize(@OSEC@, 0.62);
+}
+/* Play / pause: the filled one, as in the card */
+.material-media-chip-play {
+  width: 38px;
+  background-color: @P@;
+  color: @OP@;
+}
+.material-media-chip-play:hover {
+  background-color: st-lighten(@P@, 10%);
+}
+.material-media-chip-play:active {
+  background-color: st-lighten(@P@, 16%);
 }
 .material-media-item, .material-media-item:hover {
   padding: 6px;
@@ -149,7 +169,6 @@ EXTRA = """
 }
 /* The card: in the cover's colors (set by media.js), the theme's without a cover */
 .material-media-card {
-  width: 26em;
   spacing: 12px;
 }
 .material-media-head-row {
@@ -322,6 +341,191 @@ EXTRA = """
   background-color: st-mix(@OS@, @SCHG@, 8%);
 }
 
+/* Weather (Material GNOME extension): a chip before the clock, the two as one pill cut in two
+   (M3 split button: the clock's color and height, 2 px apart, 8 px inner corners: the extension
+   sets the corners from the height, St scaling them all down when one is larger; no transparent
+   border as GNOME gives its buttons, which would make it shorter than the clock); a card in its
+   menu, centered on the screen */
+#panel #panelCenter .panel-button.material-weather {
+  background-color: @PC@;
+  color: @OPC@;
+  margin: 4px 0 4px 2px;
+  border-width: 0;
+  border-radius: 18px 8px 8px 18px;
+  -natural-hpadding: 10px;
+  -minimum-hpadding: 8px;
+}
+#panel #panelCenter .panel-button.material-weather:hover, #panel #panelCenter .panel-button.material-weather:focus {
+  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.92);
+}
+#panel #panelCenter .panel-button.material-weather:active, #panel #panelCenter .panel-button.material-weather:checked {
+  background-color: @PC@;
+  color: @OPC@;
+  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.88);
+}
+#panel .panel-button.clock-display.material-weather-joined .clock {
+  border-radius: 8px 18px 18px 8px;
+}
+.material-weather-chip {
+  spacing: 6px;
+}
+.material-weather-chip-icon {
+  icon-size: 16px;
+}
+.material-weather-chip-temp {
+  font-weight: bold;
+}
+.material-weather-item, .material-weather-item:hover {
+  padding: 6px;
+  background-color: transparent;
+}
+.material-weather-card {
+  width: 24em;
+  spacing: 8px;
+}
+.material-weather-head {
+  spacing: 4px;
+}
+.material-weather-place {
+  border-radius: 18px;
+  padding: 6px 10px;
+}
+.material-weather-place:hover, .material-weather-place:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-weather-place-name {
+  font-weight: bold;
+  font-size: 1.15em;
+  color: @OS@;
+}
+.material-weather-updated {
+  font-size: 0.85em;
+  color: @OSV@;
+}
+.material-weather-refresh {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: @OS@;
+}
+.material-weather-refresh StIcon {
+  icon-size: 18px;
+}
+.material-weather-refresh:hover, .material-weather-refresh:focus {
+  background-color: st-transparentize(@OS@, 0.92);
+}
+.material-weather-refresh:insensitive {
+  color: st-transparentize(@OS@, 0.62);
+}
+.material-weather-now {
+  spacing: 14px;
+  padding: 0 8px;
+}
+.material-weather-now-icon {
+  icon-size: 48px;
+  color: @P@;
+}
+.material-weather-now-temp {
+  font-size: 2.6em;
+  font-weight: 300;
+  color: @OS@;
+}
+.material-weather-now-condition {
+  font-weight: bold;
+  color: @OS@;
+}
+.material-weather-now-detail {
+  font-size: 0.9em;
+  color: @OSV@;
+}
+/* One strip: wind, humidity, the next sunrise or sunset (three thirds, no titles) */
+.material-weather-details {
+  padding: 8px 4px;
+  border-radius: 16px;
+  background-color: @SCHG@;
+}
+.material-weather-detail {
+  spacing: 6px;
+}
+.material-weather-detail-icon {
+  icon-size: 16px;
+  color: @P@;
+}
+.material-weather-detail-value {
+  color: @OS@;
+}
+/* Next hours: one tonal block scrolled sideways, as the days, faded where cut */
+.material-weather-hours-scroll {
+  -st-hfade-offset: 24px;
+  border-radius: 16px;
+  background-color: @SCHG@;
+}
+.material-weather-hours {
+  padding: 8px 4px;
+}
+.material-weather-hour {
+  width: 48px;
+  spacing: 4px;
+}
+.material-weather-hour-time {
+  font-size: 0.8em;
+  color: @OSV@;
+}
+.material-weather-hour-icon {
+  icon-size: 18px;
+  color: @OS@;
+}
+.material-weather-hour-temp {
+  font-weight: bold;
+  color: @OS@;
+}
+.material-weather-chance {
+  font-size: 0.75em;
+  color: @P@;
+}
+/* Next days: their range of temperatures within the days' */
+.material-weather-days {
+  spacing: 0;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background-color: @SCHG@;
+}
+.material-weather-day {
+  spacing: 8px;
+  padding: 2px 0;
+}
+.material-weather-day-name {
+  color: @OS@;
+}
+.material-weather-day-icon {
+  icon-size: 18px;
+  color: @OS@;
+}
+.material-weather-day-low {
+  width: 2.4em;
+  text-align: right;
+  color: @OSV@;
+}
+.material-weather-day-high {
+  width: 2.4em;
+  font-weight: bold;
+  color: @OS@;
+}
+.material-weather-range {
+  height: 4px;
+  border-radius: 999px;
+  background-color: st-transparentize(@OS@, 0.88);
+}
+.material-weather-range-fill {
+  height: 4px;
+  border-radius: 999px;
+  background-color: @P@;
+}
+.material-weather-credit {
+  font-size: 0.75em;
+  color: @OSV@;
+}
+
 /* Lock and login screens: no islands */
 #panel.unlock-screen, #panel.login-screen,
 #panel.unlock-screen #panelLeft, #panel.unlock-screen #panelCenter, #panel.unlock-screen #panelRight,
@@ -372,12 +576,16 @@ EXTRA = """
   margin: 4px 2px;
   border-radius: 999px;
 }
+/* Its states in the chip's color: an inset shadow would stay inside GNOME's transparent 3 px border
+   of .clock and show as a smaller pill in the chip */
 #panel .panel-button.clock-display:hover .clock, #panel .panel-button.clock-display:focus .clock {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.92);
+  background-color: st-mix(@OPC@, @PC@, 8%);
+  box-shadow: none;
 }
 #panel .panel-button.clock-display:checked .clock, #panel .panel-button.clock-display:active .clock,
 #panel .panel-button.clock-display:active .clock:hover, #panel .panel-button.clock-display:checked .clock:hover {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.88);
+  background-color: st-mix(@OPC@, @PC@, 12%);
+  box-shadow: none;
 }
 
 /* Other buttons of the center island (weather…) as secondary_container chips,
@@ -405,6 +613,13 @@ EXTRA = """
   margin: 0;
   -natural-hpadding: 0;
   -minimum-hpadding: 0;
+}
+/* …nor the chip states of the island's buttons: hovered or open, its button would draw a second
+   pill of its own size over the clock's chip (its state layer is on .clock, above) */
+#panel #panelCenter .panel-button.clock-display:hover, #panel #panelCenter .panel-button.clock-display:focus,
+#panel #panelCenter .panel-button.clock-display:active, #panel #panelCenter .panel-button.clock-display:checked {
+  background-color: transparent;
+  box-shadow: none;
 }
 
 /* Left island harmonized: buttons as secondary_container chips (4 px inset),
@@ -1327,7 +1542,7 @@ EXTRA = """
   box-shadow: none;
 }
 """
-ROLES = {"SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
+ROLES = {"S": "surface", "SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
          "PC": "primary_container", "OPC": "on_primary_container",
          "SEC": "secondary_container", "OSEC": "on_secondary_container", "ERR": "error"}
 

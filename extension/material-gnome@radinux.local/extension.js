@@ -2,8 +2,10 @@
 // - theme.js    : Material You shell theme, loaded while the extension is enabled (when disabled,
 //                 GNOME's default theme comes back);
 // then four independent parts, each with its own settings page:
+// - popups.js   : popups (quick settings, clock, media, menus) unfold from their button;
 // - panel.js    : top bar (attached bar when a window is maximized, active workspace dot);
 //                 media.js: media controls in its center island;
+//                 weather.js: weather in its center island (Open-Meteo);
 // - dock.js     : floating ChromeOS-shelf-like dock (previews, drag and drop, quick settings);
 // - switcher.js : Alt+Tab with large window thumbnails;
 // - tiling.js   : window tiling (edges, layout picker under the center island, Super+arrows).
@@ -12,14 +14,17 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {MaterialDock} from './dock.js';
 import {MaterialMedia} from './media.js';
 import {MaterialPanel} from './panel.js';
+import {MaterialPopups} from './popups.js';
 import {MaterialSwitcher} from './switcher.js';
 import {MaterialTheme} from './theme.js';
 import {MaterialTiling} from './tiling.js';
+import {MaterialWeather} from './weather.js';
 
 export default class MaterialGnomeExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._theme = new MaterialTheme(this._settings);
+        this._popups = new MaterialPopups();
         this._panel = new MaterialPanel(this._settings);
         this._dock = null;
         this._settings.connectObject('changed::dock-enabled', () => this._syncDock(), this);
@@ -38,6 +43,12 @@ export default class MaterialGnomeExtension extends Extension {
             console.error(`Material GNOME: media controls disabled: ${e}\n${e.stack}`);
             this._media = null;
         }
+        try {
+            this._weather = new MaterialWeather(this._settings);
+        } catch (e) {
+            console.error(`Material GNOME: weather disabled: ${e}\n${e.stack}`);
+            this._weather = null;
+        }
     }
 
     // The dock is created and removed live with its setting
@@ -53,6 +64,8 @@ export default class MaterialGnomeExtension extends Extension {
 
     disable() {
         this._settings.disconnectObject(this);
+        this._weather?.destroy();
+        this._weather = null;
         this._media?.destroy();
         this._media = null;
         this._tiling?.destroy();
@@ -63,6 +76,8 @@ export default class MaterialGnomeExtension extends Extension {
         this._dock = null;
         this._panel?.destroy();
         this._panel = null;
+        this._popups?.destroy();
+        this._popups = null;
         this._theme?.destroy();
         this._theme = null;
         this._settings = null;

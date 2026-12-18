@@ -223,19 +223,42 @@ async function testSettings(ext, move) {
     await wait(1500);
     lines.push(`back to the desktop: dock visible: ${dock.actor.visible}`);
 
-    // Top bar (panel.js): attached to the edge when a window is maximized
+    // Top bar (panel.js): the full bar behind the islands (auto: while a window is maximized)
     {
         const w = global.display.focus_window;
+        const bar = ext._panel?._bar;
+        const box = Main.layoutManager.panelBox;
+        const geo = a => {
+            const [x, y] = a.get_transformed_position();
+            return [x, y, a.width, a.height].map(Math.round).join(',');
+        };
+        const before = {panel: geo(Main.panel), center: geo(Main.panel._centerBox), box: box.height, area: area()};
+        const attached = () => Main.panel.has_style_class_name('material-attached');
         setMaximized(w, true);
         await wait(1000);
-        const attached = Main.panel.has_style_class_name('material-attached');
-        settings.set_boolean('panel-attach-maximized', false);
-        await wait(300);
-        const off = !Main.panel.has_style_class_name('material-attached');
-        settings.reset('panel-attach-maximized');
+        const full = attached() && bar?.visible && bar.opacity === 255 && geo(bar) === geo(box);
+        const still = geo(Main.panel) === before.panel && geo(Main.panel._centerBox) === before.center && box.height === before.box;
+        lines.push(`top bar, auto, window maximized: full bar behind the islands (${bar && geo(bar)} = ${geo(box)}), islands unchanged (${geo(Main.panel._centerBox)}), panel box height unchanged (${box.height}): ${Boolean(full) && still}`);
+        const ui = Main.layoutManager.uiGroup.get_children();
+        const barAbove = ui.indexOf(global.window_group) < ui.indexOf(bar) && ui.indexOf(bar) < ui.indexOf(box);
+        lines.push(`top bar: the full bar under the panel box, above the windows: ${barAbove}`);
+        const color = a => a.get_theme_node().get_background_color();
+        const islandsGone = [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox]
+            .every(b => color(b).alpha === 0 && b.get_theme_node().get_background_gradient()[0] === St.GradientType.NONE);
+        lines.push(`top bar: the full bar opaque (${color(bar).to_string()}), the islands not seen on it: ${color(bar).alpha === 255 && islandsGone}`);
+        settings.set_string('panel-style', 'islands');
+        await wait(1000);
+        const islands = !attached() && !bar.visible;
         setMaximized(w, false);
         await wait(1000);
-        lines.push(`top bar: attached with a maximized window: ${attached}, setting off: detached: ${off}, window restored: detached: ${!Main.panel.has_style_class_name('material-attached')}`);
+        const autoOff = !attached() && !bar.visible;
+        settings.set_string('panel-style', 'full');
+        await wait(1000);
+        const fullAlways = attached() && bar.visible && geo(bar) === geo(box);
+        settings.reset('panel-style');
+        await wait(1000);
+        lines.push(`top bar: style islands: no bar with a maximized window (${islands}), auto: none once restored (${autoOff}), full: a bar without one (${fullAlways}), work area unchanged (${area()}): ` +
+            `${islands && autoOff && fullAlways && !attached() && area() === before.area}`);
     }
 
     // Dock icon padding
@@ -394,6 +417,28 @@ async function testSettings(ext, move) {
         // It opens and closes in width (not popping in and out)
         lines.push(`privacy chip animated: opening ${opening}, full ${full}, closing ${closing}: ` +
             `${opening[0] && opening[1] > 0 && opening[1] < full && closing[0] && closing[1] > 0 && closing[1] < full}`);
+        // Clock menu: no weather card, even when GNOME shows it again (weather changed)
+        {
+            const weather = Main.panel.statusArea.dateMenu?._weatherItem;
+            const atRest = weather && !weather.visible;
+            weather?.show();
+            lines.push(`clock menu without weather: hidden (${atRest}), still hidden when GNOME shows it (${weather && !weather.visible}): ` +
+                `${!!weather && atRest && !weather.visible}`);
+            // Centered on the screen, not under the clock
+            const menu = Main.panel.statusArea.dateMenu?.menu;
+            menu?.open(0);
+            await wait(500);
+            const box = menu?._boxPointer;
+            const [bx] = box?.get_transformed_position() ?? [NaN];
+            const [bw] = box?.get_transformed_size() ?? [NaN];
+            const monitor = Main.layoutManager.primaryMonitor;
+            const middle = Math.round(bx + bw / 2), screenMiddle = Math.round(monitor.x + monitor.width / 2);
+            const [cx] = Main.panel.statusArea.dateMenu.get_transformed_position();
+            menu?.close(0);
+            await wait(300);
+            lines.push(`clock menu centered on the screen: middle ${middle} (screen ${screenMiddle}, clock at ${Math.round(cx)}): ` +
+                `${Math.abs(middle - screenMiddle) <= 1}`);
+        }
         // Clock chip: 4 px from every edge of the center island
         const center = Main.panel._centerBox;
         const clock = Main.panel.statusArea.dateMenu?._clockDisplay;
@@ -1437,8 +1482,9 @@ async function testMedia(ext, move, pointer) {
     const ind = indicator();
     const center = Main.panel._centerBox.get_children();
     const clockAt = center.indexOf(Main.panel.statusArea.dateMenu.container);
-    lines.push(`playing: chip after the clock (${center.indexOf(ind.container)} after ${clockAt}), title "${ind._chipTitle.text}", pause icon: ` +
-        `${ind.visible && center.indexOf(ind.container) === clockAt + 1 && ind._chipTitle.text.startsWith('A rather') && ind._chipPlay.child.icon_name === 'media-playback-pause-symbolic'}`);
+    const dot = ind._dot;
+    lines.push(`playing: chip after the clock and a dot (${center.indexOf(dot)}, ${center.indexOf(ind.container)} after ${clockAt}; dot ${Math.round(dot.width)}x${Math.round(dot.height)} shown ${dot.visible}), title "${ind._chipTitle.text}", pause icon: ` +
+        `${ind.visible && dot.visible && dot.width > 0 && center.indexOf(dot) === clockAt + 1 && center.indexOf(ind.container) === clockAt + 2 && ind._chipTitle.text.startsWith('A rather') && ind._chipPlay.child.gicon?.get_file?.().get_basename() === 'material-media-pause-symbolic.svg'}`);
     lines.push(`cover in the chip (${ind._chipCover.style}): ${Boolean(cover) && (ind._chipCover.style ?? '').includes('background-image')}`);
     await shoot('media-chip');
     out();
@@ -1446,12 +1492,89 @@ async function testMedia(ext, move, pointer) {
     // Play/pause from the chip, without opening the menu
     await click(ind._chipPlay);
     lines.push(`chip button: paused (${player.status}, ${player.calls.join(',')}), play icon, menu closed (${ind.menu.isOpen}): ` +
-        `${player.status === 'Paused' && ind._chipPlay.child.icon_name === 'media-playback-start-symbolic' && !ind.menu.isOpen}`);
+        `${player.status === 'Paused' && ind._chipPlay.child.gicon?.get_file?.().get_basename() === 'material-media-play-symbolic.svg' && !ind.menu.isOpen}`);
     out();
 
-    lines.push(`chip: "${ind._chipTitle.text}" "${ind._chipArtist.text}", previous / play-pause / next: ` +
-        `${ind._chipArtist.text === '· First Artist' && [ind._chipPrev, ind._chipPlay, ind._chipNext].every(b => b.visible && b.reactive)}`);
+    lines.push(`chip: "${ind._chipTitle.text}", previous / play-pause / next: ` +
+        `${ind._chipTitle.text === 'A rather long song title for the chip · First Artist' && [ind._chipPrev, ind._chipPlay, ind._chipNext].every(b => b.visible && b.reactive)}`);
+    // The part played fills the chip from behind the cover (0:42 of 3:20), in the cover's colors
+    const fill = ind._chipFill;
+    const fillStart = ind._chipCover.x * 2 + ind._chipCover.width;
+    const fillWanted = fillStart + 42 / 200 * (ind._chipFrame.width - fillStart);
+    lines.push(`chip progress: ${Math.round(fill.width)} px of ${ind._chipFrame.width} (~${Math.round(fillWanted)}), full height ${fill.height}/${ind._chipFrame.height} at x ${fill.x}, ` +
+        `cover colors (${ind.style}): ${fill.visible && Math.abs(fill.width - fillWanted) < 12 && fill.height === ind._chipFrame.height && fill.x === 0 && (ind.style ?? '').includes('background-color')}`);
     out();
+
+    // The chip's buttons light up under the pointer (in the cover's colors), spaced apart
+    {
+        const [nx, ny] = ind._chipNext.get_transformed_position();
+        move(Math.round(nx + ind._chipNext.width / 2), Math.round(ny + ind._chipNext.height / 2));
+        await wait(400);
+        const hovered = {hover: ind._chipNext.hover, style: ind._chipNext.style};
+        const [px] = ind._chipPlay.get_transformed_position();
+        const [pvx] = ind._chipPrev.get_transformed_position();
+        const gap = Math.round(px - (pvx + ind._chipPrev.width));
+        await shoot('media-chip-hover');
+        move(800, 500);
+        await wait(400);
+        lines.push(`chip button under the pointer lit (${hovered.style}), then not (${ind._chipNext.style}), ${gap} px between buttons: ` +
+            `${hovered.hover && hovered.style.includes('background-color') && !ind._chipNext.style.includes('background-color') && gap >= 8}`);
+    }
+    out();
+
+    // Popups unfold from their button (animations on): media menu and quick settings
+    {
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const animations = iface.get_boolean('enable-animations');
+        iface.set_boolean('enable-animations', true);
+        await wait(300);
+        for (const [name, menu, source] of [['media', ind.menu, ind], ['quick settings', Main.panel.statusArea.quickSettings.menu, Main.panel.statusArea.quickSettings]]) {
+            const box = menu._boxPointer;
+            menu.toggle();
+            await wait(90);
+            const early = {scale: box.scale_x, opacity: box.opacity};
+            const {x: px, y: py} = box.pivot_point;
+            const real = box._sourceActor ?? source;
+            const [sx, sy] = real.get_transformed_position();
+            const {x1, y1, x2, y2} = box.get_allocation_box(); // (the box is scaled: not its transformed place)
+            const pivotAt = [Math.round(x1 + px * (x2 - x1)), Math.round(y1 + py * (y2 - y1))];
+            const sourceAt = [Math.round(sx + real.width / 2), Math.round(sy + real.height / 2)];
+            if (name === 'media')
+                await shoot('popup-opening');
+            await wait(700);
+            const open = {scale: box.scale_x, opacity: box.opacity};
+            menu.toggle();
+            await wait(60);
+            const closing = {scale: box.scale_x, visible: box.visible};
+            await wait(500);
+            const nearX = Math.abs(pivotAt[0] - sourceAt[0]) < 4 || px === 0 || px === 1;
+            lines.push(`${name} popup unfolds from its button: early scale ${early.scale.toFixed(2)} opacity ${early.opacity}, ` +
+                `grows from ${pivotAt} (button at ${sourceAt}, side ${box._arrowSide}), open ${open.scale.toFixed(2)}/${open.opacity}, ` +
+                `closing ${closing.scale.toFixed(2)} then hidden (${box.visible}): ` +
+                `${early.scale < 0.99 && open.scale === 1 && open.opacity === 255 && nearX && closing.visible && closing.scale < 1 && !box.visible && !menu.isOpen}`);
+        }
+        iface.set_boolean('enable-animations', animations);
+        await wait(300);
+    }
+    out();
+
+    // Clock menu centered on the screen, though the media chip pushes the clock aside
+    {
+        const menu = Main.panel.statusArea.dateMenu.menu;
+        menu.open(0);
+        await wait(500);
+        const [bx] = menu._boxPointer.get_transformed_position();
+        const [bw] = menu._boxPointer.get_transformed_size();
+        const [cx] = Main.panel.statusArea.dateMenu.get_transformed_position();
+        const [cw] = Main.panel.statusArea.dateMenu.get_transformed_size();
+        const monitor = Main.layoutManager.primaryMonitor;
+        const middle = Math.round(bx + bw / 2), screenMiddle = Math.round(monitor.x + monitor.width / 2);
+        await shoot('clock-menu-centered');
+        menu.close(0);
+        await wait(300);
+        lines.push(`clock menu centered with the media chip: middle ${middle} (screen ${screenMiddle}, clock middle ${Math.round(cx + cw / 2)}): ` +
+            `${Math.abs(middle - screenMiddle) <= 1 && Math.abs(cx + cw / 2 - screenMiddle) > 10}`);
+    }
 
     // Menu: cover, title, artist, progress
     await click(ind._chipTitle);
@@ -1459,6 +1582,43 @@ async function testMedia(ext, move, pointer) {
     lines.push(`menu: open (${ind.menu.isOpen}), "${ind._title.text}" by "${ind._artist.text}" on "${ind._album.text}", ${ind._elapsed.text} / ${ind._length.text}, slider ${ind._slider.value.toFixed(2)}: ` +
         `${ind.menu.isOpen && ind._artist.text === 'First Artist' && ind._album.text === 'Test Album' && ind._elapsed.text === '0:42' && ind._length.text === '-2:38' && Math.abs(ind._slider.value - 0.21) < 0.01}`);
     lines.push(`big cover: ${(ind._art.style ?? '').includes('background-image')}`);
+    {
+        // The card as wide as the chip; the long title scrolls (animations on)
+        const [cardWidth] = ind.menu.box.get_transformed_size();
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const animations = iface.get_boolean('enable-animations');
+        iface.set_boolean('enable-animations', true);
+        ind._chipTitle.setText(ind._chipTitle.text + ' ', ind._chipTitle._markup + ' '); // (restarts it)
+        ind._title.setText(`${ind._title.text} `);
+        await wait(3200);
+        const chipShift = -Math.round(ind._chipTitle._view.hadjustment.value);
+        const titleShift = -Math.round(ind._title._view.hadjustment.value);
+        const artistShift = -Math.round(ind._artist._view.hadjustment.value);
+        await shoot('media-marquee');
+        // A whole turn: it goes until its copy is where it started, before going back
+        for (const [name, marquee] of [['chip', ind._chipTitle], ['title', ind._title]]) {
+            const adjustment = marquee._view.hadjustment;
+            const distance = marquee._first.get_preferred_width(-1)[1] + marquee._gap;
+            let peak = 0, back = false, samples = 0;
+            const end = Date.now() + (distance / 40 + 3) * 1000;
+            while (Date.now() < end && !back) {
+                const value = adjustment.value;
+                if (value < peak - 5)
+                    back = true;
+                else
+                    peak = Math.max(peak, value);
+                samples++;
+                await wait(50);
+            }
+            lines.push(`${name} marquee goes a whole turn, its end gone before its start comes back: peak ${Math.round(peak)} of ${Math.round(distance)} ` +
+                `(gap ${marquee._gap}, page ${Math.round(adjustment.page_size)}), back ${back}: ` +
+                `${back && peak > distance - 6 && marquee._gap >= adjustment.page_size}`);
+        }
+        iface.set_boolean('enable-animations', animations);
+        await wait(300);
+        lines.push(`card as wide as the chip (${Math.round(cardWidth)} / ${ind.width}), long texts scrolling (chip ${chipShift}, title ${titleShift}), short ones still (artist ${artistShift}): ` +
+            `${Math.abs(cardWidth - ind.width) < 1 && chipShift < 0 && titleShift < 0 && artistShift === 0}`);
+    }
     lines.push(`card in the cover's colors (${ind.menu.box.style}; play ${ind._play.style}): ` +
         `${(ind.menu.box.style ?? '').includes('background-color: rgb(') && (ind._play.style ?? '').includes('background-color: rgb(')}`);
     await shoot('media-menu');
@@ -1482,30 +1642,106 @@ async function testMedia(ext, move, pointer) {
     // Lyrics (the search is replaced: no network in the checks): the line being sung, a click on another
     ind._lyrics.find = async () => ({synced: [
         {time: 0, text: 'Line one'}, {time: 30000000, text: 'Line two'},
-        {time: 40000000, text: 'Line three'}, {time: 60000000, text: 'Line four'}, {time: 90000000, text: 'Line five'}]});
+        {time: 40000000, text: 'Line three'}, {time: 60000000, text: 'Line four'}, {time: 90000000, text: 'Line five'},
+        ...Array.from({length: 15}, (_, i) => ({time: (100 + i * 6) * 1000000, text: `Line ${i + 6}`}))]});
     await click(ind._lyricsButton);
     await wait(1200);
     const current = () => ind._lines.findIndex(l => l.button.has_style_pseudo_class('checked'));
     lines.push(`lyrics on (${settings.get_boolean('panel-media-lyrics')}): ${ind._lines.length} lines, the one at 0:42 highlighted (${current()}): ` +
-        `${ind._lyricsView.visible && ind._lines.length === 5 && current() === 2}`);
+        `${ind._lyricsView.visible && ind._lines.length === 20 && current() === 2}`);
     await shoot('media-lyrics');
+    out();
     await click(ind._lines[3].button);
     await wait(800);
     lines.push(`click on a line: seek there (${player.calls.filter(c => c.startsWith('SetPosition')).at(-1)}), highlighted (${current()}): ` +
         `${player.position === 60000000 && current() === 3}`);
+    out();
+    // Further down: the line stays in the middle when the menu is opened again, and when the lyrics
+    // are turned off and on (they open in height, animated)
+    const adjustment = ind._lyricsView.vadjustment;
+    const offCenter = () => {
+        const line = ind._lines[current()]?.button;
+        return line ? `${Math.round(line.y + line.height / 2 - adjustment.value - adjustment.page_size / 2)} (y ${line.y}, page ${adjustment.page_size}, upper ${adjustment.upper})` : NaN;
+    };
+    ind._seek(ind._lines[14].time); // (off screen for a click)
+    await wait(800);
+    const down = {current: current(), value: Math.round(adjustment.value), off: offCenter()};
+    ind.menu.close(false);
+    await wait(300);
+    ind.menu.open(false);
+    await wait(600);
+    const reopened = {value: Math.round(adjustment.value), off: offCenter()};
+    lines.push(`lyrics further down: line ${down.current} in the middle (${down.off} px off, scrolled ${down.value}), ` +
+        `menu opened again: still there (${reopened.off} px off, scrolled ${reopened.value}): ` +
+        `${down.current === 14 && Math.abs(parseInt(down.off)) <= 3 && down.value > 0 && Math.abs(parseInt(reopened.off)) <= 3 && reopened.value === down.value}`);
+    {
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const animations = iface.get_boolean('enable-animations');
+        iface.set_boolean('enable-animations', true);
+        await wait(300);
+        const view = ind._lyricsView;
+        settings.set_boolean('panel-media-lyrics', false);
+        await wait(60);
+        const closing = {height: Math.round(view.height), animated: Boolean(view.get_transition('height'))};
+        await wait(500);
+        const closed = view.visible;
+        settings.set_boolean('panel-media-lyrics', true);
+        await wait(90);
+        const opening = {height: Math.round(view.height), animated: Boolean(view.get_transition('height'))};
+        await wait(800);
+        const opened = {height: Math.round(view.height), off: offCenter()};
+        lines.push(`lyrics off: closing in height (${closing.height} px, animated ${closing.animated}) then hidden (${closed}), ` +
+            `on: opening (${opening.height} px, animated ${opening.animated}) to ${opened.height} px, line in the middle (${opened.off} px off): ` +
+            `${closing.animated && closing.height < 260 && !closed && opening.animated && opening.height < 260 && opened.height === 260 && Math.abs(parseInt(opened.off)) <= 3}`);
+        iface.set_boolean('enable-animations', animations);
+        await wait(300);
+    }
     settings.reset('panel-media-lyrics');
     await wait(400);
     await click(ind._play);
     lines.push(`play from the menu: playing again (${player.status}): ${player.status === 'Playing'}`);
+    // The progress waves while playing (moving toward the handle), and flattens when paused
+    {
+        const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        const animations = iface.get_boolean('enable-animations');
+        iface.set_boolean('enable-animations', true);
+        await wait(300);
+        const slider = ind._slider;
+        slider.setPlaying(true); // (the setting changed after it was told)
+        await wait(500);
+        const phase = slider._phase;
+        await wait(200);
+        const playing = {amplitude: slider._amplitude, moved: slider._phase !== phase, running: slider._timeline.is_playing()};
+        await shoot('media-waves');
+        await click(ind._play);
+        await wait(600);
+        const paused = {status: player.status, amplitude: slider._amplitude, running: slider._timeline.is_playing()};
+        lines.push(`progress waves: playing ${JSON.stringify(playing)}, paused ${JSON.stringify(paused)}: ` +
+            `${playing.amplitude === 3 && playing.moved && playing.running && paused.status === 'Paused' && paused.amplitude === 0 && !paused.running}`);
+        await click(ind._play);
+        iface.set_boolean('enable-animations', animations);
+        await wait(300);
+    }
+    // Under Blur my Shell's popup blur (its class on Main.uiGroup), the cover's surface lets it through
+    {
+        const opaque = ind.menu.box.style;
+        Main.uiGroup.add_style_class_name('bms-popup-background-dark');
+        await wait(100);
+        const blurred = ind.menu.box.style;
+        Main.uiGroup.remove_style_class_name('bms-popup-background-dark');
+        await wait(100);
+        lines.push(`blurred popups: the card's surface translucent ("${blurred}"), opaque again after: ` +
+            `${/background-color: rgba\([^)]*,0\.6\)/.test(blurred) && ind.menu.box.style === opaque && /background-color: rgb\(/.test(opaque)}`);
+    }
     await click(ind._next);
     await wait(500);
-    lines.push(`next: "${ind._title.text}" in the menu and the chip: ${ind._title.text === 'Second song' && ind._chipTitle.text === 'Second song'}`);
+    lines.push(`next: "${ind._title.text}" in the menu and the chip: ${ind._title.text === 'Second song' && ind._chipTitle.text.startsWith('Second song')}`);
     // Next from the chip, menu closed: the menu does not open
     ind.menu.close(false);
     await wait(400);
     await click(ind._chipNext);
     await wait(500);
-    lines.push(`next from the chip: "${ind._chipTitle.text}", menu closed (${ind.menu.isOpen}): ${ind._chipTitle.text === 'A rather long song title for the chip' && !ind.menu.isOpen}`);
+    lines.push(`next from the chip: "${ind._chipTitle.text}", menu closed (${ind.menu.isOpen}): ${ind._chipTitle.text.startsWith('A rather long song title for the chip') && !ind.menu.isOpen}`);
     await click(ind._chipTitle);
     await wait(800);
     // Seek: a click halfway along the slider
@@ -1538,24 +1774,277 @@ async function testMedia(ext, move, pointer) {
     const late = new FakePlayer('materiallate', 'Late Player', [['Late song', 'Late Artist']], '', {late: true});
     await wait(3000);
     const known = ind._order.some(p => p.trackTitle === 'Late song');
-    lines.push(`player exporting its objects late: found (${known}), shown as it started playing ("${ind._chipTitle.text}"): ${known && ind.visible && ind._chipTitle.text === 'Late song'}`);
+    lines.push(`player exporting its objects late: found (${known}), shown as it started playing ("${ind._chipTitle.text}"): ${known && ind.visible && ind._chipTitle.text.startsWith('Late song')}`);
     late.close();
     await wait(1500);
 
     // Setting off: gone
     settings.set_boolean('panel-media', false);
     await wait(500);
-    lines.push(`setting off: chip removed: ${!media.indicator && !Main.panel.statusArea.materialMedia}`);
+    lines.push(`setting off: chip and its dot removed: ${!media.indicator && !Main.panel.statusArea.materialMedia && !Main.panel._centerBox.get_children().some(c => c.has_style_class_name?.('material-media-dot-box'))}`);
     settings.reset('panel-media');
     await wait(500);
     player.close();
     await wait(2000);
-    lines.push(`setting on, player gone: no chip (${media.indicator?.visible}): ${Boolean(media.indicator) && !media.indicator.visible}`);
+    lines.push(`setting on, player gone: no chip nor dot (${media.indicator?.visible}, ${media.indicator?._dot?.visible}): ${Boolean(media.indicator) && !media.indicator.visible && !media.indicator._dot.visible}`);
     out();
 }
 
-// Dock with too many apps: the icons shrink between the launcher and the quick settings
-async function testDockFit(ext) {
+// Weather: a fake Open-Meteo answer (no network); the chip joined to the clock, the card, units, failure
+function fakeForecast() {
+    const now = Math.floor(GLib.get_real_time() / 1e6);
+    const hour = now - now % 3600;
+    const day = now - now % 86400;
+    const days = [...Array(7).keys()];
+    return {
+        timezone: 'Europe/Paris', utc_offset_seconds: 3600,
+        current: {
+            temperature_2m: 21.4, apparent_temperature: 19.6, relative_humidity_2m: 64, is_day: 1, weather_code: 2,
+            pressure_msl: 1016.2, wind_speed_10m: 12.3, wind_direction_10m: 0, wind_gusts_10m: 30.8,
+            precipitation: 0.2, uv_index: 4.2,
+        },
+        hourly: {
+            time: [...Array(24).keys()].map(i => hour + i * 3600),
+            temperature_2m: [...Array(24).keys()].map(i => 15 + i % 8),
+            weather_code: [...Array(24).keys()].map(i => [0, 3, 61, 95][i % 4]),
+            is_day: [...Array(24).keys()].map(i => (i % 24 < 12 ? 1 : 0)),
+            precipitation_probability: [...Array(24).keys()].map(i => i * 4),
+        },
+        daily: {
+            time: days.map(i => day + i * 86400),
+            weather_code: days.map(i => [0, 2, 3, 61, 71, 95, 45][i]),
+            temperature_2m_max: [22, 25, 18, 20, 12, 16, 21],
+            temperature_2m_min: [11, 14, 8, 10, 2, 7, 9],
+            sunrise: days.map(i => day + i * 86400 + 7 * 3600),
+            sunset: days.map(i => day + i * 86400 + 17 * 3600),
+            precipitation_probability_max: [0, 5, 40, 80, 60, 100, 10],
+        },
+    };
+}
+
+// Probe: the islands and the clock pill, frame by frame, while the bar attaches and detaches
+async function probePanel(ext) {
+    const lines = [];
+    new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', true);
+    const ind = ext._weather?.indicator;
+    if (ind) {
+        ind._fetchJson = async () => fakeForecast();
+        ext._settings.set_value('panel-weather-location', new GLib.Variant('(sdd)', ['Testville', 48.85, 2.35]));
+    }
+    await wait(1500);
+    const clock = Main.panel.statusArea.dateMenu._clockDisplay;
+    const geo = a => {
+        const [x, y] = a.get_transformed_position();
+        return `${Math.round(x)},${Math.round(y)} ${Math.round(a.width)}x${Math.round(a.height)}`;
+    };
+    const bar = ext._panel._bar;
+    const state = t => lines.push(`${t}: panel ${geo(Main.panel)} center ${geo(Main.panel._centerBox)} clock ${geo(clock)} weather ${ind ? geo(ind) : '-'} attached ${Main.panel.has_style_class_name('material-attached')} bar ${bar.visible ? `${geo(bar)} opacity ${bar.opacity} ${bar.style}` : 'hidden'}`);
+    state('islands');
+    await shoot('panel-islands');
+    const w = global.display.focus_window;
+    setMaximized(w, true);
+    for (let i = 0; i < 8; i++) {
+        await wait(50);
+        state(`attach +${(i + 1) * 50}`);
+        if (i === 2)
+            await shoot('panel-attaching');
+    }
+    await wait(800);
+    state('attached');
+    await shoot('panel-attached');
+    setMaximized(w, false);
+    for (let i = 0; i < 8; i++) {
+        await wait(50);
+        state(`detach +${(i + 1) * 50}`);
+    }
+    await wait(800);
+    state('detached');
+    GLib.file_set_contents(`${OUT}/panel.txt`, lines.join('\n') + '\n');
+}
+
+async function testWeather(ext) {
+    const settings = ext._settings;
+    const lines = [];
+    const out = () => GLib.file_set_contents(`${OUT}/weather.txt`, lines.join('\n') + '\n');
+    const clock = Main.panel.statusArea.dateMenu;
+    const joined = () => clock.has_style_class_name('material-weather-joined');
+    const weather = ext._weather;
+    let ind = weather?.indicator;
+    lines.push(`no place (none in GNOME Weather here): no chip, clock whole (${ind?.visible}, ${joined()}): ${Boolean(ind) && !ind.visible && !joined()}`);
+    out();
+    if (!ind)
+        return;
+
+    // Fake answers from here on (the place is set after: no request ever leaves)
+    const urls = [];
+    let fail = false;
+    const stub = indicator => {
+        indicator._fetchJson = async url => {
+            urls.push(url);
+            await wait(50);
+            if (fail)
+                throw new Error('test failure');
+            return fakeForecast();
+        };
+    };
+    stub(ind);
+    settings.set_value('panel-weather-location', new GLib.Variant('(sdd)', ['Testville', 48.85, 2.35]));
+    await wait(1500);
+    const center = Main.panel._centerBox.get_children();
+    const at = center.indexOf(ind.container), clockAt = center.indexOf(clock.container);
+    lines.push(`place set: one request (${urls.length}), its coordinates and metric units: ` +
+        `${urls.length === 1 && urls[0].includes('latitude=48.8500') && urls[0].includes('longitude=2.3500') && !urls[0].includes('fahrenheit')}`);
+    lines.push(`chip "${ind._chipTemp.text}" (${ind._chipIcon.icon_name}) just before the clock (${at}, ${clockAt}): ` +
+        `${ind.visible && ind._chipTemp.text === '21°' && ind._chipIcon.icon_name === 'weather-few-clouds-symbolic' && at === clockAt - 1}`);
+
+    // One pill cut in two: same height, 2 px apart, 4 px inner corners, round outer ones
+    const [wx, wy] = ind.get_transformed_position();
+    const [cx, cy] = clock._clockDisplay.get_transformed_position();
+    const wNode = ind.get_theme_node(), cNode = clock._clockDisplay.get_theme_node();
+    const gap = Math.round(cx - (wx + ind.width));
+    const radii = [wNode.get_border_radius(St.Corner.TOPLEFT), wNode.get_border_radius(St.Corner.TOPRIGHT),
+        cNode.get_border_radius(St.Corner.TOPLEFT), cNode.get_border_radius(St.Corner.TOPRIGHT)];
+    lines.push(`split pill with the clock: joined (${joined()}), gap ${gap} px, heights ${ind.height}/${clock._clockDisplay.height}, ` +
+        `tops ${wy}/${cy}, corners ${radii.join('/')}: ${joined() && gap === 2 && Math.abs(ind.height - clock._clockDisplay.height) <= 1 &&
+            Math.abs(wy - cy) <= 1 && radii[0] >= ind.height / 2 - 1 && radii[1] === 8 && radii[2] === 8 && radii[3] >= ind.height / 2 - 1}`);
+    lines.push(`same colors as the clock: ${wNode.get_background_color().to_string() === cNode.get_background_color().to_string() &&
+        wNode.get_foreground_color().to_string() === cNode.get_foreground_color().to_string()}`);
+    await shoot('weather-chip');
+    // Same height drawn (GNOME's buttons have a transparent border that would make it shorter):
+    // the rows of the chip's color in the screenshot, at the middle of each half
+    const {default: GdkPixbuf} = await import('gi://GdkPixbuf');
+    const pixbuf = GdkPixbuf.Pixbuf.new_from_file(`${OUT}/weather-chip.png`);
+    const bg = wNode.get_background_color();
+    const pixels = pixbuf.get_pixels(), stride = pixbuf.get_rowstride(), channels = pixbuf.get_n_channels();
+    const drawn = x => {
+        const rows = [];
+        for (let y = 0; y < 80; y++) {
+            const i = y * stride + Math.round(x) * channels;
+            if (Math.abs(pixels[i] - bg.red) + Math.abs(pixels[i + 1] - bg.green) + Math.abs(pixels[i + 2] - bg.blue) < 12)
+                rows.push(y);
+        }
+        return rows.length ? [rows[0], rows.at(-1)] : [0, 0];
+    };
+    const wDrawn = drawn(wx + ind.width - 9), cDrawn = drawn(cx + 9); // by the cut: past the 8 px corners, before the text
+    lines.push(`same height drawn as the clock (${wDrawn.join('-')}, ${cDrawn.join('-')}): ${wDrawn[1] > wDrawn[0] && wDrawn[0] === cDrawn[0] && wDrawn[1] === cDrawn[1]}`);
+    // Hovered or open, the clock's button draws nothing of its own (no second pill over the chip)
+    const states = ['hover', 'checked'].map(state => {
+        clock.add_style_pseudo_class(state);
+        const node = clock.get_theme_node();
+        const nothing = !node.get_box_shadow() && node.get_background_color().alpha === 0;
+        // The chip's state in its whole color, not as an inset shadow (drawn inside the transparent
+        // border of .clock: a smaller pill)
+        const label = clock._clockDisplay;
+        const chip = label.get_theme_node();
+        const whole = !chip.get_box_shadow() && chip.get_background_color().alpha === 255;
+        clock.remove_style_pseudo_class(state);
+        const rest = label.get_theme_node().get_background_color();
+        const changed = !rest.equal(chip.get_background_color());
+        return `${state} ${nothing} ${whole} ${changed}`;
+    });
+    lines.push(`clock hovered or open: its button draws nothing, its chip changes color and size kept (${states.join(', ')}): ${states.every(x => !x.includes('false'))}`);
+    out();
+
+    // The card
+    ind.menu.open(0);
+    await wait(800);
+    const d = ind._details;
+    const [mx] = ind.menu.actor.get_transformed_position();
+    const middle = Math.round(mx + ind.menu.actor.width / 2), screenMiddle = Math.round(global.screen_width / 2);
+    lines.push(`card centered on the screen (middle ${middle}, screen ${screenMiddle}, chip ${Math.round(wx + ind.width / 2)}): ${Math.abs(middle - screenMiddle) <= 1}`);
+    lines.push(`card: place "${ind._placeLabel.text}", now ${ind._nowTemp.text}, "${ind._nowDetail.text}": ` +
+        `${ind._placeLabel.text === 'Testville' && ind._nowTemp.text === '21°' && ind._nowDetail.text.includes('20°') && ind._nowDetail.text.includes('22°') && ind._nowDetail.text.includes('11°')}`);
+    lines.push(`strip: wind "${d.wind.value.text}", humidity "${d.humidity.value.text}", next ${d.sun.icon.icon_name.includes('sunrise') ? 'sunrise' : 'sunset'} ${d.sun.value.text}: ` +
+        `${d.wind.value.text === '12 km/h N' && d.humidity.value.text === '64 %' && d.sun.visible && /\d/.test(d.sun.value.text)}`);
+    const hours = ind._hourly.get_children();
+    const firstHour = hours[0]?.get_children()[0]?.text;
+    lines.push(`24 hours, the first one now ("${firstHour}"), chances shown from 30 % ("${hours[7].get_children()[3].text}", "${hours[8].get_children()[3].text}"): ` +
+        `${hours.length === 24 && !/\d/.test(firstHour) && hours[7].get_children()[3].text.trim() === '' && hours[8].get_children()[3].text === '32 %'}`);
+    const rows = ind._daily.get_children();
+    const fills = rows.map(r => r.get_children().find(c => c.has_style_class_name('material-weather-range')).get_first_child());
+    const spans = fills.map(f => [f.x, f.x + f.width]);
+    lines.push(`5 days (of the 7 answered), ranges within theirs (${spans.map(s => s.join('-')).join(' ')}): ` +
+        `${rows.length === 5 && spans.every(([a, b]) => a >= 0 && b <= 64 && b - a >= 6) && spans[4][0] === 0 && spans[1][1] === 64}`);
+    const [bw, bh] = ind.menu.box.get_transformed_size();
+    lines.push(`card fits the screen (${bw}x${bh}): ${bw > 200 && bh < global.screen_height - 40}`);
+    const strip = d.wind.get_parent();
+    const content = strip.get_theme_node().get_content_box(strip.get_allocation_box());
+    const third = (content.x2 - content.x1) / 3;
+    const [sx] = strip.get_transformed_position();
+    const centers = Object.values(d).map(detail => Math.round(detail.get_transformed_position()[0] + detail.width / 2 - sx - content.x1));
+    lines.push(`strip in three centered thirds (centers ${centers.join(' ')}, third ${Math.round(third)}): ` +
+        `${centers.every((c, i) => Math.abs(c - third * (i + 0.5)) <= 2)}`);
+    const names = rows.map(r => r.get_first_child());
+    lines.push(`day names whole, capitalized (${names.map(n => n.text).join(', ')}): ` +
+        `${names.every(n => !n.clutter_text.get_layout().is_ellipsized() && n.text[0] === n.text[0].toLocaleUpperCase())}`);
+    await shoot('weather-card');
+    // A short screen: the card scrolls within the menu
+    ind.menu.actor.style = 'max-height: 300px;';
+    await wait(500);
+    const view = ind._cardView, vadj = view.vadjustment;
+    lines.push(`short screen: the card scrolls (view ${Math.round(view.height)} px, ${Math.round(vadj.page_size)} of ${Math.round(vadj.upper)}): ` +
+        `${view.height <= 300 && vadj.upper > vadj.page_size + 100}`);
+    await shoot('weather-card-short');
+    ind.menu.actor.style = null;
+    // The hours scroll sideways with the wheel
+    const adjustment = ind._hourlyView.hadjustment;
+    const before = adjustment.value;
+    if (adjustment.upper > adjustment.page_size) {
+        adjustment.value = before + adjustment.step_increment;
+        lines.push(`hours scroll sideways (${before} → ${adjustment.value}, of ${adjustment.upper}): ${adjustment.value > before}`);
+    } else {
+        lines.push(`hours scroll sideways: false (nothing to scroll: ${adjustment.upper}/${adjustment.page_size})`);
+    }
+    ind.menu.close();
+    await wait(500);
+    out();
+
+    // Imperial units: asked again, in °F, mph, inHg
+    settings.set_string('panel-weather-units', 'imperial');
+    await wait(1000);
+    lines.push(`imperial: asked in °F / mph / inch (${urls.length} requests), shown in mph ("${d.wind.value.text}"): ` +
+        `${urls.at(-1).includes('temperature_unit=fahrenheit') && urls.at(-1).includes('wind_speed_unit=mph') && urls.at(-1).includes('precipitation_unit=inch') &&
+            d.wind.value.text.includes('mph')}`);
+    settings.reset('panel-weather-units');
+    await wait(1000);
+
+    // A failed update keeps the last data, and says so
+    fail = true;
+    await ind.refresh();
+    lines.push(`failed update: chip kept (${ind.visible}), card says so ("${ind._updatedLabel.text}"), retry planned: ` +
+        `${ind.visible && ind._failed && ind._updatedLabel.text.includes(GLib.DateTime.new_now_local().format('%H')) && ind._timeoutId > 0}`);
+    fail = false;
+    await ind.refresh();
+    lines.push(`updated again: ${!ind._failed}`);
+    out();
+
+    // Another place: the old one's data is not shown meanwhile
+    fail = true;
+    settings.set_value('panel-weather-location', new GLib.Variant('(sdd)', ['Elsewhere', 10, 20]));
+    await wait(800);
+    lines.push(`other place, its update failed: no chip with the old place's weather (${ind.visible}): ${!ind.visible && !joined()}`);
+    fail = false;
+
+    // No place: no chip, the clock whole again
+    settings.reset('panel-weather-location');
+    await wait(800);
+    lines.push(`no place again: no chip, clock round (${ind.visible}, ${joined()}): ${!ind.visible && !joined()}`);
+
+    // Setting off: gone; on again: back (with a place)
+    settings.set_boolean('panel-weather', false);
+    await wait(500);
+    lines.push(`setting off: chip removed: ${!weather.indicator && !Main.panel.statusArea.materialWeather && !joined()}`);
+    settings.reset('panel-weather');
+    await wait(500);
+    ind = weather.indicator;
+    lines.push(`setting on again: chip back in place, hidden without a place: ${Boolean(ind) && !ind.visible &&
+        Main.panel._centerBox.get_children().indexOf(ind.container) === Main.panel._centerBox.get_children().indexOf(clock.container) - 1}`);
+    lines.push(`no request without a stub (${urls.length} faked): ${urls.every(u => u.startsWith('https://api.open-meteo.com/'))}`);
+    out();
+}
+
+// Dock with too many apps: the row scrolls between the launcher and the quick settings
+async function testDockFit(ext, move) {
     const dock = ext._dock;
     const lines = [];
     const out = () => GLib.file_set_contents(`${OUT}/dockfit.txt`, lines.join('\n') + '\n');
@@ -1565,7 +2054,7 @@ async function testDockFit(ext) {
         const visible = dock.icons().filter(i => i.visible);
         const [fx] = visible[0].get_transformed_position();
         const [lx] = visible.at(-1).get_transformed_position();
-        const sides = dock.bar.get_children().filter(c => c !== dock._box && c.visible);
+        const sides = dock.bar.get_children().filter(c => c !== dock._scroll && c.visible);
         const left = Math.max(...sides.filter(c => c.x < dock.bar.width / 2).map(c => c.get_transformed_position()[0] + c.width));
         const right = Math.min(...sides.filter(c => c.x >= dock.bar.width / 2).map(c => c.get_transformed_position()[0]));
         return {first: Math.round(fx), last: Math.round(lx + visible.at(-1).width), left: Math.round(left), right: Math.round(right), count: visible.length};
@@ -1576,20 +2065,45 @@ async function testDockFit(ext) {
     global.settings.set_strv('favorite-apps', many);
     await wait(2500);
     let e = edges();
+    const scroll = dock._scroll;
+    const adjustment = scroll.hadjustment;
+    const [rowX, rowY] = scroll.get_transformed_position();
+    const row = {left: Math.round(rowX), right: Math.round(rowX + scroll.width)};
+    const range = Math.round(adjustment.upper - adjustment.page_size);
+    lines.push(`${e.count} apps: icons at the set size (${dock.appIconSize} px, ${dock.appIconPadding} around), the row all the way from the launcher (${e.left} + 8 = ${row.left}) ` +
+        `to the quick settings (${row.right} + 8 = ${e.right}), ${range} px more to scroll: ` +
+        `${dock.appIconSize === set && dock.appIconPadding === dock.iconPadding && Math.abs(row.left - e.left - 8) <= 1 && Math.abs(e.right - row.right - 8) <= 1 && range > 0}`);
+    // The row stays put with the pointer along it, scrolls smoothly with it near an end
+    const y = Math.round(rowY + scroll.height / 2);
+    move(row.left + Math.round(scroll.width / 2), y);
+    await wait(300);
+    move(row.left + Math.round(scroll.width * 0.7), y);
+    await wait(600);
+    const middle = Math.round(adjustment.value);
+    move(row.right - 4, y);
+    const steps = [];
+    for (let i = 0; i < 4; i++) {
+        await wait(100);
+        steps.push(Math.round(adjustment.value));
+    }
+    await wait(Math.ceil(range / 1100 * 1000) + 1500);
+    const end = Math.round(adjustment.value);
+    const lastIcon = dock.icons().filter(i => i.visible).at(-1);
+    const [lastX] = lastIcon.get_transformed_position();
     await shoot('dock-many');
-    lines.push(`${e.count} apps: icons ${dock.appIconSize} px (set ${set}), ${dock.appIconPadding} px around, cut ${dock._box.clip_to_allocation}, between the launcher (${e.left} ≤ ${e.first}) and the quick settings (${e.last} ≤ ${e.right}): ` +
-        `${dock.appIconSize < set && e.first >= e.left && e.last <= e.right}`);
+    move(row.left + 4, y);
+    await wait(Math.ceil(range / 1100 * 1000) + 1500);
+    const start = Math.round(adjustment.value);
+    const speeds = steps.slice(1).map((v, i) => v - steps[i]);
+    lines.push(`scrolls near the ends only: along the middle ${middle}, at the right end speeding up (${steps.join(' ')}) to ${end} (last app shown: ${Math.round(lastX + lastIcon.width)} ≤ ${row.right}), left end ${start} (of ${range}): ` +
+        `${middle === 0 && steps[0] > 0 && speeds.every((d, i) => d > 0 && (i === 0 || d >= speeds[i - 1] - 2)) && end === range && lastX + lastIcon.width <= row.right + 1 && start === 0}`);
+    move(800, 500);
+    await wait(300);
     out();
-    // A number that fits by shrinking the icons only
-    global.settings.set_strv('favorite-apps', many.slice(0, 24));
-    await wait(2500);
-    e = edges();
-    await shoot('dock-24');
-    lines.push(`${e.count} apps: icons ${dock.appIconSize} px, ${dock.appIconPadding} px around (set ${dock.iconPadding}), fits (${e.left} ≤ ${e.first}, ${e.last} ≤ ${e.right}): ` +
-        `${dock.appIconSize < set && dock.appIconPadding === dock.iconPadding && e.first >= e.left && e.last <= e.right}`);
     global.settings.set_strv('favorite-apps', many.slice(0, 5));
     await wait(1500);
-    lines.push(`back to 5 apps: icons ${dock.appIconSize} px again: ${dock.appIconSize === set && dock.appIconPadding === dock.iconPadding && !dock._box.clip_to_allocation}`);
+    lines.push(`back to 5 apps: no scrolling (width set ${scroll.natural_width_set}, ${Math.round(adjustment.upper - adjustment.page_size)} px more): ` +
+        `${!scroll.natural_width_set && adjustment.upper - adjustment.page_size <= 0 && adjustment.value === 0}`);
     // A new app grows in: its room opens and it scales up from its center
     {
         const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
@@ -1711,6 +2225,16 @@ async function run() {
         }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'media') {
             await testMedia(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move, pointer);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'panel') {
+            await probePanel(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'weather') {
+            await testWeather(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
             return;
         }
@@ -1901,7 +2425,8 @@ async function run() {
         if (fresh)
             await testTiling(fresh, move, pointer);
             await testMedia(fresh, move, pointer);
-            await testDockFit(fresh);
+            await testWeather(fresh);
+            await testDockFit(fresh, move);
     } catch (e) {
         console.error(`[test-shell] ${e}\n${e.stack}`);
     }

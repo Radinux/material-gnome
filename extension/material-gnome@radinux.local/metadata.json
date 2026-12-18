@@ -1,7 +1,7 @@
 {
   "uuid": "material-gnome@radinux.local",
   "name": "Material GNOME",
-  "description": "Material You (M3) for GNOME Shell: loads the Material You shell theme, floating top bar islands that attach to the screen edge when a window is maximized, a ChromeOS-style floating dock with window previews, an Alt+Tab switcher with large previews, and window tiling with a layout picker under the center island.",
+  "description": "Material You (M3) for GNOME Shell: loads the Material You shell theme, floating top bar islands, on a full bar when a window is maximized (or always, or never), with media controls and the weather, a ChromeOS-style floating dock with window previews, an Alt+Tab switcher that shuffles the windows like a deck of cards, and window tiling with a layout picker under the center island.",
   "shell-version": [
     "51"
   ],

@@ -90,6 +90,26 @@
       <summary>Synced lyrics in the media card</summary>
       <description>Looked up on lrclib.net: the title, artist, album and length of the song are sent to it.</description>
     </key>
+    <key name="panel-weather" type="b">
+      <default>true</default>
+      <summary>Weather in the center island of the top bar</summary>
+      <description>From Open-Meteo: the place's coordinates are sent to it.</description>
+    </key>
+    <key name="panel-weather-location" type="(sdd)">
+      <default>('', 0.0, 0.0)</default>
+      <summary>Place of the weather (name, latitude, longitude)</summary>
+      <description>Without a name, GNOME Weather's place.</description>
+    </key>
+    <key name="panel-weather-units" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="metric"/>
+        <choice value="imperial"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Units of the weather</summary>
+      <description>auto: from the locale; metric (°C, km/h, mm, hPa) or imperial (°F, mph, in, inHg).</description>
+    </key>
     <key name="tiling-enabled" type="b">
       <default>true</default>
       <summary>Tile windows</summary>

@@ -1,12 +1,17 @@
 // Material You top bar (the islands' style is in the shell theme):
-// - "material-attached" on the bar when a window of the active workspace is maximized or
-//   fullscreen on the primary monitor (setting panel-attach-maximized): the theme attaches it to the edge;
+// - full bar (setting panel-style): always, never ("islands"), or ("auto") while a window of the
+//   active workspace is maximized or fullscreen on the primary monitor. The islands never move
+//   nor change size (nor does the space kept for the bar: maximized windows are not resized):
+//   a bar of the surface color unfolds behind them, from the bar's shape to the screen's edges,
+//   and folds back; "material-attached" on the bar while it is there;
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
 //   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
 // - battery: a simple bar and the percentage in the right island (hidden without a battery);
 // - privacy: a green chip with a camera and/or a microphone while one is in use (start of the
-//   right island; GNOME's own indicators are in the quick settings, which live in the dock).
+//   right island; GNOME's own indicators are in the quick settings, which live in the dock);
+// - clock menu (notifications): no weather card, centered on the screen (not under the clock,
+//   which the media chip pushes aside).
 import Gvc from 'gi://Gvc';
 import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
@@ -26,6 +31,7 @@ import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
 import {reveal} from './reveal.js';
 
 const ATTACHED = 'material-attached';
+const BAR_TIME = 350; // ms, the full bar unfolding or folding back
 const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
 const DIM_LIGHT = 0.35; // lightening in the light style
@@ -228,6 +234,20 @@ function findWorkspaceIndicators(actor) {
     return null;
 }
 
+// Clock menu placed by GNOME under its source, then moved to the middle of the screen
+export function centeredReposition(box) {
+    BoxPointer.BoxPointer.prototype._reposition.call(this, box);
+    const monitor = Main.layoutManager.findMonitorForActor(this._sourceActor) ?? Main.layoutManager.primaryMonitor;
+    const parent = this.get_parent();
+    if (!monitor || !parent)
+        return;
+    const [, , natWidth] = this.get_preferred_size();
+    const [parentX] = parent.get_transformed_position();
+    if (!Number.isFinite(parentX))
+        return;
+    box.set_origin(Math.floor(monitor.x + (monitor.width - natWidth) / 2 - parentX), box.y1);
+}
+
 export class MaterialPanel {
     constructor(settings) {
         this._settings = settings;
@@ -235,9 +255,22 @@ export class MaterialPanel {
         this._dotSignals = new Map();
         this._signals = [];
         const connect = (obj, sig, cb) => this._signals.push([obj, obj.connect(sig, cb)]);
-        connect(settings, 'changed::panel-attach-maximized', () => this._update());
+        connect(settings, 'changed::panel-style', () => this._update());
 
-        // Attached bar when a window is maximized
+        // Full bar: behind the islands, under the panel box (above the windows); its own
+        // geometry, eased from the bar's shape (0) to the panel box's (1)
+        const panelBox = Main.layoutManager.panelBox;
+        this._bar = new St.Widget({style_class: 'material-panel-bar', opacity: 0, visible: false});
+        Main.layoutManager.uiGroup.insert_child_below(this._bar, panelBox);
+        this._barShown = 0;
+        this._attached = false;
+        connect(panelBox, 'notify::allocation', () => this._placeBar());
+        connect(panelBox, 'notify::visible', () => this._placeBar());
+        connect(panelBox, 'notify::translation-y', () => this._placeBar());
+        connect(Main.panel, 'notify::allocation', () => this._placeBar());
+        connect(Main.sessionMode, 'updated', () => this._update());
+
+        // Full bar when a window is maximized
         connect(global.display, 'window-created', (_d, win) => this._watch(win));
         connect(global.display, 'restacked', () => this._update());
         connect(global.workspace_manager, 'active-workspace-changed', () => this._update());
@@ -263,6 +296,16 @@ export class MaterialPanel {
         // Privacy chip: first in the right island
         this._privacy = new PrivacyIndicator();
         Main.panel.addToStatusArea(PRIVACY_ROLE, this._privacy, 0, 'right');
+
+        // Clock menu: no weather (GNOME shows it again whenever the weather changes)
+        this._weather = Main.panel.statusArea.dateMenu?._weatherItem ?? null;
+        if (this._weather) {
+            connect(this._weather, 'notify::visible', () => this._weather.visible && this._weather.hide());
+            this._weather.hide();
+        }
+        this._datePointer = Main.panel.statusArea.dateMenu?.menu?._boxPointer ?? null;
+        if (this._datePointer)
+            this._datePointer._reposition = centeredReposition;
 
         // Active workspace dot
         this._indicators = findWorkspaceIndicators(Main.panel.statusArea.activities);
@@ -302,8 +345,10 @@ export class MaterialPanel {
     _update() {
         if (!Main.panel)
             return;
-        let attached = false;
-        if (!Main.overview.visible && this._settings.get_boolean('panel-attach-maximized')) {
+        const style = this._settings.get_string('panel-style');
+        const session = !Main.sessionMode.isLocked && !Main.sessionMode.isGreeter;
+        let attached = session && style === 'full';
+        if (session && style === 'auto' && !Main.overview.visible) {
             const ws = global.workspace_manager.get_active_workspace();
             const primary = Main.layoutManager.primaryIndex;
             attached = ws.list_windows().some(win =>
@@ -316,6 +361,51 @@ export class MaterialPanel {
             Main.panel.add_style_class_name(ATTACHED);
         else
             Main.panel.remove_style_class_name(ATTACHED);
+        if (attached === this._attached)
+            return;
+        this._attached = attached;
+        this._foldBar(attached ? 1 : 0);
+    }
+
+    // Unfolds (1) or folds back (0) the full bar, from where it is
+    _foldBar(to) {
+        this._barTimeline?.stop();
+        this._barTimeline = null;
+        const from = this._barShown;
+        if (!St.Settings.get().enable_animations || !this._bar.mapped && to === 1 && !Main.panel.mapped) {
+            this._barShown = to;
+            this._placeBar();
+            return;
+        }
+        const timeline = new Clutter.Timeline({actor: this._bar, duration: BAR_TIME * Math.abs(to - from)});
+        timeline.set_progress_mode(Clutter.AnimationMode.EASE_OUT_CUBIC);
+        timeline.connect('new-frame', () => {
+            this._barShown = from + (to - from) * timeline.get_progress();
+            this._placeBar();
+        });
+        timeline.connect('completed', () => {
+            this._barShown = to;
+            this._barTimeline = null;
+            this._placeBar();
+        });
+        this._barTimeline = timeline;
+        timeline.start();
+    }
+
+    _placeBar() {
+        const bar = this._bar, box = Main.layoutManager.panelBox, panel = Main.panel;
+        const t = this._barShown;
+        bar.visible = t > 0 && box.visible && panel.visible;
+        if (!bar.visible)
+            return;
+        const mix = (a, b) => a + (b - a) * t;
+        // The bar's shape: the panel inside the panel box (its margins around it)
+        bar.set_position(Math.round(box.x + mix(panel.x, 0)), Math.round(box.y + mix(panel.y, 0)));
+        bar.set_size(Math.round(mix(panel.width, box.width)), Math.round(mix(panel.height, box.height)));
+        bar.translation_y = box.translation_y;
+        bar.opacity = Math.round(255 * Math.min(1, t * 2));
+        const radius = Math.round(mix(panel.height / 2, 0));
+        bar.style = `border-radius: ${radius}px;`;
     }
 
     _watchDot(dot) {
@@ -350,6 +440,11 @@ export class MaterialPanel {
             this._unwatchDot(dot);
         }
         this._indicators = null;
+        this._weather?._sync?.(); // shown again if GNOME has weather
+        this._weather = null;
+        if (this._datePointer)
+            delete this._datePointer._reposition; // back to GNOME's (prototype)
+        this._datePointer = null;
         this._battery?.destroy();
         this._battery = null;
         this._privacy?.destroy();
@@ -358,5 +453,9 @@ export class MaterialPanel {
             delete this._qsMenu._setDimmed; // back to GNOME's (prototype)
         this._qsMenu = null;
         Main.panel?.remove_style_class_name(ATTACHED);
+        this._barTimeline?.stop();
+        this._barTimeline = null;
+        this._bar?.destroy();
+        this._bar = null;
     }
 }

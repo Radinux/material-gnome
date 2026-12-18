@@ -1,13 +1,14 @@
 # SOME DESCRIPTIVE TITLE.
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
-# This file is distributed under the same license as the material-gnome package.
+# This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: material-gnome\n"
+"Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 20:19+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,268 +17,555 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: extension/material-gnome@radinux.local/prefs.js:10
+#: extension/material-gnome@radinux.local/prefs.js:35
 msgid "Never"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:10
+#: extension/material-gnome@radinux.local/prefs.js:35
 msgid "Maximized windows stop above the dock"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:11
+#: extension/material-gnome@radinux.local/prefs.js:36
 msgid "When a window overlaps it"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:11
+#: extension/material-gnome@radinux.local/prefs.js:36
 msgid "It comes back when the pointer reaches the bottom of the screen"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:12
+#: extension/material-gnome@radinux.local/prefs.js:37
 msgid "Always"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:12
+#: extension/material-gnome@radinux.local/prefs.js:37
 msgid "It appears when the pointer reaches the bottom of the screen"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:48
+#: extension/material-gnome@radinux.local/prefs.js:93
 msgid "Dock"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:51
+#: extension/material-gnome@radinux.local/prefs.js:96
 msgid "Floating dock at the bottom of the screen, like the ChromeOS shelf"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:52
+#: extension/material-gnome@radinux.local/prefs.js:97
 msgid "Show the dock"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:54
+#: extension/material-gnome@radinux.local/prefs.js:99
+#: extension/material-gnome@radinux.local/prefs.js:302
 msgid "Behavior"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:56
+#: extension/material-gnome@radinux.local/prefs.js:100
 msgid "Auto-hide"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:73
+#: extension/material-gnome@radinux.local/prefs.js:102
 msgid "Visible in the overview"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:74
+#: extension/material-gnome@radinux.local/prefs.js:103
 msgid "Running apps that are not pinned"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:75
+#: extension/material-gnome@radinux.local/prefs.js:104
 msgid "Show them after the favorites"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:76
-msgid "Quick settings in the dock"
+#: extension/material-gnome@radinux.local/prefs.js:105
+msgid "Separate workspaces"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:77
+#: extension/material-gnome@radinux.local/prefs.js:106
 msgid ""
-"On the right of the dock, like on ChromeOS; the workspace indicator takes "
-"their place at the top"
+"Only the apps open on the current workspace; a click opens a new window there"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:79
-#: extension/material-gnome@radinux.local/prefs.js:113
+#: extension/material-gnome@radinux.local/prefs.js:108
 msgid "Appearance"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:80
+#: extension/material-gnome@radinux.local/prefs.js:109
 msgid "Icon size"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:80
-#: extension/material-gnome@radinux.local/prefs.js:114
-#: extension/material-gnome@radinux.local/prefs.js:115
+#: extension/material-gnome@radinux.local/prefs.js:109
 msgid "In pixels"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:81
+#: extension/material-gnome@radinux.local/prefs.js:110
 msgid "Icon padding"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:82
+#: extension/material-gnome@radinux.local/prefs.js:111
 msgid "In pixels, around each icon (hover area)"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:83
+#: extension/material-gnome@radinux.local/prefs.js:112
 msgid "Dock padding"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:84
+#: extension/material-gnome@radinux.local/prefs.js:113
 msgid "In pixels, between the edge of the dock and the icons"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:85
 #: extension/material-gnome@radinux.local/prefs.js:114
 msgid "Corner radius"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:85
+#: extension/material-gnome@radinux.local/prefs.js:114
 msgid "In pixels; 60 = pill"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:87
+#: extension/material-gnome@radinux.local/prefs.js:116
 msgid "Hover and click"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:88
+#: extension/material-gnome@radinux.local/prefs.js:117
 msgid "Window previews on hover"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:89
+#: extension/material-gnome@radinux.local/prefs.js:118
 msgid "Delay before previews"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:90
+#: extension/material-gnome@radinux.local/prefs.js:119
 msgid "In milliseconds"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:93
+#: extension/material-gnome@radinux.local/prefs.js:122
 msgid "Minimize the active app on click"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:94
+#: extension/material-gnome@radinux.local/prefs.js:123
 msgid "Otherwise clicking leaves it in front"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:100
+#: extension/material-gnome@radinux.local/prefs.js:129
 msgid "Top bar"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:101
+#: extension/material-gnome@radinux.local/prefs.js:130
 msgid "Floating Material You islands at the top of the screen"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:102
-msgid "Attach the bar to the edge"
+#: extension/material-gnome@radinux.local/prefs.js:131
+msgid "Style"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:103
-msgid "When a window is maximized, the islands merge into a full-width bar"
+#: extension/material-gnome@radinux.local/prefs.js:132
+#: extension/material-gnome@radinux.local/prefs.js:161
+msgid "Automatic"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:109
-msgid "Alt+Tab"
+#: extension/material-gnome@radinux.local/prefs.js:132
+msgid "Islands, a full bar behind them while a window is maximized"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:110
-msgid "Window switcher with large thumbnails (Alt+Tab, Super+Tab)"
+#: extension/material-gnome@radinux.local/prefs.js:133
+msgid "Islands"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:111
-msgid "Window previews"
+#: extension/material-gnome@radinux.local/prefs.js:133
+msgid "Always floating islands"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:112
-msgid "Otherwise, the GNOME app switcher"
+#: extension/material-gnome@radinux.local/prefs.js:134
+msgid "Full bar"
 msgstr ""
 
-#: extension/material-gnome@radinux.local/prefs.js:115
-msgid "Padding"
+#: extension/material-gnome@radinux.local/prefs.js:134
+msgid "Always a bar from edge to edge behind the islands"
 msgstr ""
 
-msgid "Tiling"
-msgstr ""
-
-msgid "Drag a window to an edge or a corner of the screen, or to the center island of the top bar to pick a layout"
-msgstr ""
-
-msgid "Tile windows"
-msgstr ""
-
-msgid "Tiling Assistant is enabled"
-msgstr ""
-
-msgid "Material GNOME tiling waits until it is turned off"
-msgstr ""
-
-msgid "Layout picker"
-msgstr ""
-
-msgid "Slides out from under the center island while a window is dragged"
-msgstr ""
-
-msgid "Fill the free space"
-msgstr ""
-
-msgid "After a tile, pick another window for the rest of the screen"
-msgstr ""
-
-msgid "Gap"
-msgstr ""
-
-msgid "In pixels, around and between tiled windows; 8 lines them up with the islands"
-msgstr ""
-
-msgid "Shortcuts"
-msgstr ""
-
-msgid "Left or right half; from the other half, back to its own size"
-msgstr ""
-
-msgid "Maximize, or the top half of a tiled column"
-msgstr ""
-
-msgid "Back to its own size, the bottom half of a tiled column, or minimize"
-msgstr ""
-
-msgid "Super+numpad"
-msgstr ""
-
-msgid "Halves, quarters (1 3 7 9) and maximize (5)"
-msgstr ""
-
-msgid "Auto-tiling"
-msgstr ""
-
-msgid "Every window takes a place: a new window splits the focused one in two"
-msgstr ""
-
-msgid "Icon in the top bar"
-msgstr ""
-
-msgid "To switch between floating and auto-tiling"
-msgstr ""
-
-msgid "Floating or auto-tiling"
-msgstr ""
-
-msgid "In auto-tiling: swap with the neighboring window"
-msgstr ""
-
-msgid "Tiling settings"
-msgstr ""
-
+#: extension/material-gnome@radinux.local/prefs.js:135
 msgid "Media controls"
 msgstr ""
 
-
-msgid "Media"
+#: extension/material-gnome@radinux.local/prefs.js:136
+msgid ""
+"After the clock while something plays: cover, title, controls; the rest in "
+"its menu"
 msgstr ""
 
-msgid "After the clock while something plays: cover, title, controls; the rest in its menu"
-msgstr ""
-
+#: extension/material-gnome@radinux.local/prefs.js:137
 msgid "Lyrics"
 msgstr ""
 
-msgid "Synced lyrics in its menu, from lrclib.net (the song title and artist are sent there)"
+#: extension/material-gnome@radinux.local/prefs.js:138
+msgid ""
+"Synced lyrics in its menu, from lrclib.net (the song title and artist are "
+"sent there)"
 msgstr ""
 
-msgid "Looking for lyrics…"
+#: extension/material-gnome@radinux.local/prefs.js:147
+#: extension/material-gnome@radinux.local/weather.js:147
+msgid "Weather"
 msgstr ""
 
-msgid "No lyrics for this song"
+#: extension/material-gnome@radinux.local/prefs.js:148
+msgid ""
+"Joined to the clock: icon and temperature; details, next hours and days in "
+"its menu. From Open-Meteo.com (the place's coordinates are sent there)."
 msgstr ""
 
-msgid "Shuffle"
+#: extension/material-gnome@radinux.local/prefs.js:150
+msgid "Show the weather"
 msgstr ""
 
-msgid "Repeat"
+#: extension/material-gnome@radinux.local/prefs.js:161
+msgid "From the language and region"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:162
+msgid "Metric"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:163
+msgid "Imperial"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:164
+msgid "Units"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:168
+msgid "Place"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:169
+msgid "Use GNOME Weather's"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:181
+#, javascript-format
+msgid "GNOME Weather's: %s"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:183
+msgid "GNOME Weather's (none yet: open GNOME Weather, or search below)"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:193
+msgid "Search for a city"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:227
+msgid "No city found"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:239
+msgid "The search failed"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:249
+msgid "Alt+Tab"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:250
+msgid "The windows as a deck of cards, shuffled by Tab (Alt+Tab, Super+Tab)"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:251
+msgid "Window previews"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:252
+msgid "Otherwise, the GNOME app switcher"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:258
+msgid "Tiling"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:260
+msgid ""
+"Drag a window to an edge or a corner of the screen, or to the center island "
+"of the top bar to pick a layout"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:262
+msgid "Tile windows"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:265
+msgid "Auto-tiling"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:266
+msgid "Every window takes a place: a new window splits the focused one in two"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:282
+msgid "Icon in the top bar"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:283
+msgid "To switch between floating and auto-tiling"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:288
+msgid "Tiling Assistant is enabled"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:289
+msgid "Material GNOME tiling waits until it is turned off"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:303
+msgid "Layout picker"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:304
+msgid "Slides out from under the center island while a window is dragged"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:305
+msgid "Fill the free space"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:306
+msgid "After a tile, pick another window for the rest of the screen"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:307
+msgid "Gap"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:308
+msgid ""
+"In pixels, around and between tiled windows; 8 lines them up with the islands"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:310
+msgid "Shortcuts"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:312
+msgid "Left or right half; from the other half, back to its own size"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:313
+msgid "Maximize, or the top half of a tiled column"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:314
+msgid "Back to its own size, the bottom half of a tiled column, or minimize"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:315
+msgid "Super+numpad"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:315
+msgid "Halves, quarters (1 3 7 9) and maximize (5)"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:316
+msgid "Floating or auto-tiling"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/prefs.js:317
+msgid "In auto-tiling: swap with the neighboring window"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:62
+msgid "Clear"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:63
+msgid "Mainly clear"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:64
+msgid "Partly cloudy"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:65
+msgid "Overcast"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:66
+msgid "Fog"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:67
+msgid "Freezing fog"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:68
+msgid "Light drizzle"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:69
+msgid "Drizzle"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:70
+msgid "Heavy drizzle"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:71
+#: extension/material-gnome@radinux.local/weather.js:72
+msgid "Freezing drizzle"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:73
+msgid "Light rain"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:74
+msgid "Rain"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:75
+msgid "Heavy rain"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:76
+#: extension/material-gnome@radinux.local/weather.js:77
+msgid "Freezing rain"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:78
+msgid "Light snow"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:79
+msgid "Snow"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:80
+msgid "Heavy snow"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:81
+msgid "Snow grains"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:82
+msgid "Light showers"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:83
+msgid "Showers"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:84
+msgid "Heavy showers"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:85
+msgid "Snow showers"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:86
+msgid "Heavy snow showers"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:87
+msgid "Thunderstorm"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:88
+#: extension/material-gnome@radinux.local/weather.js:89
+msgid "Thunderstorm with hail"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:93
+msgid "Unknown"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "N"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "NE"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "E"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "SE"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "S"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "SW"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "W"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:107
+msgid "NW"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:251
+msgid "Refresh"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:274
+msgid "Wind"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:275
+msgid "Humidity"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:276
+#: extension/material-gnome@radinux.local/weather.js:499
+msgid "Sunset"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:314
+msgid "Weather data by Open-Meteo.com"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:465
+msgid "mph"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:465
+msgid "km/h"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:480
+#, javascript-format
+msgid "Could not update (data from %s)"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:481
+#, javascript-format
+msgid "Updated at %s"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:486
+#, javascript-format
+msgid "Feels like %s"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:499
+msgid "Sunrise"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:513
+msgid "Now"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:539
+msgid "Today"
+msgstr ""
+
+#: extension/material-gnome@radinux.local/weather.js:541
+msgid "Tomorrow"
 msgstr ""
