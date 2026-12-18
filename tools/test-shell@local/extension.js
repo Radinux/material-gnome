@@ -476,8 +476,36 @@ async function testSettings(ext, move) {
         key(Clutter.KEY_Tab, false);
         await wait(800);
         const list = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
-        lines.push(`Alt+Tab: Material switcher open: ${Boolean(list?.has_style_class_name('material-switcher'))}, ${list?.icons.length} windows, style "${list?.get_style()}"`);
+        lines.push(`Alt+Tab: Material switcher open: ${Boolean(list?.has_style_class_name('material-switcher'))}, ${list?.icons.length} windows`);
         await shoot('alttab');
+        // Deck of cards: the selected window in front (on top, full size); another Tab shuffles,
+        // the front card going under the deck
+        {
+            const front = () => list._items[list._highlighted];
+            const settled = card => Math.abs(card.translation_x) < 1 && Math.abs(card.scale_x - 1) < 0.01;
+            const first = [list._highlighted, list._cards.get_last_child() === front(), settled(front())];
+            const leaving = front();
+            const iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+            const animations = iface.get_boolean('enable-animations');
+            iface.set_boolean('enable-animations', true);
+            key(Clutter.KEY_Tab, true);
+            key(Clutter.KEY_Tab, false);
+            await wait(100);
+            const shuffling = leaving.get_transition('translation-x') !== null;
+            await wait(600);
+            const second = [list._highlighted, list._cards.get_last_child() === front(), settled(front())];
+            const under = list._cards.get_first_child() === leaving;
+            await shoot('alttab-next');
+            iface.set_boolean('enable-animations', animations);
+            lines.push(`Alt+Tab deck: card ${first[0]} in front (on top ${first[1]}, full size ${first[2]}); Tab: shuffling (${shuffling}), card ${second[0]} in front (on top ${second[1]}, full size ${second[2]}), the previous one under the deck (${under}): ` +
+                `${first[1] && first[2] && shuffling && second[0] !== first[0] && second[1] && second[2] && under}`);
+            // Back to the first selection (Shift+Tab) for the check after Alt is released
+            key(Clutter.KEY_Shift_L, true);
+            key(Clutter.KEY_Tab, true);
+            key(Clutter.KEY_Tab, false);
+            key(Clutter.KEY_Shift_L, false);
+            await wait(400);
+        }
         key(Clutter.KEY_Alt_L, false);
         await wait(800);
         const after = global.display.focus_window;
@@ -1640,8 +1668,44 @@ async function run() {
             GLib.file_set_contents(`${OUT}/done`, 'ok');
             return;
         }
+        // PREVIEW_SHELL_ONLY=alttab: the deck, shot open, shuffling, and after two more Tabs
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'alttab') {
+            new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', true);
+            const seat = global.stage.context.get_backend().get_default_seat();
+            const keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+            const key = (keyval, pressed) => keyboard.notify_keyval(GLib.get_monotonic_time(), keyval,
+                pressed ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+            const tab = () => {
+                key(Clutter.KEY_Tab, true);
+                key(Clutter.KEY_Tab, false);
+            };
+            const trace = [];
+            key(Clutter.KEY_Alt_L, true);
+            await wait(100);
+            tab();
+            await wait(800);
+            const list = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
+            const state = () => `front ${list._highlighted}/${list._items.length}, stack ${list._cards.get_children().map(c => list._items.indexOf(c))}, scales ${list._items.map(i => i.scale_x.toFixed(2))}`;
+            trace.push(`open: ${state()}`);
+            await shoot('alttab-open');
+            tab();
+            await wait(150);
+            await shoot('alttab-sliding');
+            trace.push(`sliding: ${state()}`);
+            await wait(500);
+            tab();
+            await wait(600);
+            trace.push(`after two Tabs: ${state()}`);
+            await shoot('alttab-third');
+            key(Clutter.KEY_Alt_L, false);
+            await wait(600);
+            trace.push(`released: focus ${global.display.focus_window?.get_title()}`);
+            GLib.file_set_contents(`${OUT}/alttab.txt`, trace.join('\n'));
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'dock') {
-            await testDockFit(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
+            await testDockFit(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj, move);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
             return;
         }

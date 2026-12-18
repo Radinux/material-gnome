@@ -116,12 +116,9 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
     // ----- Alt+Tab -----
     _altTabPage(settings) {
         const page = new Adw.PreferencesPage({title: _('Alt+Tab'), icon_name: 'focus-windows-symbolic'});
-        const main = group(page, null, _('Window switcher with large thumbnails (Alt+Tab, Super+Tab)'), settings);
+        const main = group(page, null, _('The windows as a deck of cards, shuffled by Tab (Alt+Tab, Super+Tab)'), settings);
         main.add(switchRow(settings, 'alttab-enabled', _('Window previews'),
             _('Otherwise, the GNOME app switcher')));
-        const look = group(page, _('Appearance'), null, settings, 'alttab-enabled');
-        look.add(spinRow(settings, 'alttab-radius', _('Corner radius'), _('In pixels'), 0, 48, 2));
-        look.add(spinRow(settings, 'alttab-padding', _('Padding'), _('In pixels'), 0, 32, 1));
         return page;
     }
 

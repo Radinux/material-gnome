@@ -1077,38 +1077,32 @@ EXTRA = """
 
 /* ===== Material You Alt+Tab (extension): large thumbnails ===== */
 /* Radius and padding come from the extension settings (inline style) */
-.material-switcher.switcher-list {
-  background-color: @SCHG@;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-}
-.material-switcher .switcher-list-item-container {
-  spacing: 8px;
-}
-.material-switcher .item-box {
-  padding: 10px;
+/* Alt+Tab (Material GNOME extension): the windows as a deck of cards over the blurred, dimmed
+   desktop (switcher.js), the front window's icon and title in a chip under it */
+.switcher-popup.material-switcher-popup {
   background-color: transparent;
-  transition-duration: 150ms;
+  padding: 0;
 }
-.material-switcher .item-box:hover {
-  background-color: st-transparentize(@OS@, 0.92);
+.material-switcher.switcher-list {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
 }
-.material-switcher .item-box:selected {
-  background-color: @SEC@;
-  color: @OSEC@;
+.material-switcher-card {
+  border-radius: 14px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
 }
-.material-switcher .item-box:focus {
-  box-shadow: none !important;
-}
-.material-switcher-header {
-  spacing: 8px;
-  padding: 0 2px 8px 2px;
+.material-switcher-label {
+  background-color: @SCHG@;
+  color: @OS@;
+  border-radius: 999px;
+  padding: 8px 20px 8px 12px;
+  spacing: 10px;
 }
 .material-switcher-title {
-  font-size: 0.95em;
+  font-size: 1em;
   font-weight: 500;
-}
-.material-switcher .item-box:selected .material-switcher-title {
-  color: @OSEC@;
 }
 
 /* ===== Material You quick settings (in the spirit of Android 14-16) =====

@@ -69,21 +69,17 @@
     <key name="alttab-enabled" type="b">
       <default>true</default>
       <summary>Alt+Tab with window previews</summary>
-      <description>Replaces the GNOME app switcher with a window switcher with large thumbnails (Alt+Tab, Super+Tab).</description>
+      <description>Replaces the GNOME app switcher with a window switcher: the windows as a deck of cards, shuffled by Tab (Alt+Tab, Super+Tab).</description>
     </key>
-    <key name="alttab-radius" type="i">
-      <range min="0" max="48"/>
-      <default>28</default>
-      <summary>Alt+Tab corner radius (px)</summary>
-    </key>
-    <key name="alttab-padding" type="i">
-      <range min="0" max="32"/>
-      <default>12</default>
-      <summary>Alt+Tab padding (px)</summary>
-    </key>
-    <key name="panel-attach-maximized" type="b">
-      <default>true</default>
-      <summary>Attach the top bar to the edge when a window is maximized</summary>
+    <key name="panel-style" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="islands"/>
+        <choice value="full"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Top bar style</summary>
+      <description>"islands": floating islands; "full": a bar from edge to edge behind them; "auto": islands, the full bar while a window is maximized or fullscreen.</description>
     </key>
     <key name="panel-media" type="b">
       <default>true</default>

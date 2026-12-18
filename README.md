@@ -274,11 +274,15 @@ size, icon padding, dock padding, corner radius (60 = pill).
 
 ## Alt+Tab
 
-Material GNOME takes over Alt+Tab and Super+Tab (and switching between windows): a window switcher with
-large thumbnails cropped to the window, app icon and title, selected card in secondary_container
-(`switcher.js`). Keyboard and mouse as in GNOME: Tab / Shift+Tab, arrows, W to close, current workspace
-only if `org.gnome.shell.window-switcher current-workspace-only`. Settings: enabled (otherwise GNOME's
-app switcher comes back), corner radius, padding.
+Material GNOME takes over Alt+Tab and Super+Tab (and switching between windows): the windows as a deck
+of cards (`switcher.js`). The selected one in front, the others stacked behind it, each step smaller,
+dimmer, up and to the right, the whole deck slightly turned; the desktop behind blurred and dimmed, the
+front window's icon and title under it. Tab shuffles: the front card slides out to the side and goes
+under the deck while the others come one step forward (Shift+Tab: the bottom card comes back to the
+front). Opening, the windows fly from their place into the deck; on release, the chosen one flies back to
+its place. Keyboard and mouse as in GNOME: Tab / Shift+Tab, arrows, W to close, current workspace only if
+`org.gnome.shell.window-switcher current-workspace-only`. Setting: enabled (otherwise GNOME's app
+switcher comes back).
 
 ## Tiling
 

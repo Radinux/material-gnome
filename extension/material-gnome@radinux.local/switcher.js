@@ -1,6 +1,11 @@
-// Material You Alt+Tab: large window thumbnails (cropped to the window, without shadow),
-// app icon and title. Keeps GNOME's logic (keyboard, mouse, W to close, current workspace only
-// according to org.gnome.shell.window-switcher); only the display changes.
+// Material You Alt+Tab: the windows as a deck of cards. The selected one in front, the others
+// stacked behind it (each step smaller, dimmer, up and to the right), the whole deck slightly
+// turned; the desktop behind is blurred and dimmed, the front window's icon and title under it.
+// Tab shuffles: the front card slides out to the side and goes under the deck while the others
+// come one step forward (Shift+Tab: the bottom card comes out and back to the front). Opening, the
+// windows fly from their place into the deck; on release, the chosen one flies back to its place.
+// Keeps GNOME's logic (keyboard, click, scroll, W to close, current workspace only according to
+// org.gnome.shell.window-switcher); only the display changes.
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -12,30 +17,43 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AltTab from 'resource:///org/gnome/shell/ui/altTab.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
-const PREVIEW_WIDTH = 240;
-const PREVIEW_HEIGHT = 150;
-const TITLE_ICON_SIZE = 20;
-
+const CARD_WIDTH = 0.5;    // the front window fits in this part of the screen's width…
+const CARD_HEIGHT = 0.55;  // … and height
+const STEP_X = 0.04;       // each card behind: this part of the screen to the right…
+const STEP_Y = 0.035;      // … and up
+const STEP_SCALE = 0.92;   // … and this scale
+const STEP_DIM = 28;       // … and this much less opaque
+const DEPTH = 6;           // cards seen behind the front one
+const TILT = -14;          // degrees: the deck turned around the vertical axis
+const OUT_X = 0.62;        // shuffling: the front card slides out by this part of its width
+const SHUFFLE_TIME = 380;  // ms for a step of the deck
+const OUT_TIME = 170;      // ms for the card going out, then under the deck
+const OPEN_TIME = 420;     // ms: the windows fly into the deck…
+const CLOSE_TIME = 260;    // ms: … and back to their place
+const BLUR_RADIUS = 48;
+const BLUR_BRIGHTNESS = 0.55;
+const LABEL_GAP = 28;      // px between the front card and its title
+const TITLE_ICON_SIZE = 24;
 // Shortcuts taken over: Alt+Tab (switch-applications in GNOME) and switching between windows
 const BINDINGS = [
     'switch-applications', 'switch-applications-backward',
     'switch-windows', 'switch-windows-backward',
 ];
 
-// Thumbnail cropped to the window frame (same method as the dock previews)
-function thumbnail(win) {
+// Thumbnail cropped to the window frame (same method as the dock previews), fitted in width x height
+function thumbnail(win, width, height) {
     const bin = new St.Widget({
         style_class: 'material-switcher-thumb',
         layout_manager: new Clutter.BinLayout(),
-        width: PREVIEW_WIDTH,
-        height: PREVIEW_HEIGHT,
+        width,
+        height,
     });
     const actor = win.get_compositor_private();
     const frame = win.get_frame_rect();
     const buffer = win.get_buffer_rect();
     if (!actor || frame.width <= 0 || frame.height <= 0)
         return bin;
-    const scale = Math.min(PREVIEW_WIDTH / frame.width, PREVIEW_HEIGHT / frame.height, 1);
+    const scale = Math.min(width / frame.width, height / frame.height, 1);
     const holder = new St.Widget({
         width: Math.round(frame.width * scale),
         height: Math.round(frame.height * scale),
@@ -54,58 +72,61 @@ function thumbnail(win) {
     return bin;
 }
 
+// App icon and title, then the card: the thumbnail in a surface of the screen's shape
+const mod = (a, b) => ((a % b) + b) % b;
+
+// A card of the deck: the window's thumbnail at the card's size
 const WindowCard = GObject.registerClass(
-class MaterialWindowCard extends St.BoxLayout {
-    _init(win) {
-        super._init({
-            style_class: 'material-switcher-card',
-            orientation: Clutter.Orientation.VERTICAL,
-        });
+class MaterialWindowCard extends St.Button {
+    _init(win, width, height) {
+        super._init({style_class: 'material-switcher-card', reactive: true, can_focus: false, width, height});
         this.window = win;
         this.app = Shell.WindowTracker.get_default().get_window_app(win);
-
-        const header = new St.BoxLayout({style_class: 'material-switcher-header', width: PREVIEW_WIDTH});
-        const icon = this.app
-            ? this.app.create_icon_texture(TITLE_ICON_SIZE)
-            : new St.Icon({icon_name: 'application-x-executable', icon_size: TITLE_ICON_SIZE});
-        icon.y_align = Clutter.ActorAlign.CENTER;
-        this.label = new St.Label({
-            text: win.get_title() ?? '',
-            style_class: 'material-switcher-title',
-            x_expand: true,
-            x_align: Clutter.ActorAlign.START,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        header.add_child(icon);
-        header.add_child(this.label);
-
-        this.add_child(header);
-        this.add_child(thumbnail(win));
+        this.set_child(thumbnail(win, width, height));
+        this.set_pivot_point(0.5, 0.5);
+        this._move = 0; // its moves: a shuffle in two steps is dropped by a newer one
     }
 });
 
-const WindowList = GObject.registerClass(
-class MaterialWindowList extends SwitcherPopup.SwitcherList {
-    _init(windows, settings) {
+const Deck = GObject.registerClass(
+class MaterialDeck extends SwitcherPopup.SwitcherList {
+    _init(windows) {
         super._init(false);
         this.add_style_class_name('material-switcher');
+        // The cards are placed by us: no scroll view, no row, no arrows
+        this._scrollView.set_child(null);
+        this._scrollView.destroy();
+        this._list.destroy();
+        this._leftArrow.destroy();
+        this._rightArrow.destroy();
+        this._cards = new St.Widget({layout_manager: new Clutter.FixedLayout()});
+        this.add_child(this._cards);
+
+        this._label = new St.BoxLayout({style_class: 'material-switcher-label'});
+        this._labelIcon = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
+        this._labelText = new St.Label({style_class: 'material-switcher-title', y_align: Clutter.ActorAlign.CENTER});
+        this._labelText.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._label.add_child(this._labelIcon);
+        this._label.add_child(this._labelText);
+        this.add_child(this._label);
+
+        const monitor = Main.layoutManager.primaryMonitor;
         this.icons = [];
         for (const win of windows) {
-            const card = new WindowCard(win);
-            this.addItem(card, card.label);
+            const frame = win.get_frame_rect();
+            const scale = Math.min(monitor.width * CARD_WIDTH / Math.max(frame.width, 1),
+                monitor.height * CARD_HEIGHT / Math.max(frame.height, 1), 1);
+            const card = new WindowCard(win, Math.max(1, Math.round(frame.width * scale)),
+                Math.max(1, Math.round(frame.height * scale)));
+            card.connect('clicked', () => this._itemActivated(this._items.indexOf(card)));
+            this._cards.add_child(card);
+            this._items.push(card);
             this.icons.push(card);
             win.connectObject('unmanaged', w => this._removeWindow(w), this);
         }
+        this._front = -1;
+        this.opened = false;
         this.connect('destroy', () => this.icons.forEach(card => card.window.disconnectObject(this)));
-
-        // Radius and padding from the settings; the cards keep concentric corners
-        const radius = settings.get_int('alttab-radius');
-        const padding = settings.get_int('alttab-padding');
-        this.set_style(`border-radius: ${radius}px; padding: ${padding}px;`);
-        const inner = Math.max(radius - padding, 4);
-        for (const box of this._items)
-            box.set_style(`border-radius: ${inner}px;`);
     }
 
     _removeWindow(win) {
@@ -113,18 +134,260 @@ class MaterialWindowList extends SwitcherPopup.SwitcherList {
         if (index === -1)
             return;
         this.icons.splice(index, 1);
+        if (index < this._front)
+            this._front--;
         this.removeItem(index);
+    }
+
+    // A window closed (W, or by itself): the deck closes up
+    removeItem(index) {
+        super.removeItem(index);
+        if (this.opened && this._items.length)
+            this._layout(SHUFFLE_TIME);
+    }
+
+    // Hovering does not select (the cards move under the pointer); a click picks one
+    _onItemMotion() {
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    vfunc_get_preferred_width(_forHeight) {
+        return [0, Main.layoutManager.primaryMonitor.width];
+    }
+
+    vfunc_get_preferred_height(_forWidth) {
+        return [0, Main.layoutManager.primaryMonitor.height];
+    }
+
+    // Center of the front card: the deck (it goes up and to the right) centered on the screen
+    _center() {
+        const depth = Math.min(DEPTH, this._items.length - 1);
+        return {
+            x: this.width / 2 - depth * STEP_X * this.width / 2,
+            y: this.height / 2 + depth * STEP_Y * this.height / 2,
+        };
+    }
+
+    vfunc_allocate(box) {
+        this.set_allocation(box);
+        const inside = new Clutter.ActorBox({x1: 0, y1: 0, x2: box.get_width(), y2: box.get_height()});
+        const {x, y} = this._center();
+        for (const card of this._items)
+            card.set_position(Math.round(x - card.width / 2), Math.round(y - card.height / 2));
+        this._cards.allocate(inside);
+        // The front window's title under it
+        const front = this._items[this._front];
+        const [, labelWidth] = this._label.get_preferred_width(-1);
+        const width = Math.min(labelWidth, Math.round(box.get_width() * 0.6));
+        const [, height] = this._label.get_preferred_height(width);
+        const top = Math.min(Math.round(y + (front?.height ?? 0) / 2 + LABEL_GAP), box.get_height() - height - LABEL_GAP);
+        const left = Math.round(x - width / 2);
+        this._label.allocate(new Clutter.ActorBox({x1: left, y1: top, x2: left + width, y2: top + height}));
+    }
+
+    // Place in the deck: depth 0 in front
+    _target(depth) {
+        const hidden = depth > DEPTH;
+        const step = Math.min(depth, DEPTH + 1);
+        const scale = STEP_SCALE ** step;
+        return {
+            translation_x: step * STEP_X * this.width,
+            translation_y: -step * STEP_Y * this.height,
+            scale_x: scale,
+            scale_y: scale,
+            rotation_angle_y: TILT,
+            opacity: hidden ? 0 : 255 - step * STEP_DIM,
+        };
+    }
+
+    // Where the window really is (the deck's own coordinates), for flying in and out
+    _home(card) {
+        const frame = card.window.get_frame_rect();
+        const monitor = Main.layoutManager.primaryMonitor;
+        const [x, y] = [card.x + card.width / 2, card.y + card.height / 2];
+        if (card.window.minimized)
+            return {translation_x: 0, translation_y: 0, scale_x: 0.2, scale_y: 0.2, rotation_angle_y: 0, opacity: 0};
+        const scale = frame.width / card.width;
+        return {
+            translation_x: frame.x - monitor.x + frame.width / 2 - x,
+            translation_y: frame.y - monitor.y + frame.height / 2 - y,
+            scale_x: scale,
+            scale_y: scale,
+            rotation_angle_y: 0,
+            opacity: 255,
+        };
+    }
+
+    _depth(index) {
+        return mod(index - this._front, this._items.length);
+    }
+
+    // Front card on top, then each one behind
+    _restack(except = null) {
+        const order = this._items.map((card, i) => [card, this._depth(i)])
+            .filter(([card]) => card !== except)
+            .sort((a, b) => b[1] - a[1]);
+        for (const [card] of order)
+            this._cards.set_child_above_sibling(card, null);
+    }
+
+    _ease(card, params, duration, mode = Clutter.AnimationMode.EASE_OUT_QUINT, onComplete = null) {
+        card._move++;
+        const move = card._move;
+        if (!St.Settings.get().enable_animations || duration === 0) {
+            card.remove_all_transitions();
+            card.set(params);
+            onComplete?.();
+            return;
+        }
+        card.ease({
+            ...params,
+            duration,
+            mode,
+            onComplete: () => {
+                if (card._move === move)
+                    onComplete?.();
+            },
+        });
+    }
+
+    _syncLabel() {
+        const card = this._items[this._front];
+        if (!card)
+            return;
+        this._labelIcon.child = card.app
+            ? card.app.create_icon_texture(TITLE_ICON_SIZE)
+            : new St.Icon({icon_name: 'application-x-executable', icon_size: TITLE_ICON_SIZE});
+        this._labelText.text = card.window.get_title() ?? '';
+        this.queue_relayout();
+    }
+
+    highlight(index, _justOutline) {
+        const previous = this._front;
+        const count = this._items.length;
+        this._front = index;
+        this._highlighted = index;
+        for (const [i, card] of this._items.entries()) {
+            if (i === index)
+                card.add_style_pseudo_class('selected');
+            else
+                card.remove_style_pseudo_class('selected');
+        }
+        this._syncLabel();
+        if (!this.opened || previous < 0 || previous >= count || count < 2 || previous === index) {
+            this._layout(this.opened ? SHUFFLE_TIME : 0);
+            return;
+        }
+        if (index === mod(previous + 1, count))
+            this._shuffleForward(this._items[previous]);
+        else if (index === mod(previous - 1, count))
+            this._shuffleBackward(this._items[index]);
+        else
+            this._layout(SHUFFLE_TIME);
+    }
+
+    _layout(duration, except = null) {
+        this._restack(except);
+        for (const [i, card] of this._items.entries()) {
+            if (card !== except)
+                this._ease(card, this._target(this._depth(i)), duration);
+        }
+    }
+
+    // The front card slides out to the side, then goes under the deck; the others come forward
+    _shuffleForward(card) {
+        this._layout(SHUFFLE_TIME, card);
+        this._cards.set_child_above_sibling(card, null);
+        const out = {...this._target(0), translation_x: -OUT_X * card.width, rotation_angle_y: 0};
+        this._ease(card, out, OUT_TIME, Clutter.AnimationMode.EASE_OUT_QUAD, () => {
+            this._cards.set_child_below_sibling(card, null);
+            this._ease(card, this._target(this._items.length - 1), SHUFFLE_TIME - OUT_TIME,
+                Clutter.AnimationMode.EASE_IN_OUT_QUAD);
+        });
+    }
+
+    // The bottom card comes out to the side from under the deck, then onto it; the others go back
+    _shuffleBackward(card) {
+        this._layout(SHUFFLE_TIME, card);
+        this._cards.set_child_below_sibling(card, null);
+        const out = {...this._target(0), translation_x: -OUT_X * card.width, rotation_angle_y: 0};
+        this._ease(card, out, OUT_TIME, Clutter.AnimationMode.EASE_OUT_QUAD, () => {
+            this._cards.set_child_above_sibling(card, null);
+            this._ease(card, this._target(0), SHUFFLE_TIME - OUT_TIME, Clutter.AnimationMode.EASE_OUT_QUINT);
+        });
+    }
+
+    // Shown: the windows fly from their place into the deck
+    open() {
+        if (this.opened)
+            return;
+        this.opened = true;
+        this._restack();
+        for (const [i, card] of this._items.entries()) {
+            card.remove_all_transitions();
+            card.set(this._home(card));
+            this._ease(card, this._target(this._depth(i)), OPEN_TIME);
+        }
+    }
+
+    // Closing: back to their place (the chosen one in front)
+    close() {
+        this._restack();
+        for (const card of this._items)
+            this._ease(card, this._home(card), CLOSE_TIME, Clutter.AnimationMode.EASE_OUT_QUAD);
+        this._label.ease({opacity: 0, duration: CLOSE_TIME / 2, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 });
 
 const WindowSwitcherPopup = GObject.registerClass(
 class MaterialWindowSwitcherPopup extends AltTab.WindowSwitcherPopup {
-    _init(settings) {
+    _init() {
         super._init();
-        // GNOME built its list with small thumbnails: replace it with ours
+        // GNOME built its list with small thumbnails: replace it with the deck
         this._switcherList.destroy();
-        this._switcherList = new WindowList(this._getWindowList(), settings);
+        this._switcherList = new Deck(this._getWindowList());
         this._items = this._switcherList.icons;
+        this.add_style_class_name('material-switcher-popup');
+        // The desktop behind, blurred and dimmed
+        this._backdrop = new St.Widget();
+        this._backdrop.add_effect(new Shell.BlurEffect({
+            mode: Shell.BlurMode.BACKGROUND,
+            radius: BLUR_RADIUS,
+            brightness: BLUR_BRIGHTNESS,
+        }));
+        this.add_child(this._backdrop);
+    }
+
+    vfunc_allocate(box) {
+        this.set_allocation(box);
+        this._backdrop.allocate(new Clutter.ActorBox({x1: 0, y1: 0, x2: box.get_width(), y2: box.get_height()}));
+        const monitor = Main.layoutManager.primaryMonitor;
+        this._switcherList.allocate(new Clutter.ActorBox({
+            x1: monitor.x, y1: monitor.y, x2: monitor.x + monitor.width, y2: monitor.y + monitor.height,
+        }));
+    }
+
+    _showImmediately() {
+        const waiting = this._initialDelayTimeoutId !== 0;
+        super._showImmediately();
+        if (waiting)
+            this._switcherList.open();
+    }
+
+    // The windows go back to their place while the blur fades
+    fadeAndDestroy() {
+        this._popModal();
+        if (this.opacity === 0 || !this._switcherList.opened || !St.Settings.get().enable_animations) {
+            this.destroy();
+            return;
+        }
+        this._switcherList.close();
+        this.ease({
+            opacity: 0,
+            duration: CLOSE_TIME,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => this.destroy(),
+        });
     }
 
     // Alt+Tab is the "applications" shortcut in GNOME: here it goes from one window to the next
@@ -163,7 +426,7 @@ export class MaterialSwitcher {
     show(backward = false, binding = 'switch-applications', mask = Clutter.ModifierType.MOD1_MASK) {
         if (Main.wm._workspaceSwitcherPopup)
             Main.wm._workspaceSwitcherPopup.destroy();
-        const popup = new WindowSwitcherPopup(this._settings);
+        const popup = new WindowSwitcherPopup();
         if (!popup.show(backward, binding, mask)) {
             popup.destroy();
             return null;
