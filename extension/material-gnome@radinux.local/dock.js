@@ -28,8 +28,9 @@ const PREVIEW_GAP = 8;     // px between the dock and the previews
 const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
 const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
 const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
-const MIN_ICON_SIZE = 24;  // px: too many apps, their icons shrink down to this, then the space
-const MIN_ICON_PADDING = 2; // around them down to this (then the row is cut)
+const EDGE_SPEED = 1100;   // px a second: too many apps, the row scrolls this fast with the pointer at its very end
+const EDGE_ZONE = 2;       // apps: the row scrolls with the pointer within this many apps' width of one of its ends
+const EDGE_EASE = 6;       // the speed reaches its target in about 1/6 s, both ways (no jolt)
 const SIDE_GAP = 8;        // px kept between the apps and the launcher / the quick settings
 const SLIDE_TIME = 200;    // ms of the show and hide animation
 const ARRIVE_TIME = 350;   // ms: a new icon makes its room and grows in (emphasized decelerate)
@@ -345,8 +346,6 @@ export class MaterialDock {
         this._workspaceLaterId = 0;
         this._windowSignals = new Map();
         this._shown = true;
-        this._appSize = null;      // icon size of the apps when they would not fit at the set size
-        this._appPadding = null;   // … and the space around them, when even the smallest size does not fit
         this._fitLaterId = 0;
 
         // The container tracks the pointer for auto-hide (its margin counts too)
@@ -403,12 +402,38 @@ export class MaterialDock {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._qsMoved = null;
+        // Too many apps for their room: the row scrolls while the pointer is near one of its ends
+        this._scroll = new St.ScrollView({
+            style_class: 'material-dock-scroll',
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            reactive: true,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._scroll.set_child(this._box);
+        this._scroll.connect('motion-event', (_actor, event) => {
+            this._followPointer(event.get_coords()[0]);
+            return Clutter.EVENT_PROPAGATE;
+        });
+        // (an icon's leave bubbles up here too: only leaving the row counts)
+        this._scroll.connect('leave-event', (_actor, event) => {
+            const related = event.get_related();
+            if (!related || !this._scroll.contains(related))
+                this._followPointer(null);
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._edgeX = null;
+        this._edgeSpeed = 0;
+        this._edgeTimeline = new Clutter.Timeline({actor: this._scroll, duration: 1000, repeat_count: -1});
+        this._edgeTimeline.connect('new-frame', () => this._edgeStep());
 
-        this.bar.add_child(this._box);
+        this.bar.add_child(this._scroll);
         this.bar.add_child(this._launcher);
         this.bar.add_child(this._status);
         // The apps stay between the launcher and the quick settings
-        for (const actor of [this.bar, this._launcher, this._status])
+        for (const actor of [this.bar, this._launcher, this._status, this._box])
             actor.connect('notify::width', () => this._queueFit());
 
         this.previews = new Previews(this);
@@ -472,8 +497,6 @@ export class MaterialDock {
 
         settings.connectObject(
             'changed::dock-icon-size', () => {
-                this._appSize = null;
-                this._appPadding = null;
                 for (const icon of this._icons.values())
                     icon.icon.setIconSize(this.appIconSize);
                 this._queueFit();
@@ -484,7 +507,6 @@ export class MaterialDock {
             'changed::dock-isolate-workspaces', () => this._redisplay(),
             'changed::dock-radius', () => this._syncShape(),
             'changed::dock-icon-padding', () => {
-                this._appPadding = null;
                 for (const icon of this._icons.values())
                     icon.syncPadding();
                 this._queueFit();
@@ -556,7 +578,7 @@ export class MaterialDock {
         this._menuManager = new PopupMenu.PopupMenuManager(this.bar);
         this._menuManager.addMenu(this._menu);
         this.bar.connect('button-press-event', (_actor, event) => {
-            const background = [this.actor, this.bar, this._box, this._status];
+            const background = [this.actor, this.bar, this._scroll, this._box, this._status];
             if (event.get_button() !== Clutter.BUTTON_SECONDARY ||
                 !background.includes(global.stage.get_event_actor(event)))
                 return Clutter.EVENT_PROPAGATE;
@@ -727,13 +749,13 @@ export class MaterialDock {
         return this.settings.get_int('dock-icon-size');
     }
 
-    // The apps' icon size: the set one, smaller when they would not fit (see _fit)
+    // The apps' icon size and the space around them (always the set ones: too many apps scroll)
     get appIconSize() {
-        return this._appSize ?? this.iconSize;
+        return this.iconSize;
     }
 
     get appIconPadding() {
-        return this._appPadding ?? this.iconPadding;
+        return this.iconPadding;
     }
 
     _queueFit() {
@@ -747,44 +769,70 @@ export class MaterialDock {
     }
 
     // Too many apps for the room between the launcher and the quick settings (kept the same on
-    // both sides: the apps stay centered): their icons shrink, down to MIN_ICON_SIZE; past that
-    // the row is cut rather than going under the quick settings
+    // both sides: the apps stay centered): the row takes all the room from the launcher (or
+    // ArcMenu's button) to the quick settings and scrolls (_followPointer) rather than going under them
     _fit() {
-        const icons = this.icons().filter(icon => icon.visible);
         // Run before the new layout (icons just added): the bar's width does not change with them,
-        // its last one is used; the launcher and the quick settings are measured
-        if (!icons.length || this.bar.width <= 0)
+        // its last one is used; the launcher, the quick settings and the apps are measured
+        if (this.bar.width <= 0)
             return;
         const content = this.bar.get_theme_node().get_content_box(this.bar.get_allocation_box());
-        const sides = this.bar.get_children().filter(child => child !== this._box && child.visible)
-            .map(child => child.get_preferred_width(-1)[1]);
-        const room = Math.floor(content.get_width() - 2 * (Math.max(0, ...sides) + SIDE_GAP));
-        const spacing = this._box.get_theme_node().get_length('spacing');
-        const count = icons.length + (this._placeholder ? 1 : 0);
-        // Width of one app: its icon, the space around it (set padding) and what the style adds
-        // (measured on one at its own width, not one growing in)
-        const measured = icons.find(icon => !icon.natural_width_set) ?? icons[0];
-        const extra = measured.get_preferred_width(-1)[1] - this.appIconSize - 2 * this.appIconPadding;
-        const perApp = Math.floor((room - (count - 1) * spacing) / count) - extra;
-        const size = Math.max(MIN_ICON_SIZE, Math.min(perApp - 2 * this.iconPadding, this.iconSize));
-        const padding = Math.max(MIN_ICON_PADDING, Math.min(Math.floor((perApp - size) / 2), this.iconPadding));
-        if (size !== this.appIconSize) {
-            this._appSize = size === this.iconSize ? null : size;
-            for (const icon of this._icons.values())
-                icon.icon.setIconSize(size);
+        const sides = this.bar.get_children().filter(child => child !== this._scroll && child.visible);
+        const width = children => Math.max(0, ...children.map(child => child.get_preferred_width(-1)[1]));
+        const left = width(sides.filter(child => child.x_align !== Clutter.ActorAlign.END));
+        const right = width(sides.filter(child => child.x_align === Clutter.ActorAlign.END));
+        const centered = Math.floor(content.get_width() - 2 * (Math.max(left, right) + SIDE_GAP));
+        const overflow = this._box.get_preferred_width(-1)[1] > centered;
+        this._scroll.width = overflow ? Math.floor(content.get_width() - left - right - 2 * SIDE_GAP) : -1;
+        this._scroll.x_align = overflow ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
+        // (moved, not given a margin: St puts the stylesheet's margins back on each style change)
+        this._scroll.translation_x = overflow ? left + SIDE_GAP : 0;
+        if (!overflow) {
+            this._followPointer(null);
+            this._scroll.hadjustment.value = 0;
         }
-        if (padding !== this.appIconPadding) {
-            this._appPadding = padding === this.iconPadding ? null : padding;
-            for (const icon of this._icons.values())
-                icon.syncPadding();
+    }
+
+    // The row scrolls only with the pointer near one of its ends (within EDGE_ZONE apps' width of it),
+    // the faster the closer, toward that end; elsewhere it stays put. null: the pointer left
+    _followPointer(stageX) {
+        this._edgeX = stageX;
+        const adjustment = this._scroll.hadjustment;
+        if (stageX !== null && this._scroll.natural_width_set && adjustment.upper - adjustment.page_size > 0 &&
+            this._edgeTarget() !== 0 && !this._edgeTimeline.is_playing()) {
+            this._edgeTime = GLib.get_monotonic_time();
+            this._edgeTimeline.start();
         }
-        if (this._placeholder) {
-            const tile = size + 2 * padding;
-            this._placeholder.set_size(tile, tile);
+    }
+
+    // -1 to 1: the speed wanted, as a share of EDGE_SPEED (eased in: slow where the zone starts)
+    _edgeTarget() {
+        if (this._edgeX === null || !this._scroll.natural_width_set)
+            return 0;
+        const [x] = this._scroll.get_transformed_position();
+        const width = this._scroll.width;
+        const zone = Math.min(width / 4, EDGE_ZONE * (this.appIconSize + 2 * this.appIconPadding));
+        const depth = Math.max(0, x + zone - this._edgeX) - Math.max(0, this._edgeX - (x + width - zone));
+        const share = Math.min(Math.abs(depth) / zone, 1);
+        return Math.sign(depth) * -share * share;
+    }
+
+    _edgeStep() {
+        const now = GLib.get_monotonic_time();
+        const dt = Math.min((now - this._edgeTime) / 1e6, 0.1);
+        this._edgeTime = now;
+        const adjustment = this._scroll.hadjustment;
+        const range = adjustment.upper - adjustment.page_size;
+        const target = this._edgeTarget() * EDGE_SPEED;
+        this._edgeSpeed += (target - this._edgeSpeed) * Math.min(1, dt * EDGE_EASE);
+        const value = Math.min(Math.max(adjustment.value + this._edgeSpeed * dt, 0), range);
+        adjustment.value = value;
+        // Stopped: no speed left wanted nor kept, or an end reached
+        const stuck = (value <= 0 && this._edgeSpeed < 0) || (value >= range && this._edgeSpeed > 0);
+        if (stuck || (target === 0 && Math.abs(this._edgeSpeed) < 5) || range <= 0) {
+            this._edgeSpeed = 0;
+            this._edgeTimeline.stop();
         }
-        const overflow = count * (size + 2 * padding + extra) + (count - 1) * spacing > room;
-        this._box.clip_to_allocation = overflow;
-        this._box.width = overflow ? room : -1;
     }
 
     get iconPadding() {
@@ -1000,6 +1048,7 @@ export class MaterialDock {
         this._placeholder?.destroy();
         this._placeholder = null;
         this._dropPos = -1;
+        this._followPointer(null);
         if (this._dragSource && !this._dragSource._destroyed)
             this._dragSource.show();
         this._dragSource = null;
@@ -1027,6 +1076,8 @@ export class MaterialDock {
         const favIcons = favorites.map(a => this._icons.get(a.get_id())).filter(Boolean);
         const [barX] = this.bar.get_transformed_position();
         const pointerX = barX + x;
+        // Too many apps: the row scrolls under the dragged icon too
+        this._followPointer(pointerX);
         let pos = 0;
         for (const icon of favIcons) {
             const [iconX] = icon.get_transformed_position();
@@ -1480,6 +1531,7 @@ export class MaterialDock {
         this._releaseArcMenu();
         DND.removeDragMonitor(this._dragMonitor);
         this._clearPlaceholder();
+        this._edgeTimeline.stop();
         this._destroyed = true;
         if (this._fitLaterId)
             global.compositor.get_laters().remove(this._fitLaterId);

@@ -794,6 +794,10 @@ EXTRA = """
 .material-dock-apps {
   spacing: 6px;
 }
+/* Too many apps: the row scrolls (with the pointer), its cut ends fade */
+.material-dock-scroll {
+  -st-hfade-offset: 32px;
+}
 /* Launcher: ring in a round button, filled when the app grid (or ArcMenu) is open. ArcMenu's own
    button takes the launcher's place and classes. Sizes are set by dock.js (an app icon's size) */
 .material-dock-launcher {

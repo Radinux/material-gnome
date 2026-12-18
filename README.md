@@ -231,8 +231,10 @@ extensions precedence over the theme's.
 
 A floating ChromeOS-like shelf (`dock.js`) on the main screen: menu button on the left, favorites then
 running apps in the center, quick settings on the right. A line under running apps (longer, in primary,
-for the active app). Too many apps for the room between the menu button and the quick settings: their
-icons shrink (down to 24 px, then the space around them), and grow back when apps go away. A new
+for the active app). Too many apps for the room between the menu button and the quick settings: the
+icons keep their size, the row takes all the room from the menu button to the quick settings and
+scrolls smoothly while the pointer is near one of its ends (within two apps of it), the faster the closer (also while dragging
+an app onto it), its cut ends fading. A new
 app's icon makes its room, the others sliding apart, and grows in from its center; a gone one shrinks
 out and its room closes. Without
 auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen and, by default,
