@@ -40,6 +40,7 @@ LINKS=(
     "systemd/$SERVICE|$HOME/.config/systemd/user/$SERVICE"
     "extension/$EXT_UUID|$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
     "wallpapers|$HOME/.local/share/backgrounds/material-gnome"
+    "fish/material-you-prompt.fish|${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/material-you-prompt.fish"
 )
 WALLPAPERS="$HOME/.local/share/backgrounds/material-gnome"
 WALLPAPER_XML="$HOME/.local/share/gnome-background-properties/material-gnome.xml"

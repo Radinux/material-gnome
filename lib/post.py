@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""After matugen: GNOME accent, icon variant, Ptyxis palette, Ghostty themes and a reloadable GTK3 theme.
+"""After matugen: GNOME accent, icon variant, Ptyxis palette, Ghostty themes, fish prompt colors and a reloadable GTK3 theme.
 
 Usage: post.py <dark|light>
 Prints shell assignments (ACCENT=…, ICONS=…, GTK3=…) that the main script applies.
@@ -163,6 +163,16 @@ for m, name in (("light", "Material-You-Light"), ("dark", "Material-You-Dark")):
               "split-divider-color = " + p["outline_variant"]]
     with open(os.path.join(gdir, name), "w") as f:
         f.write("\n".join(lines) + "\n")
+
+# 3c. fish prompt (fish/material-you-prompt.fish): the style's colors, read again by every open
+#     fish when this file changes
+p = pal[mode]
+roles = ("primary", "primary_container", "on_primary_container", "secondary_container",
+         "on_secondary_container", "error", "on_surface_variant", "surface")
+with open(os.path.join(CACHE, "prompt.fish.tmp"), "w") as f:
+    f.write("# Material You prompt colors (lib/post.py), %s style\n" % mode)
+    f.writelines("set -g material_you_%s %s\n" % (r, p[r].lstrip("#")) for r in roles)
+os.replace(os.path.join(CACHE, "prompt.fish.tmp"), os.path.join(CACHE, "prompt.fish"))
 
 # 4. GTK3 theme in two copies (a/b): changing the name forces GTK3 apps to reload live
 try:

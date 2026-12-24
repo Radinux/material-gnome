@@ -3,7 +3,7 @@
 Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the wallpaper by
 [matugen](https://github.com/InioX/matugen) and applied to the shell, to GTK4/libadwaita and GTK3 apps,
 to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis and Ghostty terminals,
-to ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
+to a fish prompt of its own, to ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
 floating top bar islands with a battery bar, media controls and the weather, a ChromeOS-style floating
 dock (quick settings and ArcMenu in it), an Alt+Tab switcher that shuffles the windows like a deck of
 cards and window tiling with a layout picker that slides out from under the center island.
@@ -150,9 +150,10 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 |---|---|---|
 | `bin/material-you-gnome` | `~/.local/bin/` | Wallpaper → matugen → post.py → reloads the shell and the apps. `--watch` follows changes. |
 | `lib/build-shell-template.py` | `~/.local/share/material-you-gnome/` | Builds the shell templates, light and dark, from GNOME's light and dark themes, plus the Material CSS (`EXTRA` block). |
-| `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, Ghostty themes (`Material-You-Light` / `-Dark` in `~/.config/ghostty/themes`), GTK3 theme in two a/b copies (live reload) with a GTK4 part for apps without libadwaita, ArcMenu colors. |
+| `lib/post.py` | same | GNOME accent, tinted Tela-circle icons (`Material-You-Tela-<hex>`), Ptyxis palette, Ghostty themes (`Material-You-Light` / `-Dark` in `~/.config/ghostty/themes`), the fish prompt's colors (`~/.cache/material-you/prompt.fish`), GTK3 theme in two a/b copies (live reload) with a GTK4 part for apps without libadwaita, ArcMenu colors. |
 | `lib/idle_apps.py` | same | Quits the GTK4 apps left running without a window after a palette change. |
 | `lib/cursors.py` | same | Bibata cursors in the Material You colors (`Material-You-Bibata-<colors>`). |
+| `fish/material-you-prompt.fish` | `~/.config/fish/conf.d/` | fish prompt: the folder and the git branch in pills of the palette, the arrow in primary (error after a failed command), the duration of long commands on the right. Follows the wallpaper and the light/dark style in every open fish; takes the place of Starship's prompt in fish (zsh keeps it). |
 | `bin/material-you-gnome-gdm` | `~/.local/bin/` | Copies the theme, wallpaper and cursors for the login screen (after `install.sh --gdm`). |
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
