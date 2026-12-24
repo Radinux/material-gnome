@@ -1085,8 +1085,8 @@ EXTRA = """
   background-color: @P@;
 }
 /* Quick settings in the dock: chip on the right, like the ChromeOS status area, joined to the
-   notifications' bell as one pill cut in two (2 px apart; the extension sets the corners), in
-   primary_container like the weather and clock pill of the top bar (contrast with the bar).
+   notifications' bell as one pill cut in two (2 px apart; the extension sets the corners), filled
+   in primary (contrast with the bar).
    Outside #panel the buttons lose the bar styles: give them back. */
 .material-dock-status {
   spacing: 2px;
@@ -1095,25 +1095,25 @@ EXTRA = """
   -natural-hpadding: 14px;
   -minimum-hpadding: 8px;
   border-radius: 999px;
-  background-color: @PC@;
+  background-color: @P@;
   background-gradient-direction: vertical;
-  background-gradient-start: @PC@;
-  background-gradient-end: @PC@;
-  color: @OPC@;
+  background-gradient-start: @P@;
+  background-gradient-end: @P@;
+  color: @OP@;
   font-weight: bold;
   transition-duration: 150ms;
 }
 .material-dock .panel-button:hover, .material-dock .panel-button:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.92);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OP@, 0.92);
 }
 .material-dock .panel-button:active {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.88);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OP@, 0.88);
 }
 .material-dock .panel-button:checked {
-  background-color: @P@;
-  background-gradient-start: @P@;
-  background-gradient-end: @P@;
-  color: @OP@;
+  background-color: @PC@;
+  background-gradient-start: @PC@;
+  background-gradient-end: @PC@;
+  color: @OPC@;
   box-shadow: none;
 }
 .material-dock .panel-button .system-status-icon {
