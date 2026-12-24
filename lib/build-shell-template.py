@@ -824,7 +824,7 @@ EXTRA = """
 }
 .datemenu-today-button .date-label {
   color: @OS@;
-  font-weight: 800;
+  font-weight: 500;
   font-size: 1.6em;
 }
 /* Weekdays: plain text, no boxes (GNOME marks them insensitive, hence :insensitive) */
@@ -864,6 +864,7 @@ EXTRA = """
 }
 .calendar .calendar-month-label {
   font-size: 1.05em;
+  font-weight: 500;
 }
 
 /* Tighter, M3-rounded Today / Clocks / Weather cards */
@@ -895,11 +896,16 @@ EXTRA = """
   border-color: st-transparentize(@OS@, 0.9);
 }
 
-/* Today / Clocks / Weather cards */
+/* Today / Clocks / Weather cards: M3 filled cards, no outline */
 .events-button, .world-clocks-button, .weather-button {
   background-color: st-transparentize(@SCH@, 0.1) !important;
   color: @OS@ !important;
   border-radius: 20px;
+  border-width: 0;
+}
+.events-button, .world-clocks-button, .weather-button,
+.events-button:focus, .world-clocks-button:focus, .weather-button:focus {
+  box-shadow: none !important;
 }
 .events-button:hover, .world-clocks-button:hover, .weather-button:hover {
   background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important;
@@ -910,8 +916,9 @@ EXTRA = """
 .events-button .events-box .events-title, .world-clocks-button .world-clocks-header,
 .weather-button .weather-box .weather-header-box .weather-header {
   color: @P@;
-  font-weight: 600;
+  font-weight: 500;
 }
+.message-list .message-list-placeholder { font-weight: 500; }
 .datemenu-today-button:hover { background-color: st-transparentize(@OS@, 0.92); }
 
 /* Notifications in the list: stacked cards, the stack below one tone lower */
@@ -1077,34 +1084,36 @@ EXTRA = """
   width: 20px;
   background-color: @P@;
 }
-/* Quick settings in the dock (extension setting): tonal chip on the right, like the ChromeOS
-   status area. Outside #panel the button loses the bar styles: give them back. */
+/* Quick settings in the dock: chip on the right, like the ChromeOS status area, joined to the
+   notifications' bell as one pill cut in two (2 px apart; the extension sets the corners), in
+   primary_container like the weather and clock pill of the top bar (contrast with the bar).
+   Outside #panel the buttons lose the bar styles: give them back. */
 .material-dock-status {
-  spacing: 6px;
+  spacing: 2px;
 }
 .material-dock .panel-button {
   -natural-hpadding: 14px;
   -minimum-hpadding: 8px;
   border-radius: 999px;
-  background-color: @SCH@;
+  background-color: @PC@;
   background-gradient-direction: vertical;
-  background-gradient-start: @SCH@;
-  background-gradient-end: @SCH@;
-  color: @OS@;
+  background-gradient-start: @PC@;
+  background-gradient-end: @PC@;
+  color: @OPC@;
   font-weight: bold;
   transition-duration: 150ms;
 }
 .material-dock .panel-button:hover, .material-dock .panel-button:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.92);
 }
 .material-dock .panel-button:active {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.88);
+  box-shadow: inset 0 0 0 100px st-transparentize(@OPC@, 0.88);
 }
 .material-dock .panel-button:checked {
-  background-color: @SEC@;
-  background-gradient-start: @SEC@;
-  background-gradient-end: @SEC@;
-  color: @OSEC@;
+  background-color: @P@;
+  background-gradient-start: @P@;
+  background-gradient-end: @P@;
+  color: @OP@;
   box-shadow: none;
 }
 .material-dock .panel-button .system-status-icon {
@@ -1114,6 +1123,16 @@ EXTRA = """
 }
 .material-dock .panel-button .panel-status-indicators-box {
   spacing: 4px;
+}
+.material-notifications-count {
+  margin: 0 3px 0 1px;
+}
+/* The notification list in the bell's menu (taken out of the clock menu): on its own, so no
+   border on the side where the calendar was, and a height of its own */
+.material-notifications-popover .message-list {
+  border-width: 0;
+  min-height: 12em;
+  max-height: 32em;
 }
 /* Height, text size and padding come from the extension (the chip follows the dock size);
    the icons are in em to follow the text */
@@ -1251,6 +1270,55 @@ EXTRA = """
    Without these rules, its dark veil (rgba(30,30,33,0.5)) stays behind, including in the light style:
    dark text on a dark background (end session, password…). Translucent surface_container_high tint. */
 .modal-dialog, .run-dialog, .clipboard-dialog { color: @OS@; }
+/* M3 dialog: surface_container_high, 28 px corners, headline in regular weight and text aligned
+   left, supporting text in on_surface_variant; pill buttons, tonal, the default one filled */
+.modal-dialog {
+  background-color: @SCHG@;
+  border-radius: 28px;
+  border-width: 0;
+  padding: 24px;
+}
+.message-dialog-content .message-dialog-title {
+  font-weight: 400;
+  font-size: 1.6em;
+  text-align: left;
+}
+.message-dialog-content .message-dialog-title.lightweight { font-weight: 400; }
+.message-dialog-content .message-dialog-description {
+  color: @OSV@;
+  text-align: left;
+}
+.modal-dialog .modal-dialog-button-box { spacing: 8px; }
+.modal-dialog .modal-dialog-button-box .modal-dialog-button {
+  border-radius: 999px;
+  padding: 10px 24px;
+  font-weight: 500;
+  background-color: @SEC@;
+  color: @OSEC@;
+  box-shadow: none !important;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:hover {
+  background-color: st-mix(@OSEC@, @SEC@, 8%);
+  color: @OSEC@;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:active {
+  background-color: st-mix(@OSEC@, @SEC@, 12%);
+  color: @OSEC@;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default {
+  background-color: @P@;
+  color: @OP@;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default:hover { background-color: st-mix(@OP@, @P@, 8%); }
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:default:active { background-color: st-mix(@OP@, @P@, 12%); }
+/* Keyboard focus: the M3 focus ring, outside the button */
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:focus {
+  box-shadow: 0 0 0 3px st-transparentize(@P@, 0.4) !important;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:insensitive {
+  background-color: st-transparentize(@OS@, 0.9);
+  color: st-transparentize(@OS@, 0.62);
+}
 .bms-popup-surface-dark .modal-dialog,
 .bms-popup-surface-light .modal-dialog,
 .bms-popup-surface-transparent .modal-dialog,
@@ -1266,8 +1334,8 @@ EXTRA = """
 .bms-popup-surface-transparent .clipboard-dialog,
 .bms-popup-background-dark .clipboard-dialog,
 .bms-popup-background-light .clipboard-dialog {
-  background-color: st-transparentize(@SCHG@, 0.2) !important;
-  border: 1px solid st-transparentize(@OS@, 0.92);
+  background-color: st-transparentize(@SCHG@, 0.12) !important;
+  border-width: 0;
   color: @OS@;
 }
 .bms-popup-surface-dark .switcher-list,
@@ -1325,21 +1393,22 @@ EXTRA = """
 }
 
 /* ===== Material You quick settings (in the spirit of Android 14-16) =====
-   Off tiles as surface_container_highest pills, on tiles in primary with less round corners
-   (like Android 16), thick pill sliders, top buttons as tonal circles.
+   On a surface background (contrast), off tiles as opaque surface_container_highest pills, on tiles
+   in primary with less round corners (like Android 16), thick pill sliders, top buttons as tonal
+   circles.
    With Blur my Shell (menu blur): its blur is kept, tinted by the Material surface instead of
    its grey veil; its rules (2 classes, !important) are beaten by more specific ones. */
 .quick-settings {
   padding: 16px;
   border-radius: 24px;
-  background-color: @SC@;
+  background-color: @S@;
 }
 .bms-popup-surface-dark .popup-menu-content.quick-settings,
 .bms-popup-surface-light .popup-menu-content.quick-settings,
 .bms-popup-surface-transparent .popup-menu-content.quick-settings,
 .bms-popup-background-dark .popup-menu-content.quick-settings,
 .bms-popup-background-light .popup-menu-content.quick-settings {
-  background-color: st-transparentize(@SC@, 0.4) !important;
+  background-color: st-transparentize(@S@, 0.25) !important;
   border-color: st-transparentize(@OS@, 0.94);
 }
 .quick-settings-grid {
@@ -1352,12 +1421,12 @@ EXTRA = """
   min-height: 3.6em;
 }
 .quick-toggle {
-  background-color: st-transparentize(@SCH@, 0.1) !important;
+  background-color: @SCH@ !important;
   color: @OS@ !important;
   transition-duration: 150ms;
 }
-.quick-toggle:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
-.quick-toggle:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-toggle:hover { background-color: st-mix(@OS@, @SCH@, 8%) !important; }
+.quick-toggle:active { background-color: st-mix(@OS@, @SCH@, 12%) !important; }
 .quick-toggle:checked {
   background-color: @P@ !important;
   color: @OP@ !important;
@@ -1368,32 +1437,42 @@ EXTRA = """
 .quick-toggle:focus, .quick-toggle-has-menu .quick-toggle-menu-button:focus {
   box-shadow: inset 0 0 0 2px @OS@ !important;
 }
-.quick-toggle .quick-toggle-title { font-weight: 600; }
+.quick-toggle .quick-toggle-title { font-weight: 500; }
 .quick-toggle .quick-toggle-subtitle { color: @OSV@; }
 .quick-toggle:checked .quick-toggle-subtitle { color: st-transparentize(@OP@, 0.2); }
 .quick-toggle .quick-toggle-icon { icon-size: 1.2em; }
 
 /* Tile with a menu: both halves follow the tile shape */
 .quick-toggle-has-menu .quick-toggle-menu-button {
-  background-color: st-transparentize(@SCH@, 0.1) !important;
+  background-color: @SCH@ !important;
   color: @OS@ !important;
 }
-.quick-toggle-has-menu .quick-toggle-menu-button:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
-.quick-toggle-has-menu .quick-toggle-menu-button:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-toggle-has-menu .quick-toggle-menu-button:hover { background-color: st-mix(@OS@, @SCH@, 8%) !important; }
+.quick-toggle-has-menu .quick-toggle-menu-button:active { background-color: st-mix(@OS@, @SCH@, 12%) !important; }
 .quick-toggle-has-menu .quick-toggle-menu-button:checked {
   background-color: @P@ !important;
   color: @OP@ !important;
 }
 .quick-toggle-has-menu .quick-toggle-menu-button:checked:hover { background-color: st-mix(@OP@, @P@, 8%) !important; }
 .quick-toggle-has-menu .quick-toggle-menu-button:checked:active { background-color: st-mix(@OP@, @P@, 12%) !important; }
-.quick-toggle-has-menu:checked .quick-toggle:ltr { border-radius: 20px 0 0 20px; }
-.quick-toggle-has-menu:checked .quick-toggle:rtl { border-radius: 0 20px 20px 0; }
+.quick-toggle-has-menu .quick-toggle:ltr { border-radius: 1.8em 6px 6px 1.8em; }
+.quick-toggle-has-menu .quick-toggle:rtl { border-radius: 6px 1.8em 1.8em 6px; }
+.quick-toggle-has-menu .quick-toggle-menu-button:ltr { border-radius: 6px 1.8em 1.8em 6px; }
+.quick-toggle-has-menu .quick-toggle-menu-button:rtl { border-radius: 1.8em 6px 6px 1.8em; }
+.quick-toggle-has-menu:checked .quick-toggle:ltr { border-radius: 20px 6px 6px 20px; }
+.quick-toggle-has-menu:checked .quick-toggle:rtl { border-radius: 6px 20px 20px 6px; }
+.quick-toggle-has-menu .quick-toggle:ltr:last-child,
+.quick-toggle-has-menu .quick-toggle:rtl:last-child { border-radius: 1.8em; }
 .quick-toggle-has-menu:checked .quick-toggle:ltr:last-child,
 .quick-toggle-has-menu:checked .quick-toggle:rtl:last-child { border-radius: 20px; }
-.quick-toggle-has-menu:checked .quick-toggle-menu-button:ltr { border-radius: 0 20px 20px 0; }
-.quick-toggle-has-menu:checked .quick-toggle-menu-button:rtl { border-radius: 20px 0 0 20px; }
-.quick-toggle-has-menu .quick-toggle-separator { background-color: st-transparentize(@OS@, 0.88); }
-.quick-toggle-has-menu:checked .quick-toggle-separator { background-color: st-transparentize(@OP@, 0.75); }
+.quick-toggle-has-menu:checked .quick-toggle-menu-button:ltr { border-radius: 6px 20px 20px 6px; }
+.quick-toggle-has-menu:checked .quick-toggle-menu-button:rtl { border-radius: 20px 6px 6px 20px; }
+/* M3 split button: the two halves 2 px apart (no line between them), small inner corners */
+.quick-toggle-has-menu .quick-toggle-separator,
+.quick-toggle-has-menu:checked .quick-toggle-separator {
+  width: 2px;
+  background-color: transparent;
+}
 
 /* Sliders: thick pill track, the handle ends the filled part */
 .quick-settings .slider {
@@ -1409,28 +1488,34 @@ EXTRA = """
 /* Top buttons (battery, screenshot, settings, lock, power) as tonal circles */
 .quick-settings-system-item .icon-button,
 .quick-settings-system-item .power-item {
-  background-color: st-transparentize(@SCH@, 0.1) !important;
+  background-color: @SCH@ !important;
   color: @OS@ !important;
   border-radius: 999px;
 }
-.quick-settings-system-item .icon-button:hover { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 8%) !important; }
-.quick-settings-system-item .icon-button:active { background-color: st-mix(@OS@, st-transparentize(@SCH@, 0.1), 12%) !important; }
+.quick-settings-system-item .icon-button:hover { background-color: st-mix(@OS@, @SCH@, 8%) !important; }
+.quick-settings-system-item .icon-button:active { background-color: st-mix(@OS@, @SCH@, 12%) !important; }
 .quick-settings-system-item .power-item { padding-left: 14px; padding-right: 14px; }
 
-/* Submenus (Wi-Fi, Bluetooth…) */
-.quick-settings .quick-toggle-menu {
-  background-color: @SCHG@;
-  border-radius: 24px;
+/* Submenus (Wi-Fi, Bluetooth…): a plain M3 card (no outline), pill items, medium title. They are
+   not inside .quick-settings (GNOME draws them on a layer of their own) */
+.quick-toggle-menu-container .quick-toggle-menu {
+  background-color: @SCH@;
+  border-radius: 28px;
+  border-width: 0;
+  box-shadow: none;
 }
-.bms-popup-surface-dark .quick-settings .quick-toggle-menu,
-.bms-popup-surface-light .quick-settings .quick-toggle-menu,
-.bms-popup-surface-transparent .quick-settings .quick-toggle-menu,
-.bms-popup-background-dark .quick-settings .quick-toggle-menu,
-.bms-popup-background-light .quick-settings .quick-toggle-menu {
-  background-color: st-transparentize(@SCHG@, 0.25) !important;
-  border-color: transparent;
+.quick-toggle-menu .header .title { font-weight: 500; }
+.quick-toggle-menu .popup-menu-item { border-radius: 999px; }
+.bms-popup-surface-dark .quick-toggle-menu-container .quick-toggle-menu,
+.bms-popup-surface-light .quick-toggle-menu-container .quick-toggle-menu,
+.bms-popup-surface-transparent .quick-toggle-menu-container .quick-toggle-menu,
+.bms-popup-background-dark .quick-toggle-menu-container .quick-toggle-menu,
+.bms-popup-background-light .quick-toggle-menu-container .quick-toggle-menu {
+  background-color: @SCH@ !important;
+  border-width: 0;
+  box-shadow: none;
 }
-.quick-toggle-menu .header .icon { background-color: @SCH@; }
+.quick-toggle-menu .header .icon { background-color: @S@; }
 .quick-toggle-menu .header .icon.active { background-color: @P@; color: @OP@; }
 
 /* ===== Login screen (GDM) and lock screen: M3 ===== */

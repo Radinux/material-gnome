@@ -15,6 +15,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {actorTarget, popupTarget} from './warmup.js';
+import {NotificationsButton} from './notifications.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
@@ -33,6 +34,7 @@ const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
 const EDGE_SPEED = 1100;   // px a second: too many apps, the row scrolls this fast with the pointer at its very end
 const EDGE_ZONE = 2;       // apps: the row scrolls with the pointer within this many apps' width of one of its ends
 const EDGE_EASE = 6;       // the speed reaches its target in about 1/6 s, both ways (no jolt)
+const CUT_CORNER = 8;      // px, the inner corners where the bell and the quick settings meet
 const SIDE_GAP = 8;        // px kept between the apps and the launcher / the quick settings
 const SLIDE_TIME = 200;    // ms of the show and hide animation
 const ARRIVE_TIME = 350;   // ms: a new icon makes its room and grows in (emphasized decelerate)
@@ -422,6 +424,7 @@ export class MaterialDock {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._qsMoved = null;
+        this._bell = null;         // notifications (notifications.js), with the quick settings
         // Too many apps for their room: the row scrolls while the pointer is near one of its ends
         this._scroll = new St.ScrollView({
             style_class: 'material-dock-scroll',
@@ -655,6 +658,14 @@ export class MaterialDock {
         const moved = {qs: where(qs.container)};
         moved.qs.parent?.remove_child(qs.container);
         this._status.add_child(qs.container);
+        // The notifications' bell before them, the two as one pill cut in two
+        this._bell = new NotificationsButton();
+        this._status.insert_child_below(this._bell.container, qs.container);
+        this._bell.menu.connectObject('open-state-changed', (_menu, open) => {
+            if (open)
+                this._placeQuickSettingsMenu(this._bell);
+            this.updateVisibility();
+        }, this);
         moved.styles = {button: qs.get_style(), child: qs.get_first_child()?.get_style() ?? null};
 
         // The bubble opens above the dock, centered on the button
@@ -681,29 +692,42 @@ export class MaterialDock {
             }, this);
         }
 
-        // Super+S: GNOME does not open the menu of a hidden button; bring the dock back first
+        // Super+S, Super+V: GNOME does not open the menu of a hidden button; bring the dock back first.
+        // Super+V (the clock menu for GNOME) opens the bell: the notifications are there.
         Main.panel._toggleMenu = indicator => {
-            if (indicator === qs && !indicator.mapped)
+            if ((indicator === qs || indicator === this._bell) && !indicator.mapped)
                 this._revealNow();
             Object.getPrototypeOf(Main.panel)._toggleMenu.call(Main.panel, indicator);
         };
+        Main.panel.toggleCalendar = () => Main.panel._toggleMenu(this._bell);
+        Main.panel.closeCalendar = () => this._bell.menu.close();
         this._qsMoved = moved;
         this._sizeQuickSettings();
     }
 
-    // The chip follows the dock size: as tall as an icon tile, icons and text scaled
-    // (base: 14.5 px text for 48 px icons). The button takes the height of its child,
-    // hence the height on the child.
+    // The chips follow the dock size: as tall as an icon tile, icons and text scaled
+    // (base: 14.5 px text for 48 px icons). A button takes the height of its child,
+    // hence the height on the child. The bell and the quick settings make one pill cut in two
+    // (M3 split button, like the weather and the clock in the top bar): round outer ends, small
+    // inner corners, set here from the height (St scales all the corners down when one is
+    // larger than half the height).
     _sizeQuickSettings() {
         const qs = Main.panel.statusArea.quickSettings;
         if (!this._qsMoved || !qs)
             return;
         const tile = this.iconSize + 2 * this.iconPadding;
         const font = Math.round(14.5 * tile / 60 * 10) / 10;
+        const end = Math.floor(tile / 2);
         // Side padding: just enough to clear the rounded ends (the icons have 3 px of margin too)
-        qs.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.12)}px; ` +
-            `-minimum-hpadding: ${Math.round(tile * 0.08)}px;`);
+        const chip = `font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.12)}px; ` +
+            `-minimum-hpadding: ${Math.round(tile * 0.08)}px;`;
+        qs.set_style(`${chip} border-radius: ${CUT_CORNER}px ${end}px ${end}px ${CUT_CORNER}px;`);
         qs.get_first_child()?.set_style(`height: ${tile}px;`);
+        // The bell: wider, room around it on its own
+        this._bell?.set_style(`font-size: ${font}px; -natural-hpadding: ${Math.round(tile * 0.24)}px; ` +
+            `-minimum-hpadding: ${Math.round(tile * 0.16)}px; ` +
+            `border-radius: ${end}px ${CUT_CORNER}px ${CUT_CORNER}px ${end}px;`);
+        this._bell?.get_first_child()?.set_style(`height: ${tile}px;`);
     }
 
     // GNOME puts the bubble right above the button, so over the top of the dock: move it away
@@ -719,6 +743,11 @@ export class MaterialDock {
         const moved = this._qsMoved;
         this._qsMoved = null;
         delete Main.panel._toggleMenu;
+        delete Main.panel.toggleCalendar;
+        delete Main.panel.closeCalendar;
+        this._bell?.menu.disconnectObject(this);
+        this._bell?.destroy();
+        this._bell = null;
         const qs = Main.panel.statusArea.quickSettings;
         const act = Main.panel.statusArea.activities;
         if (!qs)
@@ -916,7 +945,7 @@ export class MaterialDock {
 
     // While the dock is in use it stays: pointer over it, menu open, previews, dragging.
     _qsMenuOpen() {
-        return Boolean(this._qsMoved && Main.panel.statusArea.quickSettings?.menu.isOpen);
+        return Boolean(this._qsMoved && (Main.panel.statusArea.quickSettings?.menu.isOpen || this._bell?.menu.isOpen));
     }
 
     _inUse() {

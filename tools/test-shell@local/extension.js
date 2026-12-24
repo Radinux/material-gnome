@@ -8,7 +8,9 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
+import * as Dialog from 'resource:///org/gnome/shell/ui/dialog.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const OUT = GLib.getenv('PREVIEW_SHELL_OUT');
@@ -111,7 +113,7 @@ async function testSettings(ext, move) {
         lines.push(`quick settings menu open: ${qs.menu.isOpen}`);
         if (bms.length)
             lines.push(`Blur my Shell on the menu: ${bms.join(' ')}`);
-        // Submenu open: light veil in the light style (GNOME darkens, dirty grey on light)
+        // Submenu open: no veil in the light style (GNOME darkens: dirty grey on light)
         if (qs.menu._dimEffect) {
             const light = St.Settings.get().color_scheme !== St.SystemColorScheme.PREFER_DARK;
             qs.menu._setDimmed(true);
@@ -120,7 +122,7 @@ async function testSettings(ext, move) {
             await shoot('quick-settings-veil');
             qs.menu._setDimmed(false);
             await wait(400);
-            lines.push(`quick settings, submenu open: brightness ${b} in the ${light ? 'light' : 'dark'} style: ${light ? b > 127 : b < 127}`);
+            lines.push(`quick settings, submenu open: brightness ${b} in the ${light ? 'light' : 'dark'} style: ${light ? b === 127 : b < 127}`);
         }
         if (rect)
             win.move_frame(true, rect.x, rect.y);
@@ -2159,6 +2161,110 @@ async function testDockFit(ext, move) {
     out();
 }
 
+// Notifications in the dock: the bell before the quick settings (one pill cut in two), GNOME's
+// list in its menu (no longer in the clock menu), the count, Super+V, the list given back
+async function testNotifications(ext) {
+    const lines = [];
+    const settings = ext._settings;
+    const dock = ext._dock;
+    const bell = dock._bell;
+    const qs = Main.panel.statusArea.quickSettings;
+    const dateMenu = Main.panel.statusArea.dateMenu;
+    const list = dateMenu._messageList;
+    lines.push(`bell just before the quick settings in the dock: ${!!bell && bell.container.get_next_sibling() === qs.container}`);
+    lines.push(`list in the bell's menu, not in the clock menu: ${bell?.menu.box.contains(list) && !dateMenu.menu.box.contains(list)}`);
+    const [bx] = bell.get_transformed_position();
+    const [qx] = qs.get_transformed_position();
+    const clocks = dateMenu._clocksItem;
+    clocks?.show();
+    lines.push(`clock menu without world clocks, even when GNOME shows them: ${!!clocks && !clocks.visible}`);
+    lines.push(`cut: gap ${Math.round(qx - bx - bell.width)} px, heights ${Math.round(bell.height)}/${Math.round(qs.height)}, corners "${bell.get_style()}" | "${qs.get_style()}"`);
+    lines.push(`no notification: count hidden: ${!bell._count.visible}`);
+    bell.menu.open();
+    await wait(900);
+    lines.push(`empty list: placeholder ${list._placeholder.visible}, Clear ${list._clearButton.visible}, view empty ${list._messageView.empty} (${list._messageView.messages.length} messages), menu ${bell.menu.box.get_transformed_size().map(Math.round)}`);
+    await shoot('notifications-empty');
+    bell.menu.close();
+    await wait(600);
+
+    const source = new MessageTray.Source({title: 'Test', iconName: 'dialog-information-symbolic'});
+    Main.messageTray.add(source);
+    for (const n of [1, 2, 3])
+        source.addNotification(new MessageTray.Notification({source, title: `Notification ${n}`, body: 'A test notification in the dock'}));
+    await wait(1500);
+    lines.push(`three notifications: count "${bell._count.text}" shown: ${bell._count.visible && bell._count.text === '3'}`);
+    lines.push(`clock dot hidden: ${!dateMenu._indicator.visible}`);
+    await shoot('notifications-dock');
+
+    Main.panel.toggleCalendar();
+    await wait(900);
+    const [, menuY] = bell.menu.box.get_transformed_position();
+    const [, menuH] = bell.menu.box.get_transformed_size();
+    const [, barY] = dock.bar.get_transformed_position();
+    lines.push(`Super+V: bell menu open (${bell.menu.isOpen}), clock menu closed (${!dateMenu.menu.isOpen}), above the dock (bottom ${Math.round(menuY + menuH)} ≤ ${Math.round(barY)}), size ${bell.menu.box.get_transformed_size().map(Math.round)}`);
+    await shoot('notifications-menu');
+    bell.menu.close();
+    await wait(600);
+    dateMenu.menu.open();
+    await wait(600);
+    await shoot('notifications-clock-menu');
+    dateMenu.menu.close();
+    await wait(400);
+
+    settings.set_boolean('dock-enabled', false);
+    await wait(600);
+    lines.push(`dock disabled: list back in the clock menu (${dateMenu.menu.box.contains(list)}), first column (${list.get_parent()?.get_first_child() === list}), toggleCalendar GNOME's (${!Object.hasOwn(Main.panel, 'toggleCalendar')})`);
+    settings.set_boolean('dock-enabled', true);
+    await wait(1000);
+    lines.push(`dock enabled again: list in the bell's menu: ${ext._dock?._bell?.menu.box.contains(list)}, count "${ext._dock?._bell?._count.text}"`);
+    source.destroy();
+    await wait(500);
+    lines.push(`notifications gone: count hidden: ${!ext._dock?._bell?._count.visible}`);
+    GLib.file_set_contents(`${OUT}/notifications.txt`, lines.join('\n'));
+}
+
+// Material look of the quick settings (closed, a submenu open), a dialog like the end session
+// one, the clock menu: shots only
+async function shootMaterial() {
+    const lines = [];
+    const qs = Main.panel.statusArea.quickSettings;
+    qs.menu.open();
+    await wait(1200);
+    await shoot('m3-quick-settings');
+    const toggle = qs.menu._grid.get_children().find(c => c._menuButton?.visible && c.menu) ?? qs.menu._grid.get_children().find(c => c.menu && c.visible);
+    lines.push(`submenu of: ${toggle?.title ?? toggle?.constructor.name}`);
+    if (toggle) {
+        toggle.menu.open();
+        await wait(900);
+        await shoot('m3-quick-settings-submenu');
+        toggle.menu.close();
+        await wait(500);
+    }
+    const toggles = qs.menu._grid.get_children().filter(c => c.visible);
+    lines.push(`${toggles.length} tiles`);
+    qs.menu.close();
+    await wait(600);
+
+    const dialog = new ModalDialog.ModalDialog();
+    dialog.contentLayout.add_child(new Dialog.MessageDialogContent({
+        title: 'Log Out Radinux', description: 'Radinux will be logged out automatically in 60 seconds.'}));
+    dialog.addButton({label: 'Cancel', action: () => dialog.close(), key: Clutter.KEY_Escape});
+    dialog.addButton({label: 'Log Out', action: () => dialog.close(), default: true});
+    dialog.open();
+    await wait(900);
+    await shoot('m3-dialog');
+    dialog.close();
+    await wait(600);
+
+    const dm = Main.panel.statusArea.dateMenu;
+    dm.menu.open();
+    await wait(900);
+    await shoot('m3-clock-menu');
+    dm.menu.close();
+    await wait(500);
+    GLib.file_set_contents(`${OUT}/m3.txt`, lines.join('\n'));
+}
+
 async function run() {
     try {
         // Virtual pointer. Absolute motion gets lost without a screen, and large jumps off the
@@ -2238,6 +2344,16 @@ async function run() {
             await wait(600);
             trace.push(`released: focus ${global.display.focus_window?.get_title()}`);
             GLib.file_set_contents(`${OUT}/alttab.txt`, trace.join('\n'));
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'm3') {
+            await shootMaterial();
+            GLib.file_set_contents(`${OUT}/done`, 'ok');
+            return;
+        }
+        if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'notifications') {
+            await testNotifications(Main.extensionManager.lookup('material-gnome@radinux.local').stateObj);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
             return;
         }

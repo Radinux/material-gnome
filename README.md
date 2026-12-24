@@ -5,7 +5,7 @@ Dynamic Material You (Material 3) theme for GNOME 51. Colors are taken from the 
 to the Tela-circle icons (tinted with the primary color), to the Bibata cursors, to the Ptyxis and Ghostty terminals,
 to a fish prompt of its own, to ArcMenu and, optionally, to the login screen and to Firefox and Zen. A companion GNOME Shell extension adds
 floating top bar islands with a battery bar, media controls and the weather, a ChromeOS-style floating
-dock (quick settings and ArcMenu in it), an Alt+Tab switcher that shuffles the windows like a deck of
+dock (notifications, quick settings and ArcMenu in it), an Alt+Tab switcher that shuffles the windows like a deck of
 cards and window tiling with a layout picker that slides out from under the center island.
 
 ## Screenshots
@@ -158,7 +158,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `weather.js` (weather), `popups.js` (menus unfolding from their button), `warmup.js` (popups, dock previews, Alt+Tab and the layout picker drawn once ahead, so their first use in a session does not stutter), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `weather.js` (weather), `popups.js` (menus unfolding from their button), `warmup.js` (popups, dock previews, Alt+Tab and the layout picker drawn once ahead, so their first use in a session does not stutter), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `notifications.js` (notifications in the dock), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -247,10 +247,15 @@ disables extensions there).
   in the settings; units automatic (from the region), metric or imperial (`weather.js`, can be turned
   off). It replaces a weather extension such as SimpleWeather: disable that one to avoid two.
 - **Quick settings**: in the spirit of Android 14-16, off tiles as surface_container_highest pills, on
-  tiles in primary with less round corners, thick pill sliders, top buttons as tonal circles.
+  tiles in primary with less round corners, tiles with a menu as M3 split buttons (two parts 2 px
+  apart), thick pill sliders, top buttons as tonal circles; submenus as plain cards, with no grey veil
+  over the rest in the light style.
+- **Dialogs**: M3 dialogs, surface_container_high with 28 px corners, the headline in regular weight
+  aligned left, pill buttons (tonal, the default one filled in primary).
 - **Clock menu and notifications**: same family, Today / Clocks cards and notifications as rounded
-  surface_container_highest cards, tonal Clear button, matching banners. No weather card, and the menu
-  is centered on the screen even when the media chip pushes the clock aside (`panel.js`).
+  surface_container_highest cards, tonal Clear button, matching banners. The notifications live in the
+  dock; the clock menu keeps the calendar, with no weather nor world clocks, and is centered on the screen even
+  when the media chip pushes the clock aside (`panel.js`).
 - **Menus, dialogs, OSD**: tinted surface, rounded items with M3 state layers, tonal submenus; OSD
   (volume, brightness) and workspace switcher as surface_container_high pills, lifted above the dock.
 
@@ -262,7 +267,7 @@ extensions precedence over the theme's.
 ## Dock
 
 A floating ChromeOS-like shelf (`dock.js`) on the main screen: menu button on the left, favorites then
-running apps in the center, quick settings on the right. A line under running apps (longer, in primary,
+running apps in the center, notifications and quick settings on the right. A line under running apps (longer, in primary,
 for the active app). Too many apps for the room between the menu button and the quick settings: the
 icons keep their size, the row takes all the room from the menu button to the quick settings and
 scrolls smoothly while the pointer is near one of its ends (within two apps of it), the faster the closer (also while dragging
@@ -300,6 +305,9 @@ was already there is kept.
 - Quick settings (idea and method from Dash to Panel): the quick settings button moves to the right of
   the dock as a tonal chip, like the ChromeOS status area, and its menu opens above. Super+S brings a
   hidden dock back.
+- Notifications (`notifications.js`): a bell joined to the quick settings as one pill cut in two, with
+  the number of notifications when there are some (crossed out in Do Not Disturb). Its menu holds
+  GNOME's notification list, taken out of the clock menu; Super+V opens it.
 
 Settings (Extensions app → Material GNOME, or `gnome-extensions prefs material-gnome@radinux.local`),
 applied immediately: show the dock, auto-hide (never, when a window overlaps it, always), visible in the

@@ -7,12 +7,12 @@
 //   "material-attached" on the bar while it is there;
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
-//   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
+//   that turns into a dirty grey, so the light style has no veil at all;
 // - battery: a simple bar and the percentage in the right island (hidden without a battery);
 // - privacy: a green chip with a camera and/or a microphone while one is in use (start of the
 //   right island; GNOME's own indicators are in the quick settings, which live in the dock);
-// - clock menu (notifications): no weather card, centered on the screen (not under the clock,
-//   which the media chip pushes aside).
+// - clock menu (the notifications are in the dock, notifications.js): no weather nor world clocks, centered
+//   on the screen (not under the clock, which the media chip pushes aside).
 import Gvc from 'gi://Gvc';
 import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
@@ -35,7 +35,7 @@ const ATTACHED = 'material-attached';
 const BAR_TIME = 350; // ms, the full bar unfolding or folding back
 const ACTIVE_DOT = 'material-active';
 const DIM_DARK = -0.4;  // GNOME's value
-const DIM_LIGHT = 0.35; // lightening in the light style
+const DIM_LIGHT = 0;    // the light style: no veil (lightening washed the tiles out)
 const BATTERY_ROLE = 'materialBattery';
 const PRIVACY_ROLE = 'materialPrivacy';
 // They show the input level without recording: not counted (as in GNOME, status/volume.js)
@@ -281,7 +281,7 @@ export class MaterialPanel {
             this._watch(actor.meta_window);
         this._update();
 
-        // Quick settings: light veil instead of grey in the light style
+        // Quick settings: no grey veil in the light style
         this._qsMenu = Main.panel.statusArea.quickSettings?.menu;
         if (this._qsMenu?._dimEffect && typeof this._qsMenu._setDimmed === 'function')
             this._qsMenu._setDimmed = setDimmed;
@@ -298,11 +298,12 @@ export class MaterialPanel {
         this._privacy = new PrivacyIndicator();
         Main.panel.addToStatusArea(PRIVACY_ROLE, this._privacy, 0, 'right');
 
-        // Clock menu: no weather (GNOME shows it again whenever the weather changes)
-        this._weather = Main.panel.statusArea.dateMenu?._weatherItem ?? null;
-        if (this._weather) {
-            connect(this._weather, 'notify::visible', () => this._weather.visible && this._weather.hide());
-            this._weather.hide();
+        // Clock menu: no weather and no world clocks (GNOME shows them again whenever they change)
+        this._hiddenCards = [Main.panel.statusArea.dateMenu?._weatherItem, Main.panel.statusArea.dateMenu?._clocksItem]
+            .filter(Boolean);
+        for (const card of this._hiddenCards) {
+            connect(card, 'notify::visible', () => card.visible && card.hide());
+            card.hide();
         }
         this._datePointer = Main.panel.statusArea.dateMenu?.menu?._boxPointer ?? null;
         if (this._datePointer)
@@ -445,8 +446,9 @@ export class MaterialPanel {
             this._unwatchDot(dot);
         }
         this._indicators = null;
-        this._weather?._sync?.(); // shown again if GNOME has weather
-        this._weather = null;
+        for (const card of this._hiddenCards ?? [])
+            card._sync?.(); // shown again if GNOME has weather or Clocks
+        this._hiddenCards = null;
         if (this._datePointer)
             delete this._datePointer._reposition; // back to GNOME's (prototype)
         this._datePointer = null;
