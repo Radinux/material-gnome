@@ -108,6 +108,17 @@ Appearance (`~/.local/share/gnome-background-properties/material-gnome.xml`, fro
 wallpaper is recorded and restored on uninstall). Each one gives its own palette: coral (Button, Shapes),
 lavender (Pill), green (Wave 2), teal (Green Glass), pink (Wave 1), blue (Wave 3).
 
+## In memory of Rutger Paulusse
+
+This theme began with his work. Rutger Paulusse was a Dutch artist, illustrator and 3D designer from
+Eindhoven. The abstract glass shapes, the soft gradients and the light of the seven wallpapers in
+`wallpapers/` are his: Material GNOME was made on them, and its colors first came from them. He shared
+them publicly years ago. He passed away on 21 November 2025.
+
+They stay here, credited to him, so that his work keeps being seen every time this theme starts. If you
+like them, go and see the rest of his work: [Instagram](https://www.instagram.com/rutgerpaulusse),
+[Facebook](https://www.facebook.com/rutgerpaulusse).
+
 ## Cursors
 
 [Bibata Modern](https://github.com/ful1e5/Bibata_Cursor) in the Material You colors. Bibata's SVG sources
@@ -372,8 +383,8 @@ then add `po/<lang>.po`.
 
 ## Credits and license
 
-- Wallpapers: **Rutger Paulusse**. They are not covered by the GPL; all rights remain with their
-  author (see `wallpapers/README.md`).
+- Wallpapers: **Rutger Paulusse** (see [In memory of Rutger Paulusse](#in-memory-of-rutger-paulusse)).
+  They are not covered by the GPL; all rights remain with him and his heirs (see `wallpapers/README.md`).
 - Icons: [Tela-circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice (GPL-3.0),
   downloaded by install.sh, not included here.
 - Cursors: [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri (ful1e5) (GPL-3.0),
