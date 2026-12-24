@@ -1,9 +1,10 @@
 // Material You top bar (the islands' style is in the shell theme):
 // - full bar (setting panel-style): always, never ("islands"), or ("auto") while a window of the
-//   active workspace is maximized or fullscreen on the primary monitor. The islands never move
-//   nor change size (nor does the space kept for the bar: maximized windows are not resized):
+//   active workspace is maximized or fullscreen on the primary monitor. The islands never change
+//   size (nor does the space kept for the bar: maximized windows are not resized):
 //   a bar of the surface color unfolds behind them, from the bar's shape to the screen's edges,
-//   and folds back; "material-attached" on the bar while it is there;
+//   and folds back, the islands rising by half of their top margin to sit in its middle;
+//   "material-attached" on the bar while it is there;
 // - "material-active" on the active workspace dot: the theme colors it with primary;
 // - quick settings: when a submenu opens, GNOME darkens the rest (-40 %); in the light style
 //   that turns into a dirty grey, so we lighten it instead (light veil, like an M3 scrim on light);
@@ -395,10 +396,14 @@ export class MaterialPanel {
     _placeBar() {
         const bar = this._bar, box = Main.layoutManager.panelBox, panel = Main.panel;
         const t = this._barShown;
+        const mix = (a, b) => a + (b - a) * t;
+        // The islands float below a top margin with none under them: on the full bar the panel
+        // rises by half of it, to sit in the bar's middle
+        const below = box.height - panel.y - panel.height;
+        panel.translation_y = Math.round(mix(0, (below - panel.y) / 2));
         bar.visible = t > 0 && box.visible && panel.visible;
         if (!bar.visible)
             return;
-        const mix = (a, b) => a + (b - a) * t;
         // The bar's shape: the panel inside the panel box (its margins around it)
         bar.set_position(Math.round(box.x + mix(panel.x, 0)), Math.round(box.y + mix(panel.y, 0)));
         bar.set_size(Math.round(mix(panel.width, box.width)), Math.round(mix(panel.height, box.height)));
@@ -453,6 +458,8 @@ export class MaterialPanel {
             delete this._qsMenu._setDimmed; // back to GNOME's (prototype)
         this._qsMenu = null;
         Main.panel?.remove_style_class_name(ATTACHED);
+        if (Main.panel)
+            Main.panel.translation_y = 0;
         this._barTimeline?.stop();
         this._barTimeline = null;
         this._bar?.destroy();
