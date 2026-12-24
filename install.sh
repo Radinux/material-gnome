@@ -56,6 +56,8 @@ GENERATED=(
     "$HOME/.config/matugen/templates/gnome-shell-light.css"
     "$HOME/.config/matugen/templates/gnome-shell-bms.css"
     "$HOME/.local/share/org.gnome.Ptyxis/palettes/Material-You.palette"
+    "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/themes/Material-You-Light"
+    "${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/themes/Material-You-Dark"
     "$HOME/.cache/material-you"
     "$WALLPAPER_XML"
     "$DATA"
@@ -280,6 +282,7 @@ install() {
     flatpak_share
 
     install_arcmenu
+    install_ghostty
 
     # Service: applies the theme and follows it (wallpaper, dark style)
     systemctl --user daemon-reload
@@ -480,6 +483,46 @@ uninstall_browser() {
 
 # ArcMenu, if missing: installed through GNOME Shell from extensions.gnome.org (GNOME asks for
 # confirmation, and picks the version for this GNOME). Recorded in $STATE/arcmenu: removed on uninstall.
+# Ghostty: its Material You themes (written by lib/post.py) chosen in its configuration, in a block of
+# ours at the end (the last theme line wins), removed on uninstall. Ghostty reads config.ghostty, then
+# config (which overrides it): the block goes into config when there is one
+GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
+GHOSTTY_BEGIN="# >>> Material GNOME (install.sh): Material You colors, following the wallpaper and the style"
+GHOSTTY_END="# <<< Material GNOME"
+ghostty_config() {
+    if [[ -f "$GHOSTTY_DIR/config" ]]; then echo "$GHOSTTY_DIR/config"; else echo "$GHOSTTY_DIR/config.ghostty"; fi
+}
+ghostty_unblock() {
+    local file="$1"
+    [[ -f "$file" ]] && grep -qxF "$GHOSTTY_BEGIN" "$file" || return 1
+    sed -i "\|^$GHOSTTY_BEGIN\$|,\|^$GHOSTTY_END\$|d" "$file"
+}
+install_ghostty() {
+    local file
+    file=$(ghostty_config)
+    ghostty_unblock "$GHOSTTY_DIR/config.ghostty" || true
+    ghostty_unblock "$GHOSTTY_DIR/config" || true
+    mkdir -p "$GHOSTTY_DIR"
+    printf '%s\ntheme = light:Material-You-Light,dark:Material-You-Dark\n%s\n' "$GHOSTTY_BEGIN" "$GHOSTTY_END" >> "$file"
+    if command -v ghostty >/dev/null; then
+        say ok "Ghostty themed ($file)"
+    else
+        say ok "Ghostty themed for when it is installed ($file)"
+    fi
+}
+uninstall_ghostty() {
+    local file removed=false
+    for file in "$GHOSTTY_DIR/config.ghostty" "$GHOSTTY_DIR/config"; do
+        if ghostty_unblock "$file"; then
+            removed=true
+            # Created by us with nothing else in it
+            [[ -s "$file" ]] || rm "$file"
+        fi
+    done
+    $removed && say removed "Ghostty theme setting"
+    return 0
+}
+
 install_arcmenu() {
     local answer setting
     if ! gnome-extensions info "$ARCMENU_UUID" >/dev/null 2>&1; then
@@ -592,6 +635,7 @@ uninstall() {
     uninstall_gdm
     uninstall_browser
     uninstall_arcmenu
+    uninstall_ghostty
     flatpak_unshare
 
     # 4. Links to the repository (only if they really point into it), previous files restored
@@ -616,7 +660,8 @@ uninstall() {
     done
     # Folders left empty
     rmdir "$HOME/.config/matugen/templates" "$HOME/.config/matugen" "$HOME/.themes" \
-          "$HOME/.local/share/org.gnome.Ptyxis/palettes" "$(dirname "$WALLPAPER_XML")" 2>/dev/null || true
+          "$HOME/.local/share/org.gnome.Ptyxis/palettes" "$(dirname "$WALLPAPER_XML")" \
+          "$GHOSTTY_DIR/themes" "$GHOSTTY_DIR" 2>/dev/null || true
 
     # Status Tray only looks up its icons at startup: restarted, it picks up the restored icon theme
     if gnome-extensions info status-tray@keithvassallo.com 2>/dev/null | grep -q "ACTIVE"; then

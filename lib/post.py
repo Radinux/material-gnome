@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""After matugen: GNOME accent, icon variant, Ptyxis palette and a reloadable GTK3 theme.
+"""After matugen: GNOME accent, icon variant, Ptyxis palette, Ghostty themes and a reloadable GTK3 theme.
 
 Usage: post.py <dark|light>
 Prints shell assignments (ACCENT=…, ICONS=…, GTK3=…) that the main script applies.
@@ -118,7 +118,8 @@ def harmonize(h):
     return (h + max(-15 / 360, min(15 / 360, d * 0.5))) % 1.0
 
 
-def ansi(m):
+def ansi_colors(m):
+    """The 16 ANSI colors of a style: harmonized hues, the greys from the M3 surfaces."""
     p = pal[m]
     light, sat = (0.40, 0.62) if m == "light" else (0.68, 0.55)
     blight, bsat = (0.48, 0.70) if m == "light" else (0.78, 0.62)
@@ -131,6 +132,12 @@ def ansi(m):
         col[0], col[7], col[8], col[15] = p["surface_container_highest"], p["on_surface_variant"], p["outline"], p["on_surface"]
     else:
         col[0], col[7], col[8], col[15] = p["on_surface"], p["surface_container_highest"], p["outline"], p["surface_container_low"]
+    return col
+
+
+def ansi(m):
+    p = pal[m]
+    col = ansi_colors(m)
     lines = ["Background=" + p["surface"], "Foreground=" + p["on_surface"], "Cursor=" + p["primary"]]
     lines += ["Color%d=%s" % (i, col[i]) for i in range(16)]
     return "\n".join(lines)
@@ -140,6 +147,22 @@ pdir = os.path.join(HOME, ".local/share/org.gnome.Ptyxis/palettes")
 os.makedirs(pdir, exist_ok=True)
 with open(os.path.join(pdir, "Material-You.palette"), "w") as f:
     f.write("[Palette]\nName=Material You\n\n[Light]\n%s\n\n[Dark]\n%s\n" % (ansi("light"), ansi("dark")))
+
+# 3b. Ghostty themes, the same colors: one per style, which Ghostty picks itself with
+#     theme = light:Material-You-Light,dark:Material-You-Dark (set by install.sh)
+gdir = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "ghostty/themes")
+os.makedirs(gdir, exist_ok=True)
+for m, name in (("light", "Material-You-Light"), ("dark", "Material-You-Dark")):
+    p, col = pal[m], ansi_colors(m)
+    lines = ["# Material You (Material GNOME, lib/post.py): rewritten with each wallpaper"]
+    lines += ["palette = %d=%s" % (i, col[i]) for i in range(16)]
+    lines += ["background = " + p["surface"], "foreground = " + p["on_surface"],
+              "cursor-color = " + p["primary"], "cursor-text = " + p["on_primary"],
+              "selection-background = " + p["primary_container"],
+              "selection-foreground = " + p["on_primary_container"],
+              "split-divider-color = " + p["outline_variant"]]
+    with open(os.path.join(gdir, name), "w") as f:
+        f.write("\n".join(lines) + "\n")
 
 # 4. GTK3 theme in two copies (a/b): changing the name forces GTK3 apps to reload live
 try:

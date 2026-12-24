@@ -21,6 +21,14 @@ transition() {
     done
 }
 
+# Ghostty reloads its configuration on SIGUSR2 since 1.2
+ghostty_reloads() {
+    local v major minor
+    v=$(ghostty +version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    IFS=. read -r major minor _ <<< "$v"
+    [[ -n "$major" ]] && (( major > 1 || (major == 1 && minor >= 2) ))
+}
+
 apply() {
     # The service is working: the image of a light/dark switch (theme.js) waits for its "end"
     dconf write "$TRANSITION" "'preparing'"
@@ -59,6 +67,8 @@ apply_steps() {
     local gtk4_before ptyxis_before ptyxis_palette="$HOME/.local/share/org.gnome.Ptyxis/palettes/Material-You.palette"
     gtk4_before=$(md5sum "$HOME/.config/gtk-4.0/gtk.css" 2>/dev/null)
     ptyxis_before=$(md5sum "$ptyxis_palette" 2>/dev/null)
+    local ghostty_themes="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/themes" ghostty_before
+    ghostty_before=$(cat "$ghostty_themes"/Material-You-{Light,Dark} 2>/dev/null | md5sum)
     matugen image "$thumb" -m "$mode" --source-color-index 0 </dev/null >/dev/null || return 1
 
     # 1. Prepare everything without changing what is on screen (the shell CSS is written by matugen
@@ -128,6 +138,12 @@ apply_steps() {
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Ayu'"
         sleep 0.1
         dconf write "/org/gnome/Ptyxis/Profiles/$prof/palette" "'Material-You'"
+    fi
+    # Ghostty: it picks the light or dark theme itself; a new palette is reloaded with SIGUSR2
+    # (Ghostty 1.2 and later: an older one would be killed by the signal, so it is left alone)
+    if [[ "$(cat "$ghostty_themes"/Material-You-{Light,Dark} 2>/dev/null | md5sum)" != "$ghostty_before" ]] &&
+       pgrep -x -u "$(id -u)" ghostty >/dev/null && ghostty_reloads; then
+        pkill -USR2 -x -u "$(id -u)" ghostty
     fi
 
     transition end
