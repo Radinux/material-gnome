@@ -534,13 +534,16 @@ async function testSettings(ext, move) {
         const list = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
         lines.push(`Alt+Tab: Material switcher open: ${Boolean(list?.has_style_class_name('material-switcher'))}, ${list?.icons.length} windows`);
         {
-            // Its backdrop: a blurred still of the screen (not a blur of what is drawn behind, which
-            // fed on itself where only the cards were redrawn), shown
+            // Its backdrop: the wallpaper of each monitor, blurred (not a blur of what is drawn behind,
+            // which fed on itself where only the cards were redrawn), shown; the cards' corners cut
             const popup = list?.get_parent();
             const backdrop = popup?._backdrop;
             const effect = backdrop?.get_effects().find(e => e instanceof Shell.BlurEffect);
-            lines.push(`Alt+Tab: backdrop a blurred still of the screen (${backdrop?.content?.get_preferred_size?.()?.slice(1).join('x')}, opacity ${backdrop?.opacity}): ` +
-                `${Boolean(backdrop?.content) && effect?.mode === Shell.BlurMode.ACTOR && backdrop.opacity === 255}`);
+            const walls = backdrop?.get_children().length ?? 0;
+            lines.push(`Alt+Tab: backdrop the blurred wallpaper (${walls} for ${Main.layoutManager.monitors.length} monitors, opacity ${backdrop?.opacity}): ` +
+                `${walls === Main.layoutManager.monitors.length && effect?.mode === Shell.BlurMode.ACTOR && backdrop.opacity === 255}`);
+            const rounded = list?.icons.filter(card => card.child?.round?.enabled).length;
+            lines.push(`Alt+Tab: cards with round corners in the deck (${rounded}/${list?.icons.length}): ${rounded === list?.icons.length}`);
         }
         await shoot('alttab');
         // Deck of cards: the selected window in front (on top, full size); another Tab shuffles,

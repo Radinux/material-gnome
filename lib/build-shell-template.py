@@ -1309,7 +1309,7 @@ EXTRA = """
   padding: 0;
 }
 .material-switcher-card {
-  border-radius: 14px;
+  border-radius: 16px;  /* CARD_RADIUS in switcher.js, which cuts the thumbnail's corners */
   box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
 }
 .material-switcher-label {

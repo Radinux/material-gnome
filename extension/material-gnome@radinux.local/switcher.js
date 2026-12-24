@@ -1,13 +1,13 @@
 // Material You Alt+Tab: the windows as a deck of cards. The selected one in front, the others
 // stacked behind it (each step smaller, dimmer, up and to the right), the whole deck slightly
-// turned; the desktop behind is blurred and dimmed, the front window's icon and title under it.
+// turned; the wallpaper behind is blurred and dimmed, the front window's icon and title under it.
 // Tab shuffles: the front card slides out to the side and goes under the deck while the others
 // come one step forward (Shift+Tab: the bottom card comes out and back to the front). Opening, the
 // windows fly from their place into the deck; on release, the chosen one flies back to its place.
 // Keeps GNOME's logic (keyboard, click, scroll, W to close, current workspace only according to
 // org.gnome.shell.window-switcher); only the display changes.
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
+import Cogl from 'gi://Cogl';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
@@ -16,6 +16,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AltTab from 'resource:///org/gnome/shell/ui/altTab.js';
+import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 
 import {actorTarget} from './warmup.js';
@@ -35,7 +36,10 @@ const OPEN_TIME = 420;     // ms: the windows fly into the deck…
 const CLOSE_TIME = 260;    // ms: … and back to their place
 const BLUR_RADIUS = 48;
 const BLUR_BRIGHTNESS = 0.55;
-const BACKDROP_FADE_TIME = 120; // ms, the blurred still coming in
+const BACKDROP_FADE_TIME = 120; // ms, the blurred wallpaper coming in
+const CARD_RADIUS = 16;    // px, the cards' corners (as .material-switcher-card's, for its shadow)
+const ROUND_BELOW = 1.15;  // the corners are cut below this scale: above it (flying from or to the
+                           // window's place) the cut would be drawn at the card's size and blurred
 const LABEL_GAP = 28;      // px between the front card and its title
 const TITLE_ICON_SIZE = 24;
 // Shortcuts taken over: Alt+Tab (switch-applications in GNOME) and switching between windows
@@ -44,12 +48,31 @@ const BINDINGS = [
     'switch-windows', 'switch-windows-backward',
 ];
 
-Gio._promisify(Shell.Screenshot.prototype, 'screenshot_stage_to_content');
-
-// The backdrop's blur, of the still it shows
+// The backdrop's blur, of the wallpapers it shows
 function blur() {
     return new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: BLUR_RADIUS, brightness: BLUR_BRIGHTNESS});
 }
+
+// The thumbnail's corners cut round (antialiased), on its own offscreen picture
+const ROUND_DECLARATIONS = 'uniform vec2 size;\nuniform float radius;\n';
+const ROUND_CODE = `
+vec2 p = cogl_tex_coord_in[0].xy * size;
+vec2 q = abs(p - 0.5 * size) - (0.5 * size - radius);
+float d = length(max(q, 0.0)) - radius;
+cogl_color_out *= clamp(0.5 - d, 0.0, 1.0);
+`;
+
+const RoundedCorners = GObject.registerClass(
+class MaterialRoundedCorners extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, ROUND_DECLARATIONS, ROUND_CODE);
+    }
+
+    setShape(width, height, radius) {
+        this.set_uniform_float('size', 2, [width, height]);
+        this.set_uniform_float('radius', 1, [Math.min(radius, width / 2, height / 2)]);
+    }
+});
 
 // Thumbnail cropped to the window frame (same method as the dock previews), fitted in width x height
 function thumbnail(win, width, height) {
@@ -79,6 +102,9 @@ function thumbnail(win, width, height) {
         width: Math.round(buffer.width * scale),
         height: Math.round(buffer.height * scale),
     }));
+    bin.round = new RoundedCorners();
+    bin.round.setShape(holder.width, holder.height, CARD_RADIUS);
+    holder.add_effect(bin.round);
     bin.add_child(holder);
     return bin;
 }
@@ -95,6 +121,9 @@ class MaterialWindowCard extends St.Button {
         this.app = Shell.WindowTracker.get_default().get_window_app(win);
         this.set_child(thumbnail(win, width, height));
         this.set_pivot_point(0.5, 0.5);
+        const round = this.child.round;
+        if (round)
+            this.connect('notify::scale-x', () => (round.enabled = this.scale_x < ROUND_BELOW));
         this._move = 0; // its moves: a shuffle in two steps is dropped by a newer one
     }
 });
@@ -341,6 +370,12 @@ class MaterialDeck extends SwitcherPopup.SwitcherList {
         }
     }
 
+    // A card or the title is moving
+    get moving() {
+        return this._label.get_transition('opacity') !== null ||
+            this._items.some(card => card.get_transition('translation-x') || card.get_transition('scale-x'));
+    }
+
     // Closing: back to their place (the chosen one in front)
     close() {
         this._restack();
@@ -359,20 +394,30 @@ class MaterialWindowSwitcherPopup extends AltTab.WindowSwitcherPopup {
         this._switcherList = new Deck(this._getWindowList());
         this._items = this._switcherList.icons;
         this.add_style_class_name('material-switcher-popup');
-        // The desktop behind, blurred and dimmed: a still of the screen taken now (the popup is not
-        // shown yet), blurred once. Not a blur of what is behind (background mode): that one reads
-        // the screen as it is drawn, and where only the moving cards are redrawn it blurred and
-        // dimmed its own previous result again, leaving dark boxes where the cards went
+        // Behind the deck, the wallpaper of each monitor (GNOME's, already loaded), blurred once and
+        // dimmed. Not a blur of what is behind (background mode): that one reads the screen as it
+        // is drawn, and where only the moving cards are redrawn it blurred and dimmed its own
+        // previous result again, leaving dark boxes where the cards went
         this._backdrop = new St.Widget({opacity: 0});
+        this._wallpapers = Main.layoutManager.monitors.map((_monitor, monitorIndex) =>
+            new Background.BackgroundManager({container: this._backdrop, monitorIndex}));
+        this._backdrop.add_effect(blur());
         this.add_child(this._backdrop);
-        this.connect('destroy', () => (this._backdrop = null));
-        new Shell.Screenshot().screenshot_stage_to_content().then(([content]) => {
-            if (!this._backdrop)
-                return;
-            this._backdrop.content = content;
-            this._backdrop.add_effect(blur());
-            this._backdrop.ease({opacity: 255, duration: BACKDROP_FADE_TIME, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        }).catch(e => console.warn(`Material GNOME: Alt+Tab backdrop: ${e.message}`));
+        this.connect('destroy', () => {
+            this._wallpapers.forEach(wallpaper => wallpaper.destroy());
+            this._wallpapers = [];
+            this._backdrop = null;
+        });
+        this._backdrop.ease({opacity: 255, duration: BACKDROP_FADE_TIME, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        // While the cards move, the whole screen is redrawn: redrawing only around them (Mutter's
+        // clipped redraws) misses the edges of a turned card's shadow, which stayed behind as trails.
+        // A stage redraw does not touch the backdrop's blur (cached: the wallpaper does not change)
+        const stage = global.stage;
+        const fullRedraws = stage.connect('after-paint', () => {
+            if (this._switcherList?.moving)
+                stage.queue_redraw();
+        });
+        this.connect('destroy', () => stage.disconnect(fullRedraws));
     }
 
     vfunc_allocate(box) {
