@@ -7,6 +7,7 @@
 // Keeps GNOME's logic (keyboard, click, scroll, W to close, current workspace only according to
 // org.gnome.shell.window-switcher); only the display changes.
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
@@ -16,6 +17,8 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AltTab from 'resource:///org/gnome/shell/ui/altTab.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
+
+import {actorTarget} from './warmup.js';
 
 const CARD_WIDTH = 0.5;    // the front window fits in this part of the screen's width…
 const CARD_HEIGHT = 0.55;  // … and height
@@ -32,6 +35,7 @@ const OPEN_TIME = 420;     // ms: the windows fly into the deck…
 const CLOSE_TIME = 260;    // ms: … and back to their place
 const BLUR_RADIUS = 48;
 const BLUR_BRIGHTNESS = 0.55;
+const BACKDROP_FADE_TIME = 120; // ms, the blurred still coming in
 const LABEL_GAP = 28;      // px between the front card and its title
 const TITLE_ICON_SIZE = 24;
 // Shortcuts taken over: Alt+Tab (switch-applications in GNOME) and switching between windows
@@ -39,6 +43,13 @@ const BINDINGS = [
     'switch-applications', 'switch-applications-backward',
     'switch-windows', 'switch-windows-backward',
 ];
+
+Gio._promisify(Shell.Screenshot.prototype, 'screenshot_stage_to_content');
+
+// The backdrop's blur, of the still it shows
+function blur() {
+    return new Shell.BlurEffect({mode: Shell.BlurMode.ACTOR, radius: BLUR_RADIUS, brightness: BLUR_BRIGHTNESS});
+}
 
 // Thumbnail cropped to the window frame (same method as the dock previews), fitted in width x height
 function thumbnail(win, width, height) {
@@ -348,14 +359,20 @@ class MaterialWindowSwitcherPopup extends AltTab.WindowSwitcherPopup {
         this._switcherList = new Deck(this._getWindowList());
         this._items = this._switcherList.icons;
         this.add_style_class_name('material-switcher-popup');
-        // The desktop behind, blurred and dimmed
-        this._backdrop = new St.Widget();
-        this._backdrop.add_effect(new Shell.BlurEffect({
-            mode: Shell.BlurMode.BACKGROUND,
-            radius: BLUR_RADIUS,
-            brightness: BLUR_BRIGHTNESS,
-        }));
+        // The desktop behind, blurred and dimmed: a still of the screen taken now (the popup is not
+        // shown yet), blurred once. Not a blur of what is behind (background mode): that one reads
+        // the screen as it is drawn, and where only the moving cards are redrawn it blurred and
+        // dimmed its own previous result again, leaving dark boxes where the cards went
+        this._backdrop = new St.Widget({opacity: 0});
         this.add_child(this._backdrop);
+        this.connect('destroy', () => (this._backdrop = null));
+        new Shell.Screenshot().screenshot_stage_to_content().then(([content]) => {
+            if (!this._backdrop)
+                return;
+            this._backdrop.content = content;
+            this._backdrop.add_effect(blur());
+            this._backdrop.ease({opacity: 255, duration: BACKDROP_FADE_TIME, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        }).catch(e => console.warn(`Material GNOME: Alt+Tab backdrop: ${e.message}`));
     }
 
     vfunc_allocate(box) {
@@ -438,8 +455,38 @@ export class MaterialSwitcher {
         this.show(binding.is_reversed(), binding.get_name(), binding.get_mask());
     }
 
+    // Drawn once ahead (warmup.js): the deck of a few of the windows, over a backdrop blurred as
+    // its own at the screen's size, in the popup's style
+    warmTargets() {
+        if (!this._active)
+            return [];
+        return [actorTarget(() => {
+            const monitor = Main.layoutManager.primaryMonitor;
+            if (!monitor || Main.wm._workspaceSwitcherPopup || this._warming)
+                return null;
+            const windows = global.display.get_tab_list(Meta.TabList.NORMAL_ALL, global.workspace_manager.get_active_workspace())
+                .slice(0, DEPTH + 1);
+            const popup = new St.Widget({style_class: 'switcher-popup material-switcher-popup', reactive: false,
+                x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height});
+            const backdrop = new St.Widget({width: monitor.width, height: monitor.height, style: 'background-color: black;'});
+            backdrop.add_effect(blur());
+            const deck = new Deck(windows);
+            deck.set_size(monitor.width, monitor.height);
+            popup.add_child(backdrop);
+            popup.add_child(deck);
+            Main.uiGroup.add_child(popup);
+            this._warming = popup;
+            return [popup];
+        }, ([popup]) => {
+            popup.destroy();
+            this._warming = null;
+        })];
+    }
+
     destroy() {
         this._settings.disconnectObject(this);
+        this._warming?.destroy();
+        this._warming = null;
         if (this._active) {
             for (const name of BINDINGS)
                 Main.wm.setCustomKeybindingHandler(name, Shell.ActionMode.NORMAL, Main.wm._startSwitcher.bind(Main.wm));

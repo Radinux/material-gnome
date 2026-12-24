@@ -223,6 +223,17 @@ async function testSettings(ext, move) {
     await wait(1500);
     lines.push(`back to the desktop: dock visible: ${dock.actor.visible}`);
 
+    // Warm-up (warmup.js): the top bar's popups were drawn once ahead and left hidden, none open
+    {
+        const boxes = Object.values(Main.panel.statusArea).map(i => i?.menu?._boxPointer).filter(Boolean);
+        boxes.push(ext._dock?._menu?._boxPointer);
+        const actors = [...boxes, ext._dock?.previews.actor, ext._tiling?._picker?.actor, ext._tiling?._picker?._tab].filter(Boolean);
+        const left = actors.filter(a => a.visible || a.opacity === 1).length;
+        lines.push(`warm-up: done (${ext._warmup?._queue?.length} left), ${actors.length} popups, previews, picker hidden again (${left} not), ` +
+            `no Alt+Tab deck left (${Boolean(ext._switcher?._warming)}): ` +
+            `${ext._warmup?.done && left === 0 && !ext._switcher?._warming}`);
+    }
+
     // Top bar (panel.js): the full bar behind the islands (auto: while a window is maximized)
     {
         const w = global.display.focus_window;
@@ -522,6 +533,15 @@ async function testSettings(ext, move) {
         await wait(800);
         const list = Main.uiGroup.get_children().map(c => c._switcherList).find(Boolean);
         lines.push(`Alt+Tab: Material switcher open: ${Boolean(list?.has_style_class_name('material-switcher'))}, ${list?.icons.length} windows`);
+        {
+            // Its backdrop: a blurred still of the screen (not a blur of what is drawn behind, which
+            // fed on itself where only the cards were redrawn), shown
+            const popup = list?.get_parent();
+            const backdrop = popup?._backdrop;
+            const effect = backdrop?.get_effects().find(e => e instanceof Shell.BlurEffect);
+            lines.push(`Alt+Tab: backdrop a blurred still of the screen (${backdrop?.content?.get_preferred_size?.()?.slice(1).join('x')}, opacity ${backdrop?.opacity}): ` +
+                `${Boolean(backdrop?.content) && effect?.mode === Shell.BlurMode.ACTOR && backdrop.opacity === 255}`);
+        }
         await shoot('alttab');
         // Deck of cards: the selected window in front (on top, full size); another Tab shuffles,
         // the front card going under the deck

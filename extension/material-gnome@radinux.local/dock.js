@@ -13,6 +13,8 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {actorTarget, popupTarget} from './warmup.js';
 import * as AppDisplay from 'resource:///org/gnome/shell/ui/appDisplay.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
@@ -334,6 +336,24 @@ class Previews {
 }
 
 export class MaterialDock {
+    // Drawn once ahead (warmup.js): its menu, and the previews of the first shown app with windows
+    warmTargets() {
+        const previews = this.previews;
+        return [popupTarget(this._menu), actorTarget(() => {
+            const icon = this.icons().find(i => i.mapped && windowsOf(i.app).length > 0);
+            if (!icon || previews.actor.visible)
+                return null;
+            previews._fill(icon);
+            return [previews.actor];
+        }, () => {
+            // Opened meanwhile: left as it is
+            if (previews._icon)
+                return;
+            previews.actor.hide();
+            previews.actor.destroy_all_children();
+        })];
+    }
+
     constructor(settings) {
         this.settings = settings;
         this._icons = new Map();   // app id → DockIcon

@@ -6,6 +6,7 @@
 // - panel.js    : top bar (attached bar when a window is maximized, active workspace dot);
 //                 media.js: media controls in its center island;
 //                 weather.js: weather in its center island (Open-Meteo);
+//                 warmup.js: popups, previews, Alt+Tab and the layout picker drawn once ahead (no stutter the first time);
 // - dock.js     : floating ChromeOS-shelf-like dock (previews, drag and drop, quick settings);
 // - switcher.js : Alt+Tab with large window thumbnails;
 // - tiling.js   : window tiling (edges, layout picker under the center island, Super+arrows).
@@ -18,6 +19,7 @@ import {MaterialPopups} from './popups.js';
 import {MaterialSwitcher} from './switcher.js';
 import {MaterialTheme} from './theme.js';
 import {MaterialTiling} from './tiling.js';
+import {MaterialWarmup} from './warmup.js';
 import {MaterialWeather} from './weather.js';
 
 export default class MaterialGnomeExtension extends Extension {
@@ -49,6 +51,8 @@ export default class MaterialGnomeExtension extends Extension {
             console.error(`Material GNOME: weather disabled: ${e}\n${e.stack}`);
             this._weather = null;
         }
+        // Last: the popups drawn once ahead, their first opening no longer stutters
+        this._warmup = new MaterialWarmup(() => [this._dock, this._switcher, this._tiling]);
     }
 
     // The dock is created and removed live with its setting
@@ -64,6 +68,8 @@ export default class MaterialGnomeExtension extends Extension {
 
     disable() {
         this._settings.disconnectObject(this);
+        this._warmup?.destroy();
+        this._warmup = null;
         this._weather?.destroy();
         this._weather = null;
         this._media?.destroy();

@@ -18,6 +18,8 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {actorTarget} from './warmup.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
@@ -298,6 +300,26 @@ class LayoutPicker {
         this.actor.set_position(Math.round(center - this.actor.width / 2), this._top + ISLAND_GAP);
         this._tab.set_position(Math.round(center - this._tab.width / 2), this._top + ISLAND_GAP);
         this._clip();
+    }
+
+    // Drawn once ahead (warmup.js), out as when a drag brings it
+    warmTarget() {
+        return actorTarget(() => {
+            if (this.active || this.actor.visible || !Main.panel._centerBox.mapped)
+                return null;
+            this._place();
+            this.actor.remove_all_transitions();
+            this.actor.translation_y = 0;
+            this._clip();
+            return [this.actor, this._tab];
+        }, () => {
+            if (this.active)
+                return;
+            this.actor.hide();
+            this._tab.hide();
+            this.actor.translation_y = this._hiddenY();
+            this._clip();
+        });
     }
 
     _hiddenY() {
@@ -607,6 +629,11 @@ export class MaterialTiling {
 
     get active() {
         return this._on;
+    }
+
+    // Drawn once ahead (warmup.js)
+    warmTargets() {
+        return this._on && this._picker ? [this._picker.warmTarget()] : [];
     }
 
     _sync() {
