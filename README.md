@@ -134,7 +134,10 @@ live; the last four color sets are kept.
 `./install.sh --gdm` also themes the login screen: the Material shell theme of the current style and the
 wallpaper, blurred and darkened like the unlock screen, plus the cursors. The login and lock screens get
 M3 controls: accounts as tonal cards (primary ring around a logged-in account), a pill password field
-with a primary outline when focused, tonal round buttons and a status island. GDM runs GNOME Shell as the
+with a primary outline when focused, tonal round buttons and a status island. The login screen also gets
+an interface of its own, as a Material You tablet's: a big clock (hours over minutes, tinted with the
+primary color, the date under them) beside a card holding the accounts, then the avatar, name and
+password (the clock above the card on a narrow screen; the bar's date pill goes). GDM runs GNOME Shell as the
 `gdm` user, who cannot read the home folder, so the service copies the theme to
 `/usr/local/share/material-gnome/gdm` (owned by you: it follows the wallpaper without root), where a
 small system extension (`gdm/material-gnome-gdm@radinux.local`, enabled for GDM in
@@ -158,7 +161,7 @@ cursors. `./install.sh --uninstall` removes them (GDM is back to its default the
 | `gdm/material-gnome-gdm@radinux.local` | `/usr/share/gnome-shell/extensions/` | Loads that theme in GDM (`--gdm` only). |
 | `matugen/` | `~/.config/matugen/` | matugen configuration and templates (GTK4, GTK3, palette). |
 | `systemd/material-you-gnome.service` | `~/.config/systemd/user/` | Runs `material-you-gnome --watch` with the session. |
-| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `weather.js` (weather), `popups.js` (menus unfolding from their button), `warmup.js` (popups, dock previews, Alt+Tab and the layout picker drawn once ahead, so their first use in a session does not stutter), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `notifications.js` (notifications in the dock), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
+| `extension/material-gnome@radinux.local` | `~/.local/share/gnome-shell/extensions/` | `theme.js` (shell theme), `panel.js` (top bar, battery, privacy chip), `media.js` (media controls), `weather.js` (weather), `popups.js` (menus unfolding from their button, or out of the center island), `warmup.js` (popups, dock previews, Alt+Tab and the layout picker drawn once ahead, so their first use in a session does not stutter), `reveal.js` (chips opening and closing), `dock.js` (dock, quick settings, ArcMenu button), `notifications.js` (notifications in the dock), `switcher.js` (Alt+Tab), `tiling.js` (tiling), `autotile.js` (auto-tiling); settings in four tabs (`prefs.js`). |
 | `po/` | `extension/…/locale/` | Translations of the extension settings (compiled by install.sh). |
 | `wallpapers/` | `~/.local/share/backgrounds/material-gnome/` | Wallpapers and their Settings > Appearance entry. |
 | `browser/material-gnome.css` | Firefox / Zen profiles, `chrome/` | Browser window in the GTK3 theme's colors, live (`--browser` only). |
@@ -230,11 +233,22 @@ disables extensions there).
   behind the cover. Its menu is a card as wide as the chip, in the cover's colors (like Android's media
   player; translucent over the blur when Blur my Shell blurs the popups): large cover, title, artist, album, a seekable progress bar with the remaining time (its
   played part waving up and down to the handle while it plays, in long soft waves as on Android), shuffle · previous /
-  play-pause / next · repeat, the app and its volume, the other players; synced lyrics from lrclib.net
-  when turned on (off by default: the song's title and artist are sent there), unrolling when turned
+  play-pause / next · repeat (round buttons, a tonal circle under the pointer), the app and its volume,
+  the other players; synced lyrics when turned on (off by default: the song's title and artist are sent
+  out), found as the MikeTune player finds them: YouTube Music's own first (its video from the player's
+  YouTube address, else the first song of a YouTube Music search whose title matches), else lrclib.net
+  searched by artist and title cleaned of "(Official Video)" and the like, then without "feat.", the
+  result closest in length, synced lines first; unrolling when turned
   on, the line being sung kept in the middle, a click on a line goes there. Every MPRIS player on the session bus, no other extension needed (`media.js`, can be turned off). Chips sit 4 px
   from every edge of their island, ends included. These two chips open in width from their place, the
   island growing with them, and close the same way (`reveal.js`; instant with animations off).
+  The menus of the center island (clock, weather, media) all hang centered under it, and come out of
+  it: one shape of the island's color pulled down like a roller blind, the menu showing as it unrolls
+  (1 s), rolled back up when it closes (0.3 s; a click while it unrolls closes it at once). The menu
+  hangs from the island by round concave corners; under an island narrower than it, the corners go the
+  other way, from the island's round ends out onto the menu; with the full bar it hangs from the bar.
+  Going from one of these menus to another on hover, the shape follows (M3 container transform,
+  `popups.js`). The other menus unfold from their button and close where they are.
   The weather sits just before the clock, the two as one pill cut in two (M3 split button: same color
   and height, 2 px apart, 8 px corners where they meet): icon and temperature. Its menu is a card
   centered on the screen, as the clock menu: the place (a click opens
@@ -258,6 +272,8 @@ disables extensions there).
   when the media chip pushes the clock aside (`panel.js`).
 - **Menus, dialogs, OSD**: tinted surface, rounded items with M3 state layers, tonal submenus; OSD
   (volume, brightness) and workspace switcher as surface_container_high pills, lifted above the dock.
+  Switches are M3's: a 52 × 32 track, outlined when off with a small handle, filled in primary when on
+  with a grown on-primary handle, a state layer around the handle under the pointer.
 
 With Blur my Shell, its blur is kept but tinted by the Material surface instead of its grey veil. Those
 rules are in `gnome-shell-bms.css` (both styles, picked by the `material-light`/`material-dark` class of
@@ -274,7 +290,8 @@ scrolls smoothly while the pointer is near one of its ends (within two apps of i
 an app onto it), its cut ends fading. A new
 app's icon makes its room, the others sliding apart, and grows in from its center; a gone one shrinks
 out and its room closes. Without
-auto-hide it reserves its space: maximized windows stop above it. It hides in fullscreen and, by default,
+auto-hide it reserves its space: maximized windows stop above it. Hidden, it shows a moment when a window
+is minimized (where the window went). It hides in fullscreen and, by default,
 in the overview. The overview dash is hidden.
 
 The menu button is ArcMenu's own: when ArcMenu is enabled, its button leaves the top bar for the dock
@@ -310,7 +327,8 @@ was already there is kept.
   GNOME's notification list, taken out of the clock menu; Super+V opens it.
 
 Settings (Extensions app → Material GNOME, or `gnome-extensions prefs material-gnome@radinux.local`),
-applied immediately: show the dock, auto-hide (never, when a window overlaps it, always), visible in the
+applied immediately: show the dock, auto-hide (never, when a window overlaps it, always), which windows
+hide it (any window, or only the focused one), visible in the
 overview, running apps, separate workspaces, previews and their delay, minimize on click, icon
 size, icon padding, dock padding, corner radius (60 = pill).
 

@@ -31,6 +31,7 @@ const PREVIEW_GAP = 8;     // px between the dock and the previews
 const LAMP_MINIMIZE = 'minimize-magic-lamp-effect';
 const LAMP_UNMINIMIZE = 'unminimize-magic-lamp-effect';
 const HIDE_DELAY = 400;    // ms before hiding the dock (auto-hide)
+const PEEK_TIME = 1500;    // ms the hidden dock shows when a window is minimized (where it went)
 const EDGE_SPEED = 1100;   // px a second: too many apps, the row scrolls this fast with the pointer at its very end
 const EDGE_ZONE = 2;       // apps: the row scrolls with the pointer within this many apps' width of one of its ends
 const EDGE_EASE = 6;       // the speed reaches its target in about 1/6 s, both ways (no jolt)
@@ -510,7 +511,8 @@ export class MaterialDock {
         global.display.connectObject(
             'in-fullscreen-changed', () => this.updateVisibility(),
             'window-created', (_d, win) => this._watchWindow(win),
-            'restacked', () => this._queueOverlap(), this);
+            'restacked', () => this._queueOverlap(),
+            'notify::focus-window', () => this._queueOverlap(), this);
         global.workspace_manager.connectObject('active-workspace-changed', () => {
             this._queueOverlap();
             this._queueWorkspaceSync();
@@ -538,6 +540,7 @@ export class MaterialDock {
             },
             'changed::dock-padding', () => this._syncShape(),
             'changed::dock-autohide', () => this._applyAutohide(),
+            'changed::dock-intellihide-windows', () => this._queueOverlap(),
             'changed::dock-show-in-overview', () => {
                 this._syncOverviewSpace();
                 this.updateVisibility();
@@ -563,7 +566,10 @@ export class MaterialDock {
         });
         // Compiz alike magic lamp: the window must end in the icon, not at the screen edge
         global.window_manager.connectObject(
-            'minimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_MINIMIZE),
+            'minimize', (_wm, actor) => {
+                this._queueLampTarget(actor, LAMP_MINIMIZE);
+                this._peek();
+            },
             'unminimize', (_wm, actor) => this._queueLampTarget(actor, LAMP_UNMINIMIZE), this);
         // OSD and workspace switcher: created on demand in uiGroup
         Main.uiGroup.connectObject('child-added', (_group, actor) => {
@@ -665,7 +671,7 @@ export class MaterialDock {
             if (open)
                 this._placeQuickSettingsMenu(this._bell);
             this.updateVisibility();
-        }, this);
+        }, 'menu-closed', () => this.updateVisibility(), this);
         moved.styles = {button: qs.get_style(), child: qs.get_first_child()?.get_style() ?? null};
 
         // The bubble opens above the dock, centered on the button
@@ -679,7 +685,7 @@ export class MaterialDock {
             if (open)
                 this._placeQuickSettingsMenu(qs);
             this.updateVisibility();
-        }, this);
+        }, 'menu-closed', () => this.updateVisibility(), this);
 
         // The workspace indicator stays on the left of the bar, where GNOME puts it. ArcMenu can
         // hide it ("Activities button"): with the quick settings in the dock we want it visible.
@@ -943,13 +949,27 @@ export class MaterialDock {
         Main.overview.dash.set_height(reserve ? Math.max(this.actor.height, 1) : 0);
     }
 
-    // While the dock is in use it stays: pointer over it, menu open, previews, dragging.
+    // While the dock is in use it stays: pointer over it, menu open, previews, dragging. A menu of
+    // the dock that is closing counts until it is gone: it would follow the dock going down.
     _qsMenuOpen() {
-        return Boolean(this._qsMoved && (Main.panel.statusArea.quickSettings?.menu.isOpen || this._bell?.menu.isOpen));
+        const shown = menu => Boolean(menu && (menu.isOpen || menu._boxPointer?.visible));
+        return Boolean(this._qsMoved && (shown(Main.panel.statusArea.quickSettings?.menu) || shown(this._bell?.menu)));
+    }
+
+    // A window was minimized: the hidden dock shows a moment, where the window went
+    _peek() {
+        if (this._peekId)
+            GLib.source_remove(this._peekId);
+        this._peekId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PEEK_TIME, () => {
+            this._peekId = 0;
+            this.updateVisibility();
+            return GLib.SOURCE_REMOVE;
+        });
+        this.updateVisibility();
     }
 
     _inUse() {
-        return this.actor.hover || this._revealZone.hover || this._dragging || this._qsMenuOpen() ||
+        return Boolean(this._peekId) || this.actor.hover || this._revealZone.hover || this._dragging || this._qsMenuOpen() ||
             this.previews.actor.visible || this._menu.isOpen || this.icons().some(icon => icon._menu?.isOpen) ||
             Boolean(this._arc?.button.arcMenu?.isOpen || this._arc?.button.arcMenuContextMenu?.isOpen);
     }
@@ -1021,7 +1041,8 @@ export class MaterialDock {
         }
     }
 
-    // "Intelligent" hiding: does a window of the active workspace overlap the dock?
+    // "Intelligent" hiding: does a window of the active workspace overlap the dock? Any window, or
+    // only the focused one (setting dock-intellihide-windows)
     _watchWindow(win) {
         if (!win || this._windowSignals.has(win))
             return;
@@ -1067,7 +1088,11 @@ export class MaterialDock {
         const height = this.actor.height;
         const top = monitor.y + monitor.height - height;
         const ws = global.workspace_manager.get_active_workspace();
+        const focused = this.settings.get_string('dock-intellihide-windows') === 'focused';
+        const focus = global.display.focus_window;
         const overlap = ws.list_windows().some(win => {
+            if (focused && win !== focus)
+                return false;
             if (win.minimized || !win.showing_on_its_workspace() ||
                 win.get_monitor() !== Main.layoutManager.primaryIndex)
                 return false;
@@ -1587,6 +1612,9 @@ export class MaterialDock {
         this._fitLaterId = 0;
         if (this._hideTimeoutId)
             GLib.source_remove(this._hideTimeoutId);
+        if (this._peekId)
+            GLib.source_remove(this._peekId);
+        this._peekId = 0;
         if (this._overlapLaterId)
             global.compositor.get_laters().remove(this._overlapLaterId);
         if (this._geometryLaterId)

@@ -2225,7 +2225,7 @@ async function testNotifications(ext) {
 
 // Material look of the quick settings (closed, a submenu open), a dialog like the end session
 // one, the clock menu: shots only
-async function shootMaterial() {
+async function shootMaterial(move, pointer) {
     const lines = [];
     const qs = Main.panel.statusArea.quickSettings;
     qs.menu.open();
@@ -2257,11 +2257,123 @@ async function shootMaterial() {
     await wait(600);
 
     const dm = Main.panel.statusArea.dateMenu;
+    new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).set_boolean('enable-animations', true);
+    await wait(300);
+    // The island stretching into the clock menu (popups.js), shot on the way
+    const box = dm.menu._boxPointer;
+    const morph = () => box._materialMorph?.actor;
+    const shape = () => (m => m ? `${Math.round(m.x)},${Math.round(m.y)} ${Math.round(m.width)}x${Math.round(m.height)} opacity ${box.opacity}` : 'none')(morph());
     dm.menu.open();
-    await wait(900);
-    await shoot('m3-clock-menu');
-    dm.menu.close();
+    for (const [i, ms] of [[1, 120], [2, 300], [3, 550], [4, 850]].map(([n, t], k, all) => [n, t - (k ? all[k - 1][1] : 0)])) {
+        await wait(ms);
+        lines.push(`opening, frame ${i}: ${shape()}`);
+        await shoot(`m3-morph-${i}`);
+    }
     await wait(500);
+    {
+        const island = Main.panel._centerBox;
+        const [, iy] = island.get_transformed_position();
+        const content = box.bin.get_child();
+        const [, cy] = content.get_transformed_position();
+        const m = morph();
+        lines.push(`open: island grown into the menu (top ${m ? Math.round(m.y) : '-'} = island ${Math.round(iy)}, bottom ${m ? Math.round(m.y + m.height) : '-'} = menu ${Math.round(cy + content.height)}), menu opacity ${box.opacity}: ` +
+            `${!!m && Math.abs(m.y - iy) <= 1 && Math.abs(m.y + m.height - cy - content.height) <= 1 && box.opacity === 255}`);
+    }
+    await shoot('m3-clock-menu');
+
+    // The pointer from the clock to the weather, no click (GNOME: the weather opens, the clock
+    // fades): the grown island goes from one menu to the other
+    const ext = Main.extensionManager.lookup('material-gnome@radinux.local').stateObj;
+    const ind = ext._weather?.indicator;
+    if (ind) {
+        ind._fetchJson = async () => fakeForecast();
+        ext._settings.set_value('panel-weather-location', new GLib.Variant('(sdd)', ['Testville', 48.85, 2.35]));
+        await wait(1500);
+        const wbox = ind.menu._boxPointer;
+        const shapeBefore = morph();
+        const [wx, wy] = ind.get_transformed_position();
+        move(wx + ind.width / 2, wy + ind.height / 2);
+        await wait(150);
+        const handed = wbox._materialMorph?.actor;
+        lines.push(`hover to the weather: its menu open (${ind.menu.isOpen}), the clock's closing (${!dm.menu.isOpen}), ` +
+            `the same grown island handed over (${!!handed && handed === shapeBefore}), clock's no longer: ${ind.menu.isOpen && !dm.menu.isOpen && !!handed && handed === shapeBefore && !box._materialMorph}`);
+        await shoot('m3-switch-1');
+        await wait(600);
+        {
+            const content = wbox.bin.get_child();
+            const [, cy] = content.get_transformed_position();
+            const m = wbox._materialMorph?.actor;
+            lines.push(`weather menu: island grown to its bottom (${m ? Math.round(m.y + m.height) : '-'} = ${Math.round(cy + content.height)}), clock's card back (${!box.bin.get_child()._materialHidden}): ` +
+                `${!!m && Math.abs(m.y + m.height - cy - content.height) <= 1 && !box.bin.get_child()._materialHidden && wbox.opacity === 255}`);
+        }
+        await shoot('m3-switch-2');
+        const [cx, cy] = dm.get_transformed_position();
+        move(cx + dm.width / 2, cy + dm.height / 2);
+        await wait(700);
+        lines.push(`back to the clock: ${dm.menu.isOpen && !!box._materialMorph && !wbox._materialMorph}`);
+        ext._settings.reset('panel-weather-location');
+        await wait(300);
+    } else {
+        lines.push('no weather chip: switch not tried');
+    }
+    dm.menu.close();
+    await wait(800);
+
+    // Full bar: the menu runs down from the bar like honey
+    ext._settings.set_string('panel-style', 'full');
+    await wait(900);
+    dm.menu.open();
+    for (const [i, ms] of [[1, 150], [2, 350], [3, 600], [4, 900]].map(([n, t], k, all) => [n, t - (k ? all[k - 1][1] : 0)])) {
+        await wait(ms);
+        lines.push(`honey, frame ${i}: ${shape()}`);
+        await shoot(`m3-honey-${i}`);
+    }
+    await wait(700);
+    {
+        const bar = Main.layoutManager.uiGroup.get_children().find(c => c.has_style_class_name?.('material-panel-bar'));
+        const [, by] = bar.get_transformed_position();
+        const content = box.bin.get_child();
+        const [, cy] = content.get_transformed_position();
+        const m = box._materialMorph;
+        const sh = m?.shape;
+        lines.push(`honey open: drawn (${m?.actor instanceof St.DrawingArea}), from the bar's bottom (${sh ? Math.round(sh.top) : '-'} = ${Math.round(by + bar.height)}) to the menu's (${sh ? Math.round(sh.top + sh.height) : '-'} = ${Math.round(cy + content.height)}), stuck by ${sh ? Math.round(sh.f) : '-'} px corners: ` +
+            `${m?.actor instanceof St.DrawingArea && Math.abs(sh.top - by - bar.height) <= 1 && Math.abs(sh.top + sh.height - cy - content.height) <= 1 && Math.round(sh.f) === 16 && box.opacity === 255}`);
+    }
+    await shoot('m3-honey-open');
+    dm.menu.close();
+    await wait(150);
+    lines.push(`honey closing, 150 ms: ${shape()}`);
+    await shoot('m3-honey-close');
+    await wait(500);
+    lines.push(`honey closed: shape gone ${!morph()}, menu visible ${box.visible}`);
+    ext._settings.reset('panel-style');
+    await wait(600);
+    dm.menu.open();
+    await wait(1200);
+    dm.menu.close();
+    await wait(90);
+    lines.push(`closing, 90 ms: ${shape()}`);
+    await shoot('m3-morph-close');
+    await wait(500);
+    lines.push(`closed: shape gone ${!morph()}, menu visible ${box.visible}`);
+
+    // A click on the menu while it unrolls: it closes at once
+    await wait(500);
+    dm.menu.open();
+    await wait(300);
+    await shoot('m3-click-before');
+    {
+        const content = box.bin.get_child();
+        const [x, y] = content.get_transformed_position();
+        move(x + content.width / 2, y + 60);
+        await wait(50);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
+        pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+        await wait(80);
+        lines.push(`click while unrolling: menu closed (${!dm.menu.isOpen}), rolling back up (${!!box._materialMorph?.closing}): ${!dm.menu.isOpen}`);
+        await wait(400);
+        lines.push(`after the click: hidden (${!box.visible}), shape gone (${!morph()}): ${!box.visible && !morph()}`);
+    }
     GLib.file_set_contents(`${OUT}/m3.txt`, lines.join('\n'));
 }
 
@@ -2348,7 +2460,7 @@ async function run() {
             return;
         }
         if (GLib.getenv('PREVIEW_SHELL_ONLY') === 'm3') {
-            await shootMaterial();
+            await shootMaterial(move, pointer);
             GLib.file_set_contents(`${OUT}/done`, 'ok');
             return;
         }

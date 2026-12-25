@@ -31,6 +31,11 @@ async function gnomePlace() {
 }
 
 // Translated when the window is built (gettext is ready by then)
+const INTELLIHIDE = () => [
+    ['any', _('Any window'), _('The dock hides as soon as a window touches it')],
+    ['focused', _('The focused window'), _('Only the window in use hides it')],
+];
+
 const AUTOHIDE = () => [
     ['never', _('Never'), _('Maximized windows stop above the dock')],
     ['intellihide', _('When a window overlaps it'), _('It comes back when the pointer reaches the bottom of the screen')],
@@ -99,6 +104,11 @@ export default class MaterialGnomePreferences extends ExtensionPreferences {
         const behaviour = group(page, _('Behavior'), null, settings, 'dock-enabled');
         const autohide = choiceRow(settings, 'dock-autohide', _('Auto-hide'), modes);
         behaviour.add(autohide);
+        const windows = choiceRow(settings, 'dock-intellihide-windows', _('Windows that hide it'), INTELLIHIDE());
+        const syncWindows = () => (windows.sensitive = settings.get_string('dock-autohide') === 'intellihide');
+        settings.connect('changed::dock-autohide', syncWindows);
+        syncWindows();
+        behaviour.add(windows);
         behaviour.add(switchRow(settings, 'dock-show-in-overview', _('Visible in the overview')));
         behaviour.add(switchRow(settings, 'dock-show-running', _('Running apps that are not pinned'),
             _('Show them after the favorites')));

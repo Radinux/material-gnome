@@ -25,6 +25,15 @@
       <summary>Auto-hide</summary>
       <description>never: always shown, maximized windows stop above it. intellihide: hidden when a window overlaps it. always: hidden until the pointer reaches the bottom of the screen.</description>
     </key>
+    <key name="dock-intellihide-windows" type="s">
+      <choices>
+        <choice value="any"/>
+        <choice value="focused"/>
+      </choices>
+      <default>'any'</default>
+      <summary>Windows that hide the dock</summary>
+      <description>With the intellihide auto-hide. any: any window overlapping it. focused: only the focused window, when it overlaps it.</description>
+    </key>
     <key name="dock-show-in-overview" type="b">
       <default>false</default>
       <summary>Show the dock in the overview</summary>

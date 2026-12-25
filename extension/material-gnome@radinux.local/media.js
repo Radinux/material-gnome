@@ -152,6 +152,12 @@ const Player = GObject.registerClass({
         return typeof artists === 'string' ? [artists] : [];
     }
 
+    // The track's page (a YouTube watch address gives its video, for YouTube Music's lyrics)
+    get trackUrl() {
+        const url = this._metadata['xesam:url'];
+        return typeof url === 'string' ? url : '';
+    }
+
     get trackCoverUrl() {
         const url = this._metadata['mpris:artUrl'];
         return typeof url === 'string' ? url : '';
@@ -509,38 +515,98 @@ function palette({hue, sat}, dark, blurred) {
     };
 }
 
-// ----- Lyrics (lrclib.net, only while they are turned on) -----
+// ----- Lyrics (only while they are turned on), found as MikeTune finds them -----
+// YouTube Music's own for the song first (synced line by line most of the time, given only to its
+// Android app): its video from the player's address, else the first song of a YouTube Music search
+// whose title matches. Else LRCLIB (https://lrclib.net, free, no key), searched by artist and
+// title, the result closest in length. YouTube Music's plain text is better than a namesake's,
+// not better than synced lines.
+const YTM = 'https://music.youtube.com/youtubei/v1/';
+const YTM_WEB_VERSION = '1.20241127.01.00';
+const YTM_ANDROID_VERSION = '7.27.52';
+const YTM_WEB_AGENT = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
+const YTM_SONGS = 'EgWKAQIIAWoMEA4QChADEAQQCRAF'; // search filter: songs
+const LYRICS_AGENT = 'Material GNOME (https://github.com/Radinux/material-gnome)';
+const LENGTH_GAP = 8; // s, at most between the song and LRCLIB's result, when both are known
+
+// Words in brackets that are not part of the title: "(Official Video)", "[HD]", "(Lyrics)"…
+const TITLE_NOISE = new Set(['official', 'officiel', 'video', 'vidéo', 'clip', 'audio', 'lyric', 'lyrics',
+    'paroles', 'visualizer', 'visualiser', 'hd', '4k', 'hq', 'remaster', 'remastered', 'mv']);
+
+function cleanTitle(title) {
+    return title.replace(/[([][^)\]]*[)\]]/g, part =>
+        part.slice(1, -1).toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => TITLE_NOISE.has(w)) ? ' ' : part)
+        .replace(/\|/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+}
+
+// Without "feat. …" / "(with …)" (LRCLIB does not always put the guests in the title)
+function stripFeat(title) {
+    const lower = title.toLowerCase();
+    const cuts = [' (feat', ' [feat', ' feat.', ' ft.', ' (ft', ' (with ', ' (avec ', ' featuring ']
+        .map(m => lower.indexOf(m)).filter(at => at >= 0);
+    return cuts.length ? title.slice(0, Math.min(...cuts)).trim() : title;
+}
+
+const normalized = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+// The first value of `key` anywhere in `node` that `accept` takes
+function findKey(node, key, accept = () => true) {
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = findKey(child, key, accept);
+            if (found !== undefined)
+                return found;
+        }
+    } else if (node && typeof node === 'object') {
+        if (key in node && accept(node[key]))
+            return node[key];
+        for (const child of Object.values(node)) {
+            const found = findKey(child, key, accept);
+            if (found !== undefined)
+                return found;
+        }
+    }
+    return undefined;
+}
+
+const runsText = node => node?.simpleText ?? node?.runs?.map(r => r.text ?? '').join('') ?? '';
+
+// The video of a YouTube (Music) watch address
+function videoOf(url) {
+    const match = /(?:[?&]v=|youtu\.be\/)([\w-]{11})/.exec(url);
+    return match?.[1] ?? null;
+}
+
 class Lyrics {
     constructor() {
         this._session = null;
         this._cancellable = new Gio.Cancellable();
         this._cache = new Map();
+        const code = (GLib.getenv('LC_ALL') || GLib.getenv('LANG') || '').split('.')[0].split('_');
+        this._hl = code[0]?.length === 2 ? code[0] : 'en';
+        this._gl = code[1]?.length === 2 ? code[1] : 'US';
     }
 
     // {synced: [{time (µs), text}]} or {plain: [text]} or null
     async find(player) {
-        const artist = player.trackArtists[0] ?? '';
+        const artist = (player.trackArtists[0] ?? '').split(', ')[0];
+        const title = cleanTitle(player.trackTitle);
         const key = `${artist}\n${player.trackTitle}`;
         if (this._cache.has(key))
             return this._cache.get(key);
-        const query = params => Object.entries(params).filter(([, v]) => v)
-            .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-        let found = await this._get(`https://lrclib.net/api/get?${query({
-            track_name: player.trackTitle,
-            artist_name: artist,
-            album_name: player.album,
-            duration: player.length > 0 ? Math.round(player.length / 1000000) : '',
-        })}`);
-        if (!found) {
-            const results = await this._get(`https://lrclib.net/api/search?${query({
-                track_name: player.trackTitle,
-                artist_name: artist,
-            })}`);
-            if (Array.isArray(results))
-                found = results.find(r => r.syncedLyrics) ?? results.find(r => r.plainLyrics);
+        const length = player.length > 0 ? player.length / 1000000 : 0;
+
+        const youtube = await this._youtube(videoOf(player.trackUrl), artist, title).catch(() => null);
+        let lyrics = youtube?.synced ? youtube : null;
+        if (!lyrics) {
+            let found = await this._lrclib({track_name: title, artist_name: artist}, length);
+            const bare = stripFeat(title);
+            if (!found && bare !== title)
+                found = await this._lrclib({track_name: bare, artist_name: artist}, length);
+            if (!found)
+                found = await this._lrclib({q: `${artist} ${title}`.trim()}, length);
+            lyrics = found?.plain && youtube ? youtube : found ?? youtube;
         }
-        const lyrics = found?.syncedLyrics ? {synced: parseLrc(found.syncedLyrics)}
-            : found?.plainLyrics ? {plain: found.plainLyrics.split('\n')} : null;
         if (this._cancellable.is_cancelled())
             return null;
         this._cache.set(key, lyrics);
@@ -549,10 +615,84 @@ class Lyrics {
         return lyrics;
     }
 
-    async _get(url) {
+    // LRCLIB: the result closest in length (within LENGTH_GAP when known), synced first
+    async _lrclib(params, length) {
+        const query = Object.entries(params).filter(([, v]) => v)
+            .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+        const results = await this._get(`https://lrclib.net/api/search?${query}`);
+        if (!Array.isArray(results))
+            return null;
+        const gap = r => length > 0 && r.duration > 0 ? Math.abs(r.duration - length) : 0;
+        const candidates = results.filter(r => gap(r) <= LENGTH_GAP).sort((a, b) => gap(a) - gap(b));
+        const has = (r, k) => typeof r[k] === 'string' && r[k].trim() !== '';
+        const pick = candidates.find(r => has(r, 'syncedLyrics')) ?? candidates.find(r => has(r, 'plainLyrics'));
+        if (!pick)
+            return null;
+        return has(pick, 'syncedLyrics') ? {synced: parseLrc(pick.syncedLyrics)}
+            : {plain: pick.plainLyrics.split('\n')};
+    }
+
+    // YouTube Music's lyrics of the video, or of the first song found whose title matches
+    async _youtube(video, artist, title) {
+        if (!video && title) {
+            const found = await this._innertube('search', {query: `${artist} ${title}`.trim(), params: YTM_SONGS});
+            const song = findKey(found, 'musicResponsiveListItemRenderer');
+            const name = runsText(findKey(song, 'text'));
+            const wanted = normalized(stripFeat(title)), got = normalized(stripFeat(name));
+            if (song && wanted && got && (got.includes(wanted) || wanted.includes(got)))
+                video = findKey(song, 'videoId', v => typeof v === 'string');
+        }
+        if (!video)
+            return null;
+        const next = await this._innertube('next', {videoId: video});
+        const browseId = findKey(next, 'browseId', v => typeof v === 'string' && v.startsWith('MPLYt'));
+        if (!browseId)
+            return null;
+        const android = await this._innertube('browse', {browseId}, true);
+        const timed = findKey(android, 'timedLyricsData', Array.isArray);
+        if (timed?.length) {
+            const synced = timed.map(o => ({
+                time: Number(o.cueRange?.startTimeMilliseconds) * 1000,
+                text: (o.lyricLine ?? '').trim() || '♪',
+            })).filter(l => Number.isFinite(l.time)).sort((a, b) => a.time - b.time);
+            if (synced.length)
+                return {synced};
+        }
+        const web = await this._innertube('browse', {browseId});
+        const shelf = findKey(web, 'musicDescriptionShelfRenderer');
+        const plain = runsText(shelf?.description).trim();
+        return plain ? {plain: plain.split('\n')} : null;
+    }
+
+    _innertube(endpoint, body, android = false) {
+        const client = android
+            ? {clientName: 'ANDROID_MUSIC', clientVersion: YTM_ANDROID_VERSION, androidSdkVersion: 34, hl: this._hl, gl: this._gl}
+            : {clientName: 'WEB_REMIX', clientVersion: YTM_WEB_VERSION, hl: this._hl, gl: this._gl};
+        const headers = android ? {
+            'User-Agent': `com.google.android.apps.youtube.music/${YTM_ANDROID_VERSION} (Linux; U; Android 14) gzip`,
+            'X-YouTube-Client-Name': '21',
+            'X-YouTube-Client-Version': YTM_ANDROID_VERSION,
+        } : {
+            'Origin': 'https://music.youtube.com',
+            'Referer': 'https://music.youtube.com/',
+            'User-Agent': YTM_WEB_AGENT,
+            'X-YouTube-Client-Name': '67',
+            'X-YouTube-Client-Version': YTM_WEB_VERSION,
+        };
+        return this._get(`${YTM}${endpoint}?prettyPrint=false`, {...body, context: {client}}, headers);
+    }
+
+    // JSON from a GET, or from a POST of `body`; null when it fails
+    async _get(url, body = null, headers = {}) {
         try {
-            this._session ??= new Soup.Session({timeout: 15, user_agent: 'Material GNOME (https://github.com/Radinux/material-gnome)'});
-            const message = Soup.Message.new('GET', url);
+            this._session ??= new Soup.Session({timeout: 15, user_agent: LYRICS_AGENT});
+            const message = Soup.Message.new(body ? 'POST' : 'GET', url);
+            for (const [name, value] of Object.entries(headers))
+                message.request_headers.replace(name, value);
+            if (body) {
+                message.set_request_body_from_bytes('application/json',
+                    new GLib.Bytes(new TextEncoder().encode(JSON.stringify(body))));
+            }
             const bytes = await this._session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, this._cancellable);
             if (message.get_status() !== Soup.Status.OK)
                 return null;
@@ -884,7 +1024,17 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         this._clickGesture.connect('may-recognize',
             () => ![this._chipPrev, this._chipPlay, this._chipNext].some(button => button.hover));
 
-        // Menu: a card
+        // Menu: a card, in the middle under the center island like the clock's (the island grows
+        // into it, popups.js), not under the chip at the island's end
+        const pointer = this.menu._boxPointer;
+        const setPosition = pointer.setPosition.bind(pointer);
+        pointer.setPosition = (actor, alignment) => {
+            const island = Main.panel?._centerBox;
+            if (island?.contains(actor))
+                setPosition(island, 0.5);
+            else
+                setPosition(actor, alignment);
+        };
         this.menu.box.add_style_class_name('material-media-menu');
         const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         item.add_style_class_name('material-media-item');
@@ -975,6 +1125,10 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             controls.add_child(actor);
         }
         card.add_child(controls);
+        for (const button of [this._prev, this._play, this._next, this._shuffle, this._repeat, this._lyricsButton]) {
+            button.connect('notify::hover', () => this._syncToggles());
+            button.connect('notify::pressed', () => this._syncToggles());
+        }
 
         // The app (a click raises it) and its volume
         this._footer = new St.BoxLayout({style_class: 'material-media-footer', x_expand: true});
@@ -986,6 +1140,8 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         appBox.add_child(this._appName);
         this._appButton.set_child(appBox);
         this._appButton.connect('clicked', () => this._raise());
+        this._appButton.connect('notify::hover', () => this._syncToggles());
+        this._appButton.connect('notify::pressed', () => this._syncToggles());
         this._volumeBox = new St.BoxLayout({style_class: 'material-media-volume', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._volumeIcon = new St.Icon({style_class: 'material-media-volume-icon', icon_name: 'audio-volume-high-symbolic'});
         this._volume = new Slider(0);
@@ -1173,9 +1329,6 @@ class MaterialMediaIndicator extends PanelMenu.Button {
         set(this._title, `color: ${p?.text};`);
         for (const label of [this._artist, this._album, this._elapsed, this._length, this._appName])
             set(label, `color: ${p?.variant};`);
-        for (const button of [this._prev, this._next, this._shuffle, this._repeat, this._lyricsButton, this._appButton])
-            set(button, `color: ${p?.text};`);
-        set(this._play, `background-color: ${p?.accent}; color: ${p?.onAccent};`);
         set(this, `background-color: ${p?.chip}; color: ${p?.text};`);
         set(this._chipFill, `background-color: ${p?.fill};`);
         this._styleChipButtons();
@@ -1198,15 +1351,24 @@ class MaterialMediaIndicator extends PanelMenu.Button {
             ? `background-color: ${this._chipPlay.hover ? p.accentHover : p.accent}; color: ${p.onAccent};` : null;
     }
 
-    // Toggles on: the accent (checked style from the theme without a cover)
+    // The card's round buttons, in the cover's colors when there is one (the theme's otherwise):
+    // a tonal circle under the pointer, stronger when pressed; toggles on in the accent
     _syncToggles() {
         const p = this._palette;
-        for (const button of [this._shuffle, this._repeat, this._lyricsButton]) {
-            if (!p)
+        const buttons = [this._prev, this._next, this._shuffle, this._repeat, this._lyricsButton, this._appButton];
+        for (const button of buttons) {
+            if (!p) {
                 button.style = null;
+                continue;
+            }
+            const lit = button.pressed || button.hover;
+            if (button.checked)
+                button.style = `background-color: ${lit ? p.fill : p.high}; color: ${p.accent};`;
             else
-                button.style = button.checked ? `background-color: ${p.high}; color: ${p.accent};` : `color: ${p.text};`;
+                button.style = `color: ${p.text};${lit ? ` background-color: ${button.pressed ? p.high : p.hover};` : ''}`;
         }
+        this._play.style = p ? `background-color: ${this._play.pressed || this._play.hover
+            ? p.accentHover : p.accent}; color: ${p.onAccent};` : null;
     }
 
     _syncPlayers(players) {

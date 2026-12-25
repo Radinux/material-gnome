@@ -55,6 +55,21 @@ msgstr "Comportement"
 msgid "Auto-hide"
 msgstr "Masquage automatique"
 
+msgid "Windows that hide it"
+msgstr "Fenêtres qui le masquent"
+
+msgid "Any window"
+msgstr "N'importe quelle fenêtre"
+
+msgid "The dock hides as soon as a window touches it"
+msgstr "Le dock se masque dès qu'une fenêtre le touche"
+
+msgid "The focused window"
+msgstr "La fenêtre active"
+
+msgid "Only the window in use hides it"
+msgstr "Seule la fenêtre utilisée le masque"
+
 #: extension/material-gnome@radinux.local/prefs.js:102
 msgid "Visible in the overview"
 msgstr "Visible dans la vue d’ensemble"

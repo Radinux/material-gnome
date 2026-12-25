@@ -42,6 +42,64 @@ MAPPINGS = {
 }
 
 EXTRA = """
+/* ===== Material 3 switches =====
+   A 52 × 32 track, outlined when off; the handle (bound to the track's height, its margins
+   make its size) small and in the outline color when off, grown in on-primary when on.
+   Under the pointer, a state layer around the handle. */
+.toggle-switch {
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid @OUT@;
+  background: @SCH@;
+  transition-duration: 150ms;
+}
+.toggle-switch:hover {
+  background: @SCH@;
+}
+.toggle-switch .handle {
+  margin: 8px;
+  width: 16px;
+  border-radius: 999px;
+  background: @OUT@;
+  box-shadow: none;
+  transition-duration: 150ms;
+}
+.toggle-switch:hover .handle {
+  background: @OSV@;
+  box-shadow: 0 0 0 12px st-transparentize(@OS@, 0.92);
+}
+.toggle-switch:checked {
+  background: @P@;
+  border-color: @P@;
+}
+.toggle-switch:checked:hover {
+  background: @P@;
+}
+.toggle-switch:checked .handle {
+  margin: 4px;
+  width: 24px;
+  background: @OP@;
+}
+.toggle-switch:checked:hover .handle {
+  background: @PC@;
+  box-shadow: 0 0 0 8px st-transparentize(@P@, 0.92);
+}
+.toggle-switch:insensitive {
+  background: st-transparentize(@SCH@, 0.88);
+  border-color: st-transparentize(@OS@, 0.88);
+}
+.toggle-switch:insensitive .handle {
+  background: st-transparentize(@OS@, 0.62);
+}
+.toggle-switch:checked:insensitive {
+  background: st-transparentize(@OS@, 0.88);
+  border-color: transparent;
+}
+.toggle-switch:checked:insensitive .handle {
+  background: @S@;
+}
+
 /* ===== Material 3 top bar ===== */
 
 /* Floating islands: the bar is transparent, each box becomes a pill */
@@ -213,16 +271,23 @@ EXTRA = """
   height: 36px;
   border-radius: 999px;
   color: @OS@;
+  transition-duration: 150ms;
 }
 .material-media-toggle StIcon {
   icon-size: 18px;
 }
 .material-media-toggle:hover, .material-media-toggle:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+  background-color: st-transparentize(@OS@, 0.9);
+}
+.material-media-toggle:active {
+  background-color: st-transparentize(@OS@, 0.84);
 }
 .material-media-toggle:checked {
   background-color: @SEC@;
   color: @OSEC@;
+}
+.material-media-toggle:checked:hover, .material-media-toggle:checked:focus {
+  background-color: st-mix(@OSEC@, @SEC@, 10%);
 }
 /* Lyrics: the line being sung bold, the others dimmed; faded at the top and bottom */
 .material-media-lyrics {
@@ -279,12 +344,16 @@ EXTRA = """
   height: 44px;
   border-radius: 999px;
   color: @OS@;
+  transition-duration: 150ms;
 }
 .material-media-control StIcon {
   icon-size: 20px;
 }
 .material-media-control:hover, .material-media-control:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+  background-color: st-transparentize(@OS@, 0.9);
+}
+.material-media-control:active {
+  background-color: st-transparentize(@OS@, 0.84);
 }
 .material-media-control:insensitive {
   color: st-transparentize(@OS@, 0.62);
@@ -292,12 +361,15 @@ EXTRA = """
 .material-media-control.material-media-play {
   width: 68px;
   height: 52px;
-  border-radius: 18px;
+  border-radius: 999px;
   background-color: @P@;
   color: @OP@;
 }
 .material-media-control.material-media-play:hover, .material-media-control.material-media-play:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OP@, 0.9);
+  background-color: st-mix(@OP@, @P@, 12%);
+}
+.material-media-control.material-media-play:active {
+  background-color: st-mix(@OP@, @P@, 20%);
 }
 /* The app and its volume, under a thin line */
 .material-media-footer {
@@ -309,9 +381,13 @@ EXTRA = """
   border-radius: 999px;
   padding: 4px 10px 4px 6px;
   color: @OS@;
+  transition-duration: 150ms;
 }
 .material-media-app:hover, .material-media-app:focus {
-  box-shadow: inset 0 0 0 100px st-transparentize(@OS@, 0.92);
+  background-color: st-transparentize(@OS@, 0.9);
+}
+.material-media-app:active {
+  background-color: st-transparentize(@OS@, 0.84);
 }
 .material-media-app-box {
   spacing: 8px;
@@ -1613,6 +1689,52 @@ EXTRA = """
 }
 /* Next arrow inside the field: primary */
 .login-dialog-button.next-button StIcon { color: @P@; }
+/* The login screen's own interface (gdm extension): a big clock beside a card. Light text on the
+   darkened wallpaper, tinted with the primary color; the card in the theme's surface. */
+.material-login-clock { spacing: 0; }
+.material-login-clock-hours, .material-login-clock-minutes {
+  font-size: 128px;
+  font-weight: 300;
+  font-feature-settings: "tnum";
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.25);
+}
+.material-login-clock-hours { color: st-mix(@P@, #ffffff, 45%); }
+.material-login-clock-minutes { color: st-mix(@P@, #ffffff, 12%); }
+.material-login-clock-date {
+  font-size: 1.5em;
+  font-weight: 500;
+  color: #ffffff;
+  margin-top: 8px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+}
+.login-dialog.material-login .login-dialog-prompt-layout,
+.login-dialog.material-login .login-dialog-user-selection-box {
+  background-color: st-transparentize(@SC@, 0.06);
+  color: @OS@;
+  border-radius: 32px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+.login-dialog.material-login .login-dialog-prompt-layout {
+  width: 24em;
+  padding: 32px 32px 8px 32px;
+}
+.login-dialog.material-login .login-dialog-user-selection-box {
+  padding: 20px;
+}
+.login-dialog.material-login .login-dialog-user-list-view { width: 22em; }
+.login-dialog.material-login .login-dialog-not-listed-button { margin-top: 8px; }
+/* In the card: a smaller avatar, the name in the card's text color */
+.login-dialog.material-login .user-widget.vertical .user-icon { icon-size: 112px; }
+.login-dialog.material-login .user-widget.vertical .user-icon StIcon { padding: 22px; }
+.login-dialog.material-login .user-widget.vertical .user-widget-label {
+  color: @OS@;
+  font-size: 1.4em;
+}
+.login-dialog.material-login .login-dialog-prompt-entry { background-color: @SCH@; }
+.login-dialog.material-login .login-dialog-message,
+.login-dialog.material-login .login-dialog-message-hint { color: @OSV@; }
+.login-dialog.material-login .login-dialog-message-warning,
+.login-dialog.material-login .caps-lock-warning-label { color: @ERR@; }
 /* Messages under the field */
 .login-dialog .login-dialog-message-warning, .unlock-dialog .login-dialog-message-warning,
 .login-dialog .caps-lock-warning-label, .unlock-dialog .caps-lock-warning-label { color: @PC@; }
@@ -1627,7 +1749,7 @@ EXTRA = """
   box-shadow: none;
 }
 """
-ROLES = {"S": "surface", "SCH": "surface_container_highest", "OV": "outline_variant", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
+ROLES = {"S": "surface", "SCH": "surface_container_highest", "OV": "outline_variant", "OUT": "outline", "OP": "on_primary", "SC": "surface_container", "SCHG": "surface_container_high", "OS": "on_surface", "OSV": "on_surface_variant", "P": "primary",
          "PC": "primary_container", "OPC": "on_primary_container",
          "SEC": "secondary_container", "OSEC": "on_secondary_container", "ERR": "error"}
 
